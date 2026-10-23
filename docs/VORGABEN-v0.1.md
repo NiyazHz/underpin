@@ -356,3 +356,10 @@ Eigene Ergänzungen:
 - **M1:** Statt `fs4` sperrt quipu mit `std::fs::File::lock` (stabil seit Rust 1.89). Eine Abhängigkeit weniger.
 - **M1:** Wird gleicher Inhalt erneut gebucht, bekommt er eine neue Nummer `#n`. `status` zeigt die erste Nummer des Objekts.
 - **M1:** `run` führt argv direkt aus, ohne Shell. Wer eine Shell braucht, schreibt `-- sh -c '…'`. Die Ausgabe des Befehls landet auf stderr.
+- **M2:** `bis:` ist absolut. Eine bestandene Prüfung hebt den Verfall nicht auf, die Aussage muss neu gebucht werden.
+- **M2:** Schlägt bei `audit` der Abruf einer Quelle fehl (Netz, HTTP-Fehler), wird keine Prüfung gebucht. Gemeldet wird „nicht gewertet“, nicht „widerlegt“.
+  Greift der Extraktor nicht mehr (Zitat oder Pfad fehlt), gilt das als fehlgeschlagene Prüfung.
+- **M2:** Ein Befehl, der sich bei `audit` nicht starten lässt, gilt als fehlgeschlagene Prüfung.
+- **M2:** `--jetzt`/`--archiv` (auch über `QUIPU_JETZT`/`QUIPU_ARCHIV`) gelten für alle Befehle im Rückspielbuch, nicht nur für `audit`. Agent A muss zu t0 buchen können.
+  Die Zeit darf nicht hinter die letzte Buchung zurückgehen.
+- **M2:** Ohne Terminal und ohne `--ja` werden CLI-Belege bei `audit` nicht ausgeführt, außer sie stehen in der Allowlist.

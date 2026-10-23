@@ -81,6 +81,11 @@ pub fn init(wurzel: &Path, rueckspiel: bool) -> Ergebnis<bool> {
     Ok(true)
 }
 
+pub fn konfig(wurzel: &Path) -> Ergebnis<Konfig> {
+    serde_json::from_str(&fs::read_to_string(wurzel.join(VERZ).join("konfig.json"))?)
+        .map_err(|e| Fehler(format!("konfig.json: {e}")))
+}
+
 /// Exklusive Sperre für die Dauer einer Schreiboperation.
 pub struct Sperre(File);
 

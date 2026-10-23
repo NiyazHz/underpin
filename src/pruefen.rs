@@ -74,6 +74,58 @@ pub fn datei_hashes(wurzel: &Path, muster: &[String]) -> Ergebnis<BTreeMap<Strin
     Ok(m)
 }
 
+/// Woher Quellen kommen: Netz, oder im Rückspielbuch ein Archiv (URL × Zeitpunkt → Antwort).
+pub enum Abruf {
+    Netz,
+    /// `<verz>/index.jsonl`: Zeilen `{"url":…, "ab":"<zeit>", "datei":"<relativer Pfad>"}`.
+    /// Gilt der Eintrag mit dem spätesten `ab` ≤ jetzt.
+    Archiv {
+        verz: std::path::PathBuf,
+        jetzt: i64,
+    },
+}
+
+impl Abruf {
+    pub fn hole(&self, url: &str) -> Ergebnis<Vec<u8>> {
+        match self {
+            Abruf::Netz => abrufen(url),
+            Abruf::Archiv { verz, jetzt } => {
+                let index = std::fs::read_to_string(verz.join("index.jsonl"))
+                    .map_err(|e| Fehler(format!("Archiv: {e}")))?;
+                let mut best: Option<(i64, String)> = None;
+                for (i, l) in index
+                    .lines()
+                    .enumerate()
+                    .filter(|(_, l)| !l.trim().is_empty())
+                {
+                    let v: serde_json::Value = serde_json::from_str(l)
+                        .map_err(|e| Fehler(format!("Archiv Zeile {}: {e}", i + 1)))?;
+                    let (Some(u), Some(ab), Some(d)) =
+                        (v["url"].as_str(), v["ab"].as_str(), v["datei"].as_str())
+                    else {
+                        return fehler(format!("Archiv Zeile {}: url, ab, datei nötig", i + 1));
+                    };
+                    let ab = crate::zeit::parse(ab)
+                        .ok_or_else(|| Fehler(format!("Archiv Zeile {}: Zeit {ab}", i + 1)))?;
+                    if u == url && ab <= *jetzt && best.as_ref().is_none_or(|(b, _)| ab >= *b) {
+                        best = Some((ab, d.to_string()));
+                    }
+                }
+                let (_, d) = best.ok_or_else(|| {
+                    Fehler(format!(
+                        "Archiv: keine Antwort für {url} zu {}",
+                        crate::zeit::format(*jetzt)
+                    ))
+                })?;
+                if d.contains("..") || d.starts_with('/') {
+                    return fehler(format!("Archiv: unzulässiger Pfad {d}"));
+                }
+                Ok(std::fs::read(verz.join(&d)).map_err(|e| Fehler(format!("Archiv {d}: {e}")))?)
+            }
+        }
+    }
+}
+
 pub fn abrufen(url: &str) -> Ergebnis<Vec<u8>> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return fehler(format!("nur http/https erlaubt: {url}"));

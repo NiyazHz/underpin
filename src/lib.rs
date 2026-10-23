@@ -2,6 +2,7 @@
 //! Vorgaben: docs/VORGABEN-v0.1.md
 
 pub mod eval;
+pub mod graph;
 pub mod hook;
 pub mod mcp;
 pub mod model;

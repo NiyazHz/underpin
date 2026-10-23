@@ -56,8 +56,13 @@ impl Server {
         let stdin = std::io::stdin();
         let mut out = std::io::stdout().lock();
         // Optionaler Mitschnitt zur Fehlersuche: jede Nachricht in beide Richtungen als Zeile
-        let mut mitschnitt = std::env::var_os("QUIPU_MCP_MITSCHNITT")
-            .and_then(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).ok());
+        let mut mitschnitt = std::env::var_os("QUIPU_MCP_MITSCHNITT").and_then(|p| {
+            std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(p)
+                .ok()
+        });
         for zeile in stdin.lock().lines() {
             let zeile = zeile?;
             if zeile.trim().is_empty() {

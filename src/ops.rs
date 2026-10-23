@@ -754,6 +754,24 @@ fn why_knoten(
         text.push(format!("{einr}  (siehe oben)"));
         return json!({ "nr": b.nummer(h), "hash": h, "siehe_oben": true });
     }
+    let gruende = gruende(b, &zs, vf, h);
+    for g in &gruende {
+        text.push(format!("{einr}  - {g}"));
+    }
+    let mut kinder = vec![];
+    if let Objekt::Aussage { beruht_auf, .. } = &b.objekte[h] {
+        for g in beruht_auf {
+            if z.get(g).is_some_and(Zustand::problem) {
+                text.push(format!("{einr}  beruht auf:"));
+                kinder.push(why_knoten(b, z, vf, g, tiefe + 2, besucht, text));
+            }
+        }
+    }
+    json!({ "nr": b.nummer(h), "hash": h, "text": text_von(b, h), "farbe": zs.farbe(), "zustand": zs, "gruende": gruende, "grundlagen_mit_problem": kinder })
+}
+
+/// Gründe für den Zustand einer Aussage, ohne ihre Grundlagen (die zeigt `why` rekursiv).
+pub(crate) fn gruende(b: &Buch, zs: &Zustand, vf: &Verfall, h: &Hash) -> Vec<String> {
     let mut gruende = vec![];
     if zs.rot == Some(Rot::Storniert)
         && let Some(s) = storno_von(b, h)
@@ -810,17 +828,25 @@ fn why_knoten(
     if zs.unbelegt {
         gruende.push("kein aktiver Beleg".into());
     }
-    for g in &gruende {
-        text.push(format!("{einr}  - {g}"));
-    }
-    let mut kinder = vec![];
-    if let Objekt::Aussage { beruht_auf, .. } = &b.objekte[h] {
-        for g in beruht_auf {
-            if z.get(g).is_some_and(Zustand::problem) {
-                text.push(format!("{einr}  beruht auf:"));
-                kinder.push(why_knoten(b, z, vf, g, tiefe + 2, besucht, text));
-            }
-        }
-    }
-    json!({ "nr": b.nummer(h), "hash": h, "text": text_von(b, h), "farbe": zs.farbe(), "zustand": zs, "gruende": gruende, "grundlagen_mit_problem": kinder })
+    gruende
+}
+
+// ---------- graph ----------
+
+/// `html = false`: DOT. Der Text der Antwort ist der Dateiinhalt.
+pub fn graph(ctx: &Ctx, html: bool) -> Ergebnis<Antwort> {
+    let b = Buch::oeffnen(&ctx.wurzel)?;
+    let z = zustaende(&b, ctx.jetzt);
+    let vf = Verfall::neu(&b, ctx.jetzt);
+    let inhalt = if html {
+        crate::graph::html(&b, &z, &vf)
+    } else {
+        crate::graph::dot(&b, &z)
+    };
+    let n = z.len();
+    Ok(Antwort {
+        code: 0,
+        text: inhalt,
+        json: json!({ "aussagen": n, "format": if html { "html" } else { "dot" } }),
+    })
 }

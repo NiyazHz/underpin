@@ -363,3 +363,12 @@ Eigene Ergänzungen:
 - **M2:** `--jetzt`/`--archiv` (auch über `QUIPU_JETZT`/`QUIPU_ARCHIV`) gelten für alle Befehle im Rückspielbuch, nicht nur für `audit`. Agent A muss zu t0 buchen können.
   Die Zeit darf nicht hinter die letzte Buchung zurückgehen.
 - **M2:** Ohne Terminal und ohne `--ja` werden CLI-Belege bei `audit` nicht ausgeführt, außer sie stehen in der Allowlist.
+- **M3:** Zusätzliches MCP-Werkzeug und CLI-Befehl `beobachtungen` (listet @n). Ohne das kann ein Agent nicht wissen, welche Beobachtung er anheften soll.
+- **M3:** Beobachtungen speichern den Shell-Befehl. `attach` bucht ihn als argv `sh -c <befehl>`. Die Allowlist vergleicht dann die Wörter des Befehls.
+  Präfixregeln (`… *`) gelten nur ohne Shell-Metazeichen, sonst nur exakte Gleichheit.
+- **M3:** Datei-Hashes erhebt `attach` beim Anheften, nicht zum Zeitpunkt der Beobachtung. Ändern sich Dateien dazwischen, ist der Beleg ungenau.
+- **M3:** Der MCP-Server ist dual-era: modern 2026-07-28 (`_meta`, `server/discover`, `resultType`) und legacy `initialize` für 2025-11-25 bis 2024-11-05.
+  Er ist von Hand geschrieben statt mit `rmcp`.
+- **M3:** Eigene `quipu …`-Aufrufe beobachtet der Hook nicht, damit sie das Log nicht füllen.
+- **M4:** Die HTML-Ansicht zeigt nur Aussagen als Knoten. Belege und Gründe stehen in der Infotafel beim Anklicken.
+  Die Darstellung im Browser ist **nicht geprüft**, auf dem Rechner gibt es keinen Browser. Geprüft sind Struktur, Escaping und dass nichts nachgeladen wird.

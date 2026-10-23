@@ -130,6 +130,16 @@ enum Befehl {
         #[arg(long, default_value = "unbekannt")]
         pruefmittel: String,
     },
+    /// Graph als DOT oder eigenständige HTML-Datei
+    Graph {
+        #[arg(long, conflicts_with = "html", required_unless_present = "html")]
+        dot: bool,
+        #[arg(long)]
+        html: bool,
+        /// in Datei schreiben statt auf stdout
+        #[arg(long, short = 'o')]
+        ausgabe: Option<PathBuf>,
+    },
     /// MCP-Server über stdio (für Claude Code u. a.)
     Mcp,
     /// Claude-Code-Hook: liest die Hook-Eingabe von stdin (PostToolUse, PostToolUseFailure, Stop)
@@ -309,6 +319,24 @@ fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
                 pruefmittel: ops::herkunft(&pruefmittel)?,
             };
             quipu_ledger::hook::attach(&ctx, args)
+        }
+        Befehl::Graph {
+            dot: _,
+            html,
+            ausgabe,
+        } => {
+            let a = ops::graph(&ctx, html)?;
+            match ausgabe {
+                Some(p) => {
+                    std::fs::write(&p, &a.text)?;
+                    Ok(Antwort {
+                        code: 0,
+                        text: format!("geschrieben: {}", p.display()),
+                        json: a.json,
+                    })
+                }
+                None => Ok(a),
+            }
         }
         Befehl::Mcp | Befehl::Hook => unreachable!(),
         Befehl::Status { aussage } => ops::status(&ctx, aussage.as_deref()),

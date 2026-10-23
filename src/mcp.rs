@@ -244,7 +244,7 @@ impl Server {
                     pm()?,
                 )
             }
-            "derive" => ops::derive(&ctx, &pflicht("aussage")?, pflicht("regel")?),
+            "derive" => ops::derive(&ctx, &pflicht("aussage")?, pflicht("regel")?, s("verfall")),
             "beobachtungen" => {
                 hook::beobachtungen(&ctx, a["anzahl"].as_u64().unwrap_or(20) as usize)
             }
@@ -300,7 +300,7 @@ fn werkzeuge() -> Value {
             "datum_tag": { "type": "boolean", "description": "ISO-Zeitstempel auf das Datum kürzen" },
             "verfall": verfall, "pruefmittel": pm } } },
         { "name": "derive", "description": "Ableitungsbeleg für eine Aussage mit Grundlagen.",
-          "inputSchema": { "type": "object", "required": ["aussage", "regel"], "properties": { "aussage": s("#n"), "regel": s("Warum folgt die Aussage aus ihren Grundlagen?") } } },
+          "inputSchema": { "type": "object", "required": ["aussage", "regel"], "properties": { "aussage": s("#n"), "regel": s("Warum folgt die Aussage aus ihren Grundlagen?"), "verfall": s("Standard nie; bis:<YYYY-MM-DD> für Aussagen, die durch Zeitablauf falsch werden") } } },
         { "name": "beobachtungen", "description": "Vom Hook beobachtete Shell-Befehle (neueste zuletzt) mit Exit-Code, als @n.",
           "inputSchema": { "type": "object", "properties": { "anzahl": { "type": "integer", "description": "Standard 20" } } } },
         { "name": "attach", "description": "Beobachtung @n als Befehlsbeleg an Aussage #n heften. Für negative Aussagen exit setzen (Zahl oder \"ungleich0\").",

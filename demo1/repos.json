@@ -1,0 +1,606 @@
+{
+ "suche": "topic:mcp-server",
+ "abruf": "siehe Cache-Zeitstempel",
+ "repos": [
+  {
+   "repo": "n8n-io/n8n",
+   "sterne_bei_auswahl": 208397,
+   "erstellt": "2019-06-22T09:24:21Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "google-gemini/gemini-cli",
+   "sterne_bei_auswahl": 107561,
+   "erstellt": "2025-04-17T17:04:31Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "koala73/worldmonitor",
+   "sterne_bei_auswahl": 89340,
+   "erstellt": "2026-01-08T17:26:06Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "D4Vinci/Scrapling",
+   "sterne_bei_auswahl": 89332,
+   "erstellt": "2024-10-13T20:29:53Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "ruvnet/ruflo",
+   "sterne_bei_auswahl": 78726,
+   "erstellt": "2025-06-02T21:24:20Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "upstash/context7",
+   "sterne_bei_auswahl": 63550,
+   "erstellt": "2025-03-26T23:40:39Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "sansan0/TrendRadar",
+   "sterne_bei_auswahl": 63137,
+   "erstellt": "2025-04-28T11:42:16Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "ChromeDevTools/chrome-devtools-mcp",
+   "sterne_bei_auswahl": 54038,
+   "erstellt": "2025-09-11T10:39:55Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "DeusData/codebase-memory-mcp",
+   "sterne_bei_auswahl": 47337,
+   "erstellt": "2026-02-24T22:01:00Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "reactive-resume/reactive-resume",
+   "sterne_bei_auswahl": 44766,
+   "erstellt": "2020-03-25T14:08:22Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "bytedance/UI-TARS-desktop",
+   "sterne_bei_auswahl": 39372,
+   "erstellt": "2025-01-19T09:04:43Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "DayuanJiang/next-ai-draw-io",
+   "sterne_bei_auswahl": 36390,
+   "erstellt": "2025-03-23T15:03:48Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "github/github-mcp-server",
+   "sterne_bei_auswahl": 33895,
+   "erstellt": "2025-03-04T16:42:04Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "mksglu/context-mode",
+   "sterne_bei_auswahl": 31964,
+   "erstellt": "2026-02-23T05:56:28Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "oraios/serena",
+   "sterne_bei_auswahl": 30660,
+   "erstellt": "2025-03-23T22:35:24Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "assafelovic/gpt-researcher",
+   "sterne_bei_auswahl": 30265,
+   "erstellt": "2023-05-12T10:33:54Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "activepieces/activepieces",
+   "sterne_bei_auswahl": 25186,
+   "erstellt": "2022-12-03T02:52:46Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "pascalorg/editor",
+   "sterne_bei_auswahl": 25072,
+   "erstellt": "2025-10-16T19:35:06Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "modelcontextprotocol/python-sdk",
+   "sterne_bei_auswahl": 24655,
+   "erstellt": "2024-09-24T21:01:35Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "czlonkowski/n8n-mcp",
+   "sterne_bei_auswahl": 23126,
+   "erstellt": "2025-06-07T12:15:57Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "1Panel-dev/MaxKB",
+   "sterne_bei_auswahl": 23023,
+   "erstellt": "2023-09-14T02:05:12Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "Evil0ctal/Douyin_TikTok_Download_API",
+   "sterne_bei_auswahl": 20856,
+   "erstellt": "2021-11-07T01:35:09Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "modelscope/FunASR",
+   "sterne_bei_auswahl": 20800,
+   "erstellt": "2022-11-24T02:28:11Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "nukeop/nuclear",
+   "sterne_bei_auswahl": 18765,
+   "erstellt": "2016-09-22T22:58:21Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "wanshuiyin/Auto-claude-code-research-in-sleep",
+   "sterne_bei_auswahl": 17973,
+   "erstellt": "2026-03-10T07:31:45Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "microsoft/mcp-for-beginners",
+   "sterne_bei_auswahl": 17503,
+   "erstellt": "2025-04-04T20:46:17Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "triggerdotdev/trigger.dev",
+   "sterne_bei_auswahl": 16607,
+   "erstellt": "2022-11-30T14:59:07Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "xpzouying/xiaohongshu-mcp",
+   "sterne_bei_auswahl": 16534,
+   "erstellt": "2025-08-03T09:08:45Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "budtmo/docker-android",
+   "sterne_bei_auswahl": 16004,
+   "erstellt": "2016-12-22T13:02:48Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "open-metadata/OpenMetadata",
+   "sterne_bei_auswahl": 15563,
+   "erstellt": "2021-08-01T21:17:17Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "yusufkaraaslan/Skill_Seekers",
+   "sterne_bei_auswahl": 15207,
+   "erstellt": "2025-10-17T14:43:48Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "xerj-org/xerj",
+   "sterne_bei_auswahl": 14139,
+   "erstellt": "2026-06-30T04:32:45Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "modelcontextprotocol/typescript-sdk",
+   "sterne_bei_auswahl": 13642,
+   "erstellt": "2024-09-24T20:45:31Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "ccfos/nightingale",
+   "sterne_bei_auswahl": 13382,
+   "erstellt": "2020-03-03T17:08:26Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "mrexodia/ida-pro-mcp",
+   "sterne_bei_auswahl": 13115,
+   "erstellt": "2025-03-25T22:23:41Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "JoeanAmier/XHS-Downloader",
+   "sterne_bei_auswahl": 13101,
+   "erstellt": "2023-08-16T11:03:36Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "OpenByteInc/QuantDinger",
+   "sterne_bei_auswahl": 13052,
+   "erstellt": "2025-12-28T18:39:26Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "0x4m4/hexstrike-ai",
+   "sterne_bei_auswahl": 13038,
+   "erstellt": "2025-07-10T17:53:18Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "apify/apify-mcp-server",
+   "sterne_bei_auswahl": 12806,
+   "erstellt": "2025-01-02T15:43:09Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "tadata-org/fastapi_mcp",
+   "sterne_bei_auswahl": 12024,
+   "erstellt": "2025-03-08T11:15:43Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "0xJacky/nginx-ui",
+   "sterne_bei_auswahl": 11659,
+   "erstellt": "2021-02-19T10:51:04Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "xinnan-tech/xiaozhi-esp32-server",
+   "sterne_bei_auswahl": 11011,
+   "erstellt": "2025-02-02T14:25:16Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "mcp-use/mcp-use",
+   "sterne_bei_auswahl": 10805,
+   "erstellt": "2025-03-28T10:06:31Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "trailhq/Trail-Code",
+   "sterne_bei_auswahl": 10706,
+   "erstellt": "2026-07-03T13:44:21Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "Agents365-ai/drawio-skill",
+   "sterne_bei_auswahl": 10319,
+   "erstellt": "2026-03-03T16:54:59Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "awslabs/mcp",
+   "sterne_bei_auswahl": 9822,
+   "erstellt": "2025-03-21T00:39:00Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "openstatusHQ/openstatus",
+   "sterne_bei_auswahl": 9220,
+   "erstellt": "2023-06-19T15:32:41Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "homarr-labs/dashboard-icons",
+   "sterne_bei_auswahl": 8921,
+   "erstellt": "2022-08-16T15:41:54Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "firerpa/lamda",
+   "sterne_bei_auswahl": 8651,
+   "erstellt": "2022-07-10T03:20:56Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "osaurus-ai/osaurus",
+   "sterne_bei_auswahl": 8073,
+   "erstellt": "2025-08-17T15:05:39Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "yzfly/Awesome-MCP-ZH",
+   "sterne_bei_auswahl": 7765,
+   "erstellt": "2025-04-03T00:38:51Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "firecrawl/firecrawl-mcp-server",
+   "sterne_bei_auswahl": 7673,
+   "erstellt": "2024-12-06T07:50:27Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "devlikeapro/waha",
+   "sterne_bei_auswahl": 7672,
+   "erstellt": "2020-10-20T08:49:48Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "AgentDeskAI/browser-tools-mcp",
+   "sterne_bei_auswahl": 7331,
+   "erstellt": "2025-02-10T09:20:38Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "Zipstack/unstract",
+   "sterne_bei_auswahl": 7297,
+   "erstellt": "2024-02-21T10:34:33Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "BrowserMCP/mcp",
+   "sterne_bei_auswahl": 7215,
+   "erstellt": "2025-03-28T02:01:22Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "Ryze-AI-Adgent/open-seo-mcp-skills",
+   "sterne_bei_auswahl": 6785,
+   "erstellt": "2026-08-29T23:37:01Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "getsentry/MobileBuildMCP",
+   "sterne_bei_auswahl": 6504,
+   "erstellt": "2025-03-09T17:31:18Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "MinishLab/semble",
+   "sterne_bei_auswahl": 6279,
+   "erstellt": "2026-04-06T14:56:45Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "lemonade-sdk/lemonade",
+   "sterne_bei_auswahl": 5979,
+   "erstellt": "2025-05-15T19:17:39Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "bethington/ghidra-mcp",
+   "sterne_bei_auswahl": 5876,
+   "erstellt": "2025-08-30T06:40:03Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "Klavis-AI/klavis",
+   "sterne_bei_auswahl": 5823,
+   "erstellt": "2025-04-14T07:53:36Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "irinabuht12-oss/google-ads-meta-ads-mcp",
+   "sterne_bei_auswahl": 5722,
+   "erstellt": "2026-04-06T04:41:14Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "54yyyu/zotero-mcp",
+   "sterne_bei_auswahl": 5540,
+   "erstellt": "2025-03-22T14:47:42Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "KnockOutEZ/wigolo",
+   "sterne_bei_auswahl": 5502,
+   "erstellt": "2026-04-12T15:04:11Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "irinabuht12-oss/marketing-skills",
+   "sterne_bei_auswahl": 5460,
+   "erstellt": "2026-01-21T10:15:35Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "JerBouma/FinanceToolkit",
+   "sterne_bei_auswahl": 5452,
+   "erstellt": "2019-04-08T11:44:25Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "FunnyWolf/Viper",
+   "sterne_bei_auswahl": 5324,
+   "erstellt": "2020-05-29T12:53:42Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "vitali87/code-graph-rag",
+   "sterne_bei_auswahl": 5280,
+   "erstellt": "2025-06-16T14:31:57Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "TabularisDB/tabularis",
+   "sterne_bei_auswahl": 5269,
+   "erstellt": "2026-01-26T21:48:07Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "exa-labs/exa-mcp-server",
+   "sterne_bei_auswahl": 5162,
+   "erstellt": "2024-11-27T23:38:35Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "atilaahmettaner/tradingview-mcp",
+   "sterne_bei_auswahl": 5111,
+   "erstellt": "2025-08-08T22:34:03Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "clidey/whodb",
+   "sterne_bei_auswahl": 5041,
+   "erstellt": "2024-06-11T10:10:59Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "u14app/deep-research",
+   "sterne_bei_auswahl": 4693,
+   "erstellt": "2025-02-22T03:29:07Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "modelcontextprotocol/csharp-sdk",
+   "sterne_bei_auswahl": 4596,
+   "erstellt": "2025-03-10T18:17:41Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "speedyapply/JobSpy",
+   "sterne_bei_auswahl": 4547,
+   "erstellt": "2023-07-06T19:30:52Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "IvanMurzak/Unity-MCP",
+   "sterne_bei_auswahl": 4519,
+   "erstellt": "2025-04-02T09:57:01Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "microsoft/flint-chart",
+   "sterne_bei_auswahl": 4430,
+   "erstellt": "2026-05-13T00:00:28Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "dagucloud/dagu",
+   "sterne_bei_auswahl": 4429,
+   "erstellt": "2022-04-22T13:00:42Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "open-webui/mcpo",
+   "sterne_bei_auswahl": 4409,
+   "erstellt": "2025-03-30T10:03:03Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "antvis/mcp-server-chart",
+   "sterne_bei_auswahl": 4402,
+   "erstellt": "2025-04-25T09:10:06Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "archestra-ai/archestra",
+   "sterne_bei_auswahl": 4395,
+   "erstellt": "2025-07-15T12:07:55Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "Manavarya09/design-extract",
+   "sterne_bei_auswahl": 4341,
+   "erstellt": "2026-04-15T10:11:22Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "httprunner/httprunner",
+   "sterne_bei_auswahl": 4304,
+   "erstellt": "2017-06-13T03:54:29Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "haris-musa/excel-mcp-server",
+   "sterne_bei_auswahl": 4258,
+   "erstellt": "2025-02-12T06:39:48Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "txn2/kubefwd",
+   "sterne_bei_auswahl": 4177,
+   "erstellt": "2018-08-05T22:05:58Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "modelcontextprotocol/rust-sdk",
+   "sterne_bei_auswahl": 4044,
+   "erstellt": "2025-02-18T10:55:26Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "stickerdaniel/linkedin-mcp-server",
+   "sterne_bei_auswahl": 3998,
+   "erstellt": "2025-04-13T04:12:09Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "evalstate/fast-agent",
+   "sterne_bei_auswahl": 3945,
+   "erstellt": "2025-01-18T20:39:51Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "jordan-gibbs/hyperresearch",
+   "sterne_bei_auswahl": 3914,
+   "erstellt": "2026-04-09T20:46:46Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "skyhook-io/radar",
+   "sterne_bei_auswahl": 3903,
+   "erstellt": "2026-01-20T00:09:40Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "yvgude/lean-ctx",
+   "sterne_bei_auswahl": 3898,
+   "erstellt": "2026-03-23T19:48:59Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "pipeshub-ai/pipeshub-ai",
+   "sterne_bei_auswahl": 3844,
+   "erstellt": "2025-03-06T18:51:10Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "geekjourneyx/md2wechat-skill",
+   "sterne_bei_auswahl": 3754,
+   "erstellt": "2026-01-11T06:36:13Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "modelcontextprotocol/java-sdk",
+   "sterne_bei_auswahl": 3738,
+   "erstellt": "2025-01-20T17:52:58Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "samuelgursky/davinci-resolve-mcp",
+   "sterne_bei_auswahl": 3718,
+   "erstellt": "2025-03-18T03:11:04Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "bytebase/dbhub",
+   "sterne_bei_auswahl": 3715,
+   "erstellt": "2025-03-09T16:36:38Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "davepoon/buildwithclaude",
+   "sterne_bei_auswahl": 3675,
+   "erstellt": "2025-07-25T02:26:45Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "liaokongVFX/MCP-Chinese-Getting-Started-Guide",
+   "sterne_bei_auswahl": 3576,
+   "erstellt": "2025-03-01T15:47:55Z",
+   "archiviert_bei_auswahl": false
+  },
+  {
+   "repo": "huangjunsen0406/py-xiaozhi",
+   "sterne_bei_auswahl": 3529,
+   "erstellt": "2025-02-15T18:40:27Z",
+   "archiviert_bei_auswahl": false
+  }
+ ]
+}

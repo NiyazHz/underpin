@@ -88,6 +88,9 @@ enum Befehl {
         aussage: String,
         #[arg(long)]
         regel: String,
+        /// Standard nie; bis:<datum> für zeitgebundene Folgerungen
+        #[arg(long)]
+        verfall: Option<String>,
     },
     /// Aussage oder einzelnen Beleg stornieren
     Retract {
@@ -282,7 +285,11 @@ fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
                 ops::herkunft(&pruefmittel)?,
             )
         }
-        Befehl::Derive { aussage, regel } => ops::derive(&ctx, &aussage, regel),
+        Befehl::Derive {
+            aussage,
+            regel,
+            verfall,
+        } => ops::derive(&ctx, &aussage, regel, verfall),
         Befehl::Retract { objekt, grund } => ops::retract(&ctx, &objekt, grund),
         Befehl::Audit {
             alle,

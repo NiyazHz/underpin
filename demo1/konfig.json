@@ -1,0 +1,12 @@
+{
+  "suche": "topic:mcp-server",
+  "anzahl": 40,
+  "anzahl_erweitert": 80,
+  "start": "2026-10-23T00:00:00Z",
+  "t0": "2026-07-31T00:00:00Z",
+  "zeitpunkte_tage": [0, 14, 28, 56, 84],
+  "hauptzeitpunkt_tage": 56,
+  "stufen_sterne": [1000, 5000, 20000],
+  "verfall_volatil": "ttl:14d",
+  "verfall_stabil": "ttl:30d"
+}

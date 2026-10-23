@@ -347,7 +347,17 @@ pub fn cite(
     buche_beleg(ctx, b, beleg, Some(p))
 }
 
-pub fn derive(ctx: &Ctx, aussage: &str, regel: String) -> Ergebnis<Antwort> {
+/// Verfall einer Ableitung: Standard `nie` (folgt den Grundlagen), `bis:` für Aussagen, die durch Zeitablauf falsch werden.
+pub fn derive(
+    ctx: &Ctx,
+    aussage: &str,
+    regel: String,
+    verfall: Option<String>,
+) -> Ergebnis<Antwort> {
+    let verfall = verfall_pruefen(verfall.as_deref().unwrap_or("nie"))?;
+    if verfall == "dateien" {
+        return fehler("Verfall `dateien` gilt nur für Befehlsbelege");
+    }
     let (_s, b) = store::sperren(&ctx.wurzel)?;
     let a = aussage_ref(&b, aussage)?;
     if let Objekt::Aussage { beruht_auf, .. } = &b.objekte[&a]
@@ -360,7 +370,7 @@ pub fn derive(ctx: &Ctx, aussage: &str, regel: String) -> Ergebnis<Antwort> {
     let beleg = Objekt::Beleg {
         aussage: a,
         nutzlast: Nutzlast::Ableitung { regel },
-        verfall: "nie".into(),
+        verfall,
         pruefmittel_von: Herkunft::Unbekannt,
     };
     buche_beleg(ctx, b, beleg, None)

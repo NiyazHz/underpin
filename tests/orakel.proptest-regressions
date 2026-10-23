@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 355bebe6458e311eb07fd28d486d9d319bdd792cb93d447f67d3243f46c55d36 # shrinks to f = Fall { aussagen: [([], false), ([0], false)], belege: [] }

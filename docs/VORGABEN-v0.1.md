@@ -349,3 +349,10 @@ Eigene Ergänzungen:
 - Vorhersagen 2 und 5 an die neuen Maße angepasst, Vorhersage 6 neu.
 - Bei < 15 erwarteten Kippungen wird die Repo-Zahl auf 80 verdoppelt.
 - `attach`, `show` und `log` bleiben, obwohl nicht in der Soll-Liste: `attach` brauchen die Hooks, `show` und `log` sind nur lesend.
+
+## Abweichungen beim Bau
+
+- **M1:** `cite` heißt mit JSON-Extraktor `--json-pfad <pfad>` statt `--json <pfad>`, weil `--json` die globale Option für JSON-Ausgabe ist.
+- **M1:** Statt `fs4` sperrt quipu mit `std::fs::File::lock` (stabil seit Rust 1.89). Eine Abhängigkeit weniger.
+- **M1:** Wird gleicher Inhalt erneut gebucht, bekommt er eine neue Nummer `#n`. `status` zeigt die erste Nummer des Objekts.
+- **M1:** `run` führt argv direkt aus, ohne Shell. Wer eine Shell braucht, schreibt `-- sh -c '…'`. Die Ausgabe des Befehls landet auf stderr.

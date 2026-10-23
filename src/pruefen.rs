@@ -1,0 +1,242 @@
+//! Mechanische Prüfungen: Befehle ausführen, Quellen abrufen und extrahieren, Dateien hashen.
+
+use crate::model::{Extraktor, Hash, hash_bytes, kanonisch};
+use crate::store::{Ergebnis, Fehler, fehler};
+use globset::{Glob, GlobSetBuilder};
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::process::Command;
+use std::time::Duration;
+
+pub const MAX_BYTES: u64 = 5 * 1024 * 1024;
+
+pub struct Lauf {
+    pub exit: Option<i32>,
+    pub ausgabe: Hash,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+}
+
+/// Führt argv direkt aus (keine Shell). Wer eine Shell braucht, schreibt `sh -c '…'`.
+pub fn befehl(wurzel: &Path, cwd: &str, argv: &[String]) -> Ergebnis<Lauf> {
+    let (prog, args) = argv
+        .split_first()
+        .ok_or_else(|| Fehler("leerer Befehl".into()))?;
+    let out = Command::new(prog)
+        .args(args)
+        .current_dir(wurzel.join(cwd))
+        .output()
+        .map_err(|e| Fehler(format!("{prog}: {e}")))?;
+    let mut alles = out.stdout.clone();
+    alles.push(0);
+    alles.extend_from_slice(&out.stderr);
+    Ok(Lauf {
+        exit: out.status.code(),
+        ausgabe: hash_bytes(&alles),
+        stdout: out.stdout,
+        stderr: out.stderr,
+    })
+}
+
+/// Hashes aller Dateien unter der Wurzel, die auf eines der Muster passen (Pfade relativ, mit `/`).
+pub fn datei_hashes(wurzel: &Path, muster: &[String]) -> Ergebnis<BTreeMap<String, Hash>> {
+    let mut m = BTreeMap::new();
+    if muster.is_empty() {
+        return Ok(m);
+    }
+    let mut b = GlobSetBuilder::new();
+    for g in muster {
+        b.add(Glob::new(g).map_err(|e| Fehler(format!("Muster {g}: {e}")))?);
+    }
+    let set = b.build().map_err(|e| Fehler(e.to_string()))?;
+    let mut stapel = vec![wurzel.to_path_buf()];
+    while let Some(d) = stapel.pop() {
+        for e in std::fs::read_dir(&d)? {
+            let e = e?;
+            let p = e.path();
+            let name = e.file_name();
+            if e.file_type()?.is_dir() {
+                if name != ".git" && name != crate::store::VERZ {
+                    stapel.push(p);
+                }
+                continue;
+            }
+            let rel = p
+                .strip_prefix(wurzel)
+                .unwrap_or(&p)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if set.is_match(&rel) {
+                m.insert(rel, hash_bytes(&std::fs::read(&p)?));
+            }
+        }
+    }
+    Ok(m)
+}
+
+pub fn abrufen(url: &str) -> Ergebnis<Vec<u8>> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return fehler(format!("nur http/https erlaubt: {url}"));
+    }
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(30)))
+        .user_agent(concat!("quipu/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .into();
+    let mut r = agent
+        .get(url)
+        .call()
+        .map_err(|e| Fehler(format!("{url}: {e}")))?;
+    r.body_mut()
+        .with_config()
+        .limit(MAX_BYTES)
+        .read_to_vec()
+        .map_err(|e| Fehler(format!("{url}: {e}")))
+}
+
+fn leerraum(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Extrahiert den Wert, der als `erwartet` gespeichert und bei Prüfungen verglichen wird.
+/// `Ok(None)`: Extraktor greift nicht (Zitat fehlt, Pfad fehlt, falscher Typ).
+pub fn extrahieren(x: &Extraktor, inhalt: &[u8]) -> Ergebnis<Option<String>> {
+    let text = String::from_utf8_lossy(inhalt);
+    match x {
+        Extraktor::Zitat { text: zitat } => {
+            let z = leerraum(zitat);
+            Ok(leerraum(&text).contains(&z).then_some(z))
+        }
+        Extraktor::Json {
+            pfad,
+            stufen,
+            datum_tag,
+        } => {
+            let v: serde_json::Value =
+                serde_json::from_str(&text).map_err(|e| Fehler(format!("kein JSON: {e}")))?;
+            let Some(w) = json_pfad(&v, pfad)? else {
+                return Ok(None);
+            };
+            if let Some(st) = stufen {
+                return Ok(w.as_f64().map(|x| stufe(x, st)));
+            }
+            if *datum_tag {
+                return Ok(w
+                    .as_str()
+                    .and_then(|s| crate::zeit::parse(s.get(..10)?).map(|_| s[..10].to_string())));
+            }
+            Ok(Some(kanonisch(w)))
+        }
+    }
+}
+
+/// Pfade wie `.tag_name`, `.[0].commit.date`, `.items[2].name`, `.` für die Wurzel.
+pub fn json_pfad<'a>(
+    v: &'a serde_json::Value,
+    pfad: &str,
+) -> Ergebnis<Option<&'a serde_json::Value>> {
+    let rest = pfad
+        .strip_prefix('.')
+        .ok_or_else(|| Fehler(format!("Pfad muss mit . beginnen: {pfad}")))?;
+    let mut cur = v;
+    for seg in rest.split('.').filter(|s| !s.is_empty()) {
+        let (name, mut idx) = match seg.find('[') {
+            Some(i) => (&seg[..i], &seg[i..]),
+            None => (seg, ""),
+        };
+        if !name.is_empty() {
+            match cur.get(name) {
+                Some(n) => cur = n,
+                None => return Ok(None),
+            }
+        }
+        while let Some(r) = idx.strip_prefix('[') {
+            let ende = r
+                .find(']')
+                .ok_or_else(|| Fehler(format!("fehlende ] in {pfad}")))?;
+            let i: usize = r[..ende]
+                .parse()
+                .map_err(|_| Fehler(format!("ungültiger Index in {pfad}")))?;
+            match cur.get(i) {
+                Some(n) => cur = n,
+                None => return Ok(None),
+            }
+            idx = &r[ende + 1..];
+        }
+        if !idx.is_empty() {
+            return fehler(format!("ungültiges Segment {seg} in {pfad}"));
+        }
+    }
+    Ok(Some(cur))
+}
+
+/// Ordnet eine Zahl ihrem Intervall zu, z. B. Grenzen 1000,5000 → "<1000", "1000..5000", ">=5000".
+pub fn stufe(x: f64, grenzen: &[f64]) -> String {
+    let mut g = grenzen.to_vec();
+    g.sort_by(f64::total_cmp);
+    match g.iter().position(|&b| x < b) {
+        Some(0) => format!("<{}", g[0]),
+        Some(i) => format!("{}..{}", g[i - 1], g[i]),
+        None => format!(">={}", g.last().copied().unwrap_or(f64::NAN)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn json(pfad: &str, stufen: Option<Vec<f64>>, datum_tag: bool, inhalt: &str) -> Option<String> {
+        extrahieren(
+            &Extraktor::Json {
+                pfad: pfad.into(),
+                stufen,
+                datum_tag,
+            },
+            inhalt.as_bytes(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn extraktoren() {
+        let gh = r#"[{"commit":{"committer":{"date":"2026-10-20T08:15:00Z"}}}]"#;
+        assert_eq!(
+            json(".[0].commit.committer.date", None, true, gh).as_deref(),
+            Some("2026-10-20")
+        );
+        assert_eq!(
+            json(".tag_name", None, false, r#"{"tag_name":"v1.2"}"#).as_deref(),
+            Some("\"v1.2\"")
+        );
+        assert_eq!(
+            json(".a.b[1]", None, false, r#"{"a":{"b":[1,{"y":2,"x":1}]}}"#).as_deref(),
+            Some(r#"{"x":1,"y":2}"#)
+        );
+        assert_eq!(json(".fehlt", None, false, "{}"), None);
+        let st = Some(vec![5000.0, 1000.0, 20000.0]);
+        assert_eq!(
+            json(".n", st.clone(), false, r#"{"n":12345}"#).as_deref(),
+            Some("5000..20000")
+        );
+        assert_eq!(
+            json(".n", st.clone(), false, r#"{"n":12999}"#).as_deref(),
+            Some("5000..20000")
+        );
+        assert_eq!(
+            json(".n", st.clone(), false, r#"{"n":999}"#).as_deref(),
+            Some("<1000")
+        );
+        assert_eq!(
+            json(".n", st, false, r#"{"n":20000}"#).as_deref(),
+            Some(">=20000")
+        );
+        let z = Extraktor::Zitat {
+            text: "Hallo   Welt".into(),
+        };
+        assert_eq!(
+            extrahieren(&z, b"<p>Hallo\n Welt</p>").unwrap().as_deref(),
+            Some("Hallo Welt")
+        );
+        assert_eq!(extrahieren(&z, b"Hallo Erde").unwrap(), None);
+    }
+}

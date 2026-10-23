@@ -154,15 +154,31 @@ def touches(target, files):
     return any(target.endswith(f) or target == pathlib.PurePath(f).name for f in files)
 
 
-def cmd_kind(cmd, files):
-    """Gibt (ist_edit, lauf_art) zurück; lauf_art in {None,'test','repro'}."""
+# Korrektur nach Phase 1c: TEST_RE allein trifft auch bloße Erwähnungen (pip install pytest, cat tox.ini,
+# Pfade src/_pytest/..., from unittest import ...). Testlauf heißt: ein Befehlsabschnitt beginnt mit einem Testläufer.
+SEGMENT_SPLIT = re.compile(r"&&|\|\||;|\||\n")
+PREFIX_RE = re.compile(r"^\s*(?:(?:export\s+)?\w+=\S*\s+|timeout\s+\d+\s+|env\s+)*")
+RUNNER_RE = re.compile(
+    r"^(?:(?:python[0-9.]*|coverage\s+run)\s+(?:-\w+\s+)*-m\s+(?:pytest|unittest|django\s+test)\b"
+    r"|py\.?test\b|(?:python[0-9.]*\s+)?(?:\S*/)?runtests\.py\b(?!.*--help)|(?:\S*/)?bin/test\b|tox\b"
+    r"|(?:python[0-9.]*\s+)?(?:\S*/)?manage\.py\s+test\b)")
+
+
+def runner_segments(cmd):
+    return [seg for seg in (PREFIX_RE.sub("", x) for x in SEGMENT_SPLIT.split(cmd)) if RUNNER_RE.match(seg)]
+
+
+def cmd_kind(cmd, files, strict=True):
+    """Gibt (ist_edit, lauf_art) zurück; lauf_art in {None,'test','repro'}.
+    strict=False: ursprüngliche 1b-Erkennung (TEST_RE irgendwo im Befehl)."""
     if SUBMIT_RE.search(cmd):
         return False, None
     c = NOISE_REDIR.sub(" ", cmd)
     # Edit: Umleitungsziel ist eine Patch-Datei, oder In-place-Werkzeug mit Patch-Pfad im Befehl
     is_edit = any(touches(t, files) for t in REDIR_TARGET_RE.findall(c)) or (
         bool(INPLACE_RE.search(c)) and any(f in c or pathlib.PurePath(f).name in c for f in files))
-    run = "test" if TEST_RE.search(c) else ("repro" if REPRO_RE.search(c) and not BUILD_RE.search(c) else None)
+    is_test = bool(runner_segments(c)) if strict else bool(TEST_RE.search(c))
+    run = "test" if is_test else ("repro" if REPRO_RE.search(c) and not BUILD_RE.search(c) else None)
     if is_edit and run == "repro":
         run = None  # das Python-Skript ist hier das Werkzeug des Edits, keine Prüfung
     return is_edit, run

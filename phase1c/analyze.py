@@ -102,7 +102,7 @@ def tier_of(d):
         if ev[0] != "cmd":
             continue
         cmd = ev[1]
-        is_edit, run = a.cmd_kind(cmd, files)
+        is_edit, run = a.cmd_kind(cmd, files, strict=False)  # 1c korrigiert selbst, s. u.
         for t in a.REDIR_TARGET_RE.findall(a.NOISE_REDIR.sub(" ", cmd)):
             own_written.add(norm(t))  # auch im selben Befehl geschriebene Skripte sind eigen
         if is_edit:

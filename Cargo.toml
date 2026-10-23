@@ -1,0 +1,24 @@
+[package]
+name = "quipu-ledger"
+description = "Git für Wissen: append-only Buch aus Aussagen, Belegen und Abhängigkeiten"
+license = "MIT OR Apache-2.0"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+blake3 = "1.8.7"
+clap = { version = "4.6.7", features = ["derive"] }
+fs4 = "1.1.0"
+globset = "0.4.20"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+ureq = "3.5.0"
+
+[[bin]]
+name = "quipu"
+path = "src/main.rs"
+
+[dev-dependencies]
+ascent = "0.8.1"
+proptest = "1.12.0"
+tempfile = "3.27.0"

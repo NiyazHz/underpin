@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "quipu": { "type": "stdio", "command": "quipu", "args": ["mcp"] }
+  }
+}

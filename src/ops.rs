@@ -79,7 +79,7 @@ impl Ctx {
         zeit::format(self.jetzt)
     }
 
-    fn anhaengen(&self, b: &mut Buch, ev: Vec<Ereignis>) -> Ergebnis<()> {
+    pub(crate) fn anhaengen(&self, b: &mut Buch, ev: Vec<Ereignis>) -> Ergebnis<()> {
         if self.zeit_gesetzt
             && let Some(letzte) = b.zeilen.last().and_then(|z| zeit::parse(&z.zeit))
             && self.jetzt < letzte
@@ -99,7 +99,7 @@ pub fn zustaende(b: &Buch, jetzt: i64) -> HashMap<Hash, Zustand> {
     eval::auswerten(&eval::eingabe(b, |h| vf.grund(h).is_some()))
 }
 
-fn buchungsnummer(e: &Ereignis) -> u64 {
+pub(crate) fn buchungsnummer(e: &Ereignis) -> u64 {
     match e {
         Ereignis::Buchung { nr, .. } => *nr,
         _ => unreachable!("speichere liefert eine Buchung"),
@@ -117,11 +117,11 @@ pub fn text_von(b: &Buch, h: &str) -> String {
     }
 }
 
-fn aussage_json(b: &Buch, h: &str, z: &Zustand) -> Value {
+pub(crate) fn aussage_json(b: &Buch, h: &str, z: &Zustand) -> Value {
     json!({ "nr": b.nummer(h), "hash": h, "text": text_von(b, h), "farbe": z.farbe(), "zustand": z })
 }
 
-fn aussage_zeile(b: &Buch, h: &str, z: &Zustand) -> String {
+pub(crate) fn aussage_zeile(b: &Buch, h: &str, z: &Zustand) -> String {
     let farbe = format!("{:?}", z.farbe()).to_lowercase();
     format!(
         "#{:<4} {:<5} {}  [{}]  {}",
@@ -133,7 +133,7 @@ fn aussage_zeile(b: &Buch, h: &str, z: &Zustand) -> String {
     )
 }
 
-fn aussage_ref(b: &Buch, r: &str) -> Ergebnis<Hash> {
+pub(crate) fn aussage_ref(b: &Buch, r: &str) -> Ergebnis<Hash> {
     let h = b.aufloesen(r.trim())?;
     match b.objekte[&h] {
         Objekt::Aussage { .. } => Ok(h),
@@ -433,7 +433,8 @@ pub fn status(ctx: &Ctx, aussage: Option<&str>) -> Ergebnis<Antwort> {
 fn betrifft(z: &Zeile, h: &str) -> bool {
     match &z.ereignis {
         Ereignis::Buchung { objekt, .. } | Ereignis::Storno { objekt, .. } => objekt == h,
-        Ereignis::Pruefung { beleg, .. } => beleg == h,
+        Ereignis::Pruefung { beleg, .. } | Ereignis::Anheften { beleg, .. } => beleg == h,
+        Ereignis::Beobachtung { .. } => false,
     }
 }
 
@@ -464,6 +465,13 @@ pub fn log(ctx: &Ctx) -> Ergebnis<Antwort> {
                 )
             }
             Ereignis::Storno { objekt, grund } => format!("storno   {}  {grund}", &objekt[..8]),
+            Ereignis::Beobachtung { befehl, exit, .. } => {
+                let ex = exit.map(|c| c.to_string()).unwrap_or("?".into());
+                format!("beobachtung exit={ex}  {befehl}")
+            }
+            Ereignis::Anheften { beobachtung, beleg } => {
+                format!("anheften {} -> {}", &beobachtung[..8], &beleg[..8])
+            }
         };
         t.push(format!(
             "{} {:<10} {:?}  {e}",
@@ -490,9 +498,19 @@ pub fn fsck(ctx: &Ctx) -> Ergebnis<Antwort> {
 
 /// `.quipu/erlaubt`: eine Regel je Zeile, Tokens durch Leerraum getrennt. Endet die Regel mit `*`,
 /// genügt ein passendes Präfix von argv. `#` leitet Kommentare ein. Argumente mit Leerraum lassen sich nicht erlauben.
+/// Beobachtete Shell-Befehle (`sh -c X`) werden mit den Wörtern von X verglichen. Präfixregeln (`*`)
+/// gelten dann nur, wenn X keine Shell-Metazeichen enthält; sonst nur exakte Gleichheit.
 pub fn erlaubt(wurzel: &Path, argv: &[String]) -> bool {
     let Ok(s) = std::fs::read_to_string(wurzel.join(store::VERZ).join("erlaubt")) else {
         return false;
+    };
+    const META: &str = ";&|<>$`()\\\n'\"*?~{}[]#!";
+    let (argv, praefix_ok): (Vec<String>, bool) = match argv {
+        [sh, c, x] if sh == "sh" && c == "-c" => (
+            x.split_whitespace().map(String::from).collect(),
+            !x.contains(|ch: char| META.contains(ch)),
+        ),
+        _ => (argv.to_vec(), true),
     };
     s.lines()
         .map(str::trim)
@@ -501,9 +519,11 @@ pub fn erlaubt(wurzel: &Path, argv: &[String]) -> bool {
             let t: Vec<&str> = l.split_whitespace().collect();
             match t.split_last() {
                 Some((&"*", vor)) => {
-                    argv.len() >= vor.len() && vor.iter().zip(argv).all(|(a, b)| *a == b)
+                    praefix_ok
+                        && argv.len() >= vor.len()
+                        && vor.iter().zip(&argv).all(|(a, b)| *a == b)
                 }
-                _ => t.len() == argv.len() && t.iter().zip(argv).all(|(a, b)| *a == b),
+                _ => t.len() == argv.len() && t.iter().zip(&argv).all(|(a, b)| *a == b),
             }
         })
 }

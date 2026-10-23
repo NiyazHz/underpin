@@ -112,6 +112,28 @@ enum Befehl {
     },
     /// Begründung eines Zustands
     Why { aussage: String },
+    /// Vom Hook beobachtete Befehle (@n)
+    Beobachtungen {
+        #[arg(long, default_value = "20")]
+        anzahl: usize,
+    },
+    /// Beobachtung @n als Befehlsbeleg an eine Aussage heften
+    Attach {
+        beobachtung: String,
+        aussage: String,
+        #[arg(long, default_value = "0")]
+        exit: String,
+        #[arg(long)]
+        dateien: Vec<String>,
+        #[arg(long)]
+        verfall: Option<String>,
+        #[arg(long, default_value = "unbekannt")]
+        pruefmittel: String,
+    },
+    /// MCP-Server über stdio (für Claude Code u. a.)
+    Mcp,
+    /// Claude-Code-Hook: liest die Hook-Eingabe von stdin (PostToolUse, PostToolUseFailure, Stop)
+    Hook,
     /// Zustände aller oder einer Aussage
     Status { aussage: Option<String> },
     /// Objekt und seine Ereignisse
@@ -125,10 +147,18 @@ enum Befehl {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.json;
+    let hook = matches!(cli.befehl, Befehl::Hook);
     match ausfuehren(cli) {
         Ok(a) => {
             let mut o = std::io::stdout().lock();
-            let _ = if json {
+            let _ = if hook {
+                // Hook: nur JSON oder gar nichts auf stdout
+                if a.text.is_empty() {
+                    Ok(())
+                } else {
+                    writeln!(o, "{}", a.text)
+                }
+            } else if json {
                 writeln!(o, "{}", a.json)
             } else {
                 writeln!(o, "{}", a.text)
@@ -137,7 +167,7 @@ fn main() -> ExitCode {
         }
         Err(Fehler(m)) => {
             eprintln!("quipu: {m}");
-            ExitCode::from(1)
+            ExitCode::from(if hook { 0 } else { 1 })
         }
     }
 }
@@ -156,6 +186,28 @@ fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
             text: format!("{t}: {}", hier.join(store::VERZ).display()),
             json: serde_json::json!({ "neu": neu }),
         });
+    }
+    if let Befehl::Hook = cli.befehl {
+        // Ein Hook darf Claude Code nie stören: Fehler nur auf stderr, Exit immer 0 (siehe main)
+        let mut eingabe = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut eingabe)?;
+        let payload: serde_json::Value =
+            serde_json::from_str(&eingabe).map_err(|e| Fehler(format!("Hook-Eingabe: {e}")))?;
+        let aus = quipu_ledger::hook::hook(&payload)?;
+        return Ok(Antwort {
+            code: 0,
+            text: aus.as_ref().map(|v| v.to_string()).unwrap_or_default(),
+            json: aus.unwrap_or(serde_json::Value::Null),
+        });
+    }
+    if let Befehl::Mcp = cli.befehl {
+        let sitzung = std::env::var("CLAUDE_CODE_SESSION_ID").ok();
+        let autor = cli
+            .autor
+            .clone()
+            .unwrap_or_else(|| quipu_ledger::hook::autor_aus_sitzung(sitzung.as_deref()));
+        quipu_ledger::mcp::Server::neu(hier, autor, cli.jetzt, cli.archiv).laufen()?;
+        std::process::exit(0);
     }
     let autor = cli
         .autor
@@ -239,6 +291,26 @@ fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
             ops::audit(&ctx, AuditArgs { alle, trocken, ja }, &mut frage)
         }
         Befehl::Why { aussage } => ops::why(&ctx, &aussage),
+        Befehl::Beobachtungen { anzahl } => quipu_ledger::hook::beobachtungen(&ctx, anzahl),
+        Befehl::Attach {
+            beobachtung,
+            aussage,
+            exit,
+            dateien,
+            verfall,
+            pruefmittel,
+        } => {
+            let args = quipu_ledger::hook::AttachArgs {
+                beobachtung,
+                aussage,
+                exit: ops::exit_aus(&exit)?,
+                dateien,
+                verfall,
+                pruefmittel: ops::herkunft(&pruefmittel)?,
+            };
+            quipu_ledger::hook::attach(&ctx, args)
+        }
+        Befehl::Mcp | Befehl::Hook => unreachable!(),
         Befehl::Status { aussage } => ops::status(&ctx, aussage.as_deref()),
         Befehl::Show { objekt } => ops::show(&ctx, &objekt),
         Befehl::Log => ops::log(&ctx),

@@ -140,4 +140,21 @@ pub enum Ereignis {
         objekt: Hash,
         grund: String,
     },
+    /// Vom Hook beobachteter Shell-Befehl (noch keiner Aussage zugeordnet). Nummer @n in Log-Reihenfolge.
+    Beobachtung {
+        befehl: String,
+        /// relativ zur Buchwurzel
+        cwd: String,
+        /// `None`: unbekannt (Hintergrund, Abbruch, Shell nicht gestartet)
+        exit: Option<i32>,
+        /// Hash über stdout, 0-Byte, stderr (wie bei `run`); bei Fehlschlag über den Fehlertext
+        ausgabe: Hash,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sitzung: Option<String>,
+    },
+    /// Beobachtung (Hash ihrer Log-Zeile) als Beleg angeheftet
+    Anheften {
+        beobachtung: Hash,
+        beleg: Hash,
+    },
 }

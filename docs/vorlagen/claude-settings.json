@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "quipu hook" }] }
+    ],
+    "PostToolUseFailure": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "quipu hook" }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "quipu hook" }] }
+    ]
+  }
+}

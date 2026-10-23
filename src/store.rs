@@ -27,6 +27,8 @@ pub struct Buch {
     pub nummern: Vec<Hash>,
     /// Objekt-Hash → erste Nummer
     erste: HashMap<Hash, usize>,
+    /// @n → Index der Log-Zeile
+    pub beobachtungen: Vec<usize>,
 }
 
 #[derive(Debug)]
@@ -119,6 +121,7 @@ impl Buch {
             zeilen_hash: vec![],
             nummern: vec![],
             erste: HashMap::new(),
+            beobachtungen: vec![],
         };
         let log = fs::read_to_string(q.join("log.jsonl"))?;
         for (i, l) in log.lines().enumerate() {
@@ -131,6 +134,9 @@ impl Buch {
                 }
                 b.nummern.push(objekt.clone());
                 b.erste.entry(objekt.clone()).or_insert(b.nummern.len());
+            }
+            if matches!(z.ereignis, Ereignis::Beobachtung { .. }) {
+                b.beobachtungen.push(b.zeilen.len());
             }
             b.zeilen_hash.push(hash_bytes(l.as_bytes()));
             b.zeilen.push(z);
@@ -177,6 +183,9 @@ impl Buch {
                 self.erste
                     .entry(objekt.clone())
                     .or_insert(self.nummern.len());
+            }
+            if matches!(z.ereignis, Ereignis::Beobachtung { .. }) {
+                self.beobachtungen.push(self.zeilen.len());
             }
             self.zeilen_hash.push(hash_bytes(l.as_bytes()));
             self.zeilen.push(z);
@@ -257,6 +266,7 @@ impl Buch {
         }
         let log = fs::read_to_string(q.join("log.jsonl"))?;
         let (mut prev, mut nr) = (None::<Hash>, 0u64);
+        let mut zeilen_bisher = std::collections::HashSet::new();
         for (i, l) in log.lines().enumerate() {
             let ort = format!("log.jsonl Zeile {}", i + 1);
             let z: Zeile = match serde_json::from_str(l) {
@@ -283,6 +293,15 @@ impl Buch {
                 }
                 Ereignis::Pruefung { beleg, .. } => vec![beleg],
                 Ereignis::Storno { objekt, .. } => vec![objekt],
+                Ereignis::Beobachtung { .. } => vec![],
+                Ereignis::Anheften { beobachtung, beleg } => {
+                    if !zeilen_bisher.contains(beobachtung) {
+                        befunde.push(format!(
+                            "{ort}: Verweis auf unbekannte Beobachtung {beobachtung}"
+                        ));
+                    }
+                    vec![beleg]
+                }
             };
             for h in verweise {
                 if !bekannt.contains_key(h) {
@@ -292,6 +311,7 @@ impl Buch {
                 }
             }
             prev = Some(hash_bytes(l.as_bytes()));
+            zeilen_bisher.insert(hash_bytes(l.as_bytes()));
         }
         for (h, o) in &bekannt {
             let refs: Vec<&Hash> = match o {

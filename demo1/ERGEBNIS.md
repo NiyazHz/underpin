@@ -41,8 +41,9 @@ Alle 120 Folgerungen sind zu t0 laut Prädikat wahr. **Gewertet: 82.** 38 lesen 
 - **K4 98 %:** Unvollständig sind F66 und F111 (Aggregate über Repo-Listen). Vorhergesagt waren 70–95 %. A nennt seine Grundlagen
   vollständiger als erwartet, wohl weil es ohne Werkzeuge aus einer festen Faktenliste arbeitet.
 - **Wahrheit = ein Modell.** Lesarten von B gelten unverändert, z. B. F01 („Stichtag 2026-07-31“): Jeder spätere Commit macht es falsch.
-- **Prüfaufwand (K5):** `audit` prüft 223 Belege je Zeitpunkt (381 nach 8 Wochen, wenn auch die 30-Tage-TTLs fällig sind),
-  eine Neuerhebung braucht 240 URLs. Die Belege laufen über dieselben URLs, `audit` spart im Rückspiel also keine Abrufe.
+- **Prüfaufwand (K5):** `audit` macht 223 Prüfungen je Zeitpunkt, nach 8 Wochen 381, weil dann auch die 30-Tage-TTLs fällig sind.
+  Eine Neuerhebung braucht 240 URLs. Der Grund für den Unterschied: Je Repo hängen drei Fakten an derselben URL `/repos/o/r`,
+  und jeder Fakt wird einzeln geprüft. `audit` spart hier also kaum Abrufe; wenn alles fällig ist, macht es sogar mehr.
 
 ## Verbrauch
 

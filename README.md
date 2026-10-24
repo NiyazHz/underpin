@@ -1,0 +1,191 @@
+# quipu
+
+**Ein Buch für Behauptungen.** quipu hält fest, worauf eine Aussage beruht. Es prüft ihre Belege neu, wenn sie fällig werden,
+und meldet, welche Schlüsse wackeln, wenn eine Grundlage kippt. Gedacht ist es für KI-Agenten und für Menschen, die mit ihnen arbeiten.
+
+Stand: **v0.1, lokal, nicht veröffentlicht.** Crate `quipu-ledger`, Programm `quipu`.
+
+## Das Problem
+
+Bei der Arbeit fallen ständig Behauptungen: „Die Tests laufen durch“, „Bibliothek X steht unter MIT“, „Der Rabatt ist auf 30 % begrenzt“.
+Im Moment, in dem sie gesagt werden, stimmen sie vielleicht. Dann ändert sich Code, eine Quelle wird aktualisiert, Zeit vergeht.
+Die Behauptung steht weiter im Raum, und weitere Schlüsse bauen auf ihr auf. Niemand merkt, dass sie nicht mehr gedeckt ist.
+
+quipu bucht jede Aussage mit ihren **Belegen** und ihren **Grundlagen**:
+- **Befehl** mit erwartetem Exit-Code, optional an Dateien gebunden. Beispiel: `pytest` endet mit 0, solange sich `src/**` nicht ändert.
+- **Quelle**: URL plus Extraktor (Zitat, JSON-Pfad, Stufen, Datum). Gespeichert wird der Wert, der dort stehen soll.
+- **Ableitung** aus anderen Aussagen, mit einer Regel in Worten.
+
+Jeder Beleg hat einen **Verfall**: `ttl:14d`, `bis:2026-12-31`, `dateien` (verfällt, sobald sich die Dateien ändern) oder `nie`.
+
+## Was die Farben heißen
+
+| Farbe | Zustand | Bedeutung |
+|---|---|---|
+| grün | gültig | belegt, Belege geprüft, Grundlagen intakt, nicht storniert |
+| gelb | fällig / gefährdet | ein Beleg ist abgelaufen, oder eine Grundlage ist nicht mehr grün |
+| grau | unbelegt | kein Beleg |
+| rot | widerlegt / storniert | eine Prüfung ist fehlgeschlagen, oder die Aussage wurde zurückgezogen |
+
+**Grün heißt nicht „wahr“.** Es heißt „belegt und nachprüfbar“. Unsere eigenen Vorstudien zeigen, dass Belegmerkmale nicht vorhersagen,
+ob eine Aussage stimmt. Bei Agenten hatten drei Viertel der falschen Abgaben einen frischen grünen Testlauf.
+Der Nutzen von quipu liegt in Gelb und Rot: zu wissen, **was** neu zu prüfen ist, wenn sich etwas ändert, und **warum**.
+
+## Installation
+
+Voraussetzung: Rust (stable, getestet mit 1.98) und ein C-Linker.
+
+```
+cargo install --path .
+```
+
+Das legt `quipu` nach `~/.cargo/bin`. Ohne Installation geht auch `cargo build --release`, dann liegt das Programm unter `target/release/quipu`.
+
+## Schnellstart
+
+Ein echter Durchlauf, gekürzt. `test.sh` prüft, dass `rabatt.txt` höchstens 30 enthält.
+
+```
+$ quipu init
+$ quipu claim 'Der Rabatt ist auf 30 % begrenzt'
+#1    grau  6a224104  [unbelegt]  Der Rabatt ist auf 30 % begrenzt
+$ quipu run '#1' --dateien rabatt.txt -- ./test.sh
+Beleg #2 c50fd8d3: Prüfung bestanden
+$ quipu claim 'ripgrep steht unter der Unlicense'
+$ quipu cite '#3' https://api.github.com/repos/BurntSushi/ripgrep --json-pfad .license.spdx_id --verfall ttl:30d
+Beleg #4 cd690d8b: Prüfung bestanden
+$ quipu claim 'Release 1.2 kann raus' --auf '#1,#3'
+$ quipu derive '#5' --regel 'Rabattgrenze getestet, Lizenz der Abhängigkeit geprüft'
+$ quipu status
+#1    gruen 6a224104  [gültig]  Der Rabatt ist auf 30 % begrenzt
+#3    gruen ea0d430d  [gültig]  ripgrep steht unter der Unlicense
+#5    gruen 1eee8ae6  [gültig]  Release 1.2 kann raus
+```
+
+Jetzt ändert jemand den Rabatt:
+
+```
+$ echo 45 > rabatt.txt
+$ quipu status
+#1    gelb  6a224104  [fällig]  Der Rabatt ist auf 30 % begrenzt
+#3    gruen ea0d430d  [gültig]  ripgrep steht unter der Unlicense
+#5    gelb  1eee8ae6  [gefährdet]  Release 1.2 kann raus
+$ quipu audit --ja
+Beleg #2 c50fd8d3: FEHL: Exit 1  (Dateien seit letzter erfolgreicher Prüfung … geändert: rabatt.txt)
+#1    rot   6a224104  [widerlegt]  Der Rabatt ist auf 30 % begrenzt
+$ quipu why '#5'
+#5    gelb  1eee8ae6  [gefährdet]  Release 1.2 kann raus
+  - Beleg #6 (ableitung: Rabattgrenze getestet, Lizenz der Abhängigkeit geprüft): ohne Prüfung
+  beruht auf:
+    #1    rot   6a224104  [widerlegt]  Der Rabatt ist auf 30 % begrenzt
+      - Beleg #2 (befehl: ./test.sh): Prüfung … FEHLGESCHLAGEN, Wert 1, erwartet Exit Code(0)
+```
+
+`quipu graph --html -o graph.html` schreibt den Graphen als eigenständige HTML-Datei, die offline funktioniert. `--dot` liefert ihn für Graphviz.
+
+## Befehle
+
+| Befehl | Zweck |
+|---|---|
+| `init` | Buch `.quipu/` im aktuellen Verzeichnis anlegen |
+| `claim TEXT [--auf #a,#b]` | Aussage buchen, optional mit Grundlagen |
+| `run #n [--exit N\|ungleich0] [--dateien MUSTER] -- argv…` | Befehl ausführen (ohne Shell) und als Beleg buchen |
+| `cite #n URL [--zitat T \| --json-pfad P [--stufen …] [--datum-tag]]` | Quelle abrufen und als Beleg buchen |
+| `derive #n --regel TEXT [--verfall bis:…]` | Ableitungsbeleg für eine Aussage mit Grundlagen |
+| `retract OBJ --grund TEXT` | Aussage oder einzelnen Beleg stornieren |
+| `audit [--alle] [--trocken] [--ja]` | fällige Belege neu prüfen |
+| `status [#n]`, `why #n` | Zustände und ihre Begründung |
+| `show`, `log`, `fsck` | Objekt ansehen, Ereignisse lesen, Unversehrtheit prüfen |
+| `beobachtungen`, `attach @n #m` | vom Hook gesehene Befehle auflisten und als Beleg anheften |
+| `graph --dot\|--html`, `mcp`, `hook` | Graph, MCP-Server, Claude-Code-Hook |
+
+Alle Befehle kennen `--json`.
+
+## Mit Claude Code
+
+1. Im Projekt `quipu init` ausführen.
+2. MCP-Server eintragen: Inhalt von `docs/vorlagen/mcp.json` in `.mcp.json` übernehmen.
+3. Hooks eintragen: Inhalt von `docs/vorlagen/claude-settings.json` in `.claude/settings.json` übernehmen.
+
+Danach gilt:
+- Der **Hook** protokolliert jeden Bash-Befehl des Agenten mit Exit-Code als Beobachtung `@n`. Er bucht dabei **keine** Aussagen.
+- Der Agent bucht über **MCP** Aussagen (`claim`, `cite`, `derive`) und heftet Beobachtungen als Beleg an (`beobachtungen`, `attach`).
+- Am Ende der Sitzung erinnert der `Stop`-Hook an nicht-grüne Aussagen dieser Sitzung. Dieser Teil ist noch **nicht live geprüft**.
+- Getestet am 24.10.2026 mit Claude Code 2.1.310 in einer isolierten Konfiguration, Protokoll in `docs/SPIKE-hooks.md`.
+
+**Sicherheit:** Der MCP-Server führt **keine** Befehle aus. Belege, die über MCP oder den Hook gebucht wurden, prüft `audit` nur,
+wenn ihr Befehl in `.quipu/erlaubt` steht: eine Regel je Zeile, z. B. `cargo test *`.
+`--ja` gilt nur für Belege, die über die CLI gebucht wurden. `audit --trocken` zeigt vorher, was laufen würde.
+
+### Warum der MCP-Server von Hand geschrieben ist
+
+Er spricht JSON-RPC über stdio mit wenigen Methoden: `server/discover` bzw. `initialize`, `tools/list`, `tools/call` und `ping`.
+Dafür das Rust-SDK `rmcp` einzubinden, hätte tokio und den ganzen async-Stapel mitgebracht, für ein Programm, das sonst synchron ist.
+Er unterstützt beide Generationen des Protokolls:
+- **modern:** 2026-07-28, mit `_meta`, `server/discover` und `resultType`. Diese Version spricht Claude Code 2.1.310.
+- **legacy:** `initialize` für 2025-11-25, 2025-06-18, 2025-03-26 und 2024-11-05.
+
+Die Kehrseite: Ändert sich das Protokoll, müssen wir selbst nachziehen.
+
+## Wie es gespeichert ist
+
+- `.quipu/objects/<blake3>.json`: unveränderliche Objekte, kanonisches JSON.
+- `.quipu/log.jsonl`: nur anhängend. Jede Zeile trägt den Hash der vorigen, mit Zeit, Autor und Kanal (cli, mcp oder hook).
+- Textdateien, git-freundlich.
+- `fsck` erkennt Beschädigung, schützt aber **nicht** vor Manipulation: Wer schreiben kann, kann die Kette neu berechnen.
+- `#n` ist eine laufende Nummer und zwischen Git-Branches nicht stabil. Stabil sind die Hashes.
+
+## Was wir gemessen haben (Demo 1, Rückspiel)
+
+80 GitHub-Repos zum Thema MCP-Server, 381 Basisfakten, 120 Folgerungen eines Agenten (Sonnet 5.5).
+Ob eine Folgerung stimmt, entscheiden Prädikate eines zweiten, blinden Agenten (Opus 5.5).
+Die 12 Wochen zwischen 31.07. und 23.10.2026 haben wir aus der Historie nachgespielt. Die Vorregistrierung steht in `docs/VORGABEN-v0.1.md` und `demo1/`.
+
+Ergebnis nach 8 Wochen: **Teilerfolg** nach der vorab festgelegten Bewertung.
+- quipu hat alle **20 von 20** gekippten Folgerungen markiert.
+- Es hat aber auch **40 Folgerungen markiert, die noch stimmten.**
+  - „Alles neu prüfen“ markiert 62 solche Fehlalarme. quipu spart also 35 % davon.
+  - Vorhergesagt war mindestens die Hälfte.
+  - Die meisten Fehlalarme sind „X wird aktiv gepflegt“: Das Commit-Datum ändert sich, die Aussage bleibt wahr.
+
+Einordnung:
+- Die 20 von 20 sind im Rückspiel teilweise **konstruktionsbedingt**: `audit` sah genau die Daten, aus denen auch die Wahrheit kam,
+  und der Agent hatte fast alle Abhängigkeiten angegeben (98 %).
+- Die Daten waren extrem veränderlich, bei 92 % der Repos änderte sich etwas. Dort bringt Abhängigkeitsverfolgung wenig.
+  Ob sie bei seltenen Änderungen und langen Ketten mehr bringt, ist **noch nicht gezeigt**.
+- Ein Live-Lauf zur Bestätigung ist **gestrichen**. Das Ergebnis ist nicht live bestätigt.
+
+Bericht: `demo1/ERGEBNIS.md`.
+
+## FAQ
+
+**Ist das nicht make oder DVC für Aussagen?**
+Verwandt, und das ist Absicht. DVC verfolgt Dateien und Artefakte über Hashes. quipu verfolgt Aussagen mit verschiedenartigen Belegen:
+Quelle mit Extraktor, Befehl mit erwartetem Exit, Ableitung. Dazu kommen Verfall durch Zeit, Storno als Ereignis und `why`.
+Wer nur Dateiartefakte hat, sollte DVC nehmen.
+
+**Wer pflegt `beruht_auf`?**
+Wer bucht, und zwar ausdrücklich. quipu errät keine Abhängigkeiten. Vergessene Abhängigkeiten sind die Hauptschwäche.
+
+**Grün sagt laut euren eigenen Daten nichts über wahr.**
+Richtig, und deshalb verspricht quipu es nicht.
+
+**Warum so viele Fehlalarme?**
+quipu sieht, dass sich eine Grundlage geändert hat, aber nicht, ob die Folgerung trotzdem noch gilt.
+Gröbere Fakten, etwa „Commit-Alter ≤ 30 Tage“ statt des Datums, oder Folgerungen mit prüfbarer Regel könnten das senken. Das ist offen für v0.2.
+
+**Warum Datalog?**
+Die Regeln sind rekursiv (Gefährdung über Ketten) mit geschichteter Negation. Ausgewertet wird von Hand in einem Durchgang.
+Die Datalog-Bibliothek `ascent` dient nur in den Tests als Orakel: Ein Property-Test vergleicht beide an 1.000 Fällen.
+
+## Grenzen von v0.1
+
+- Ein Benutzer, ein Rechner. Kein Sync, kein Merge.
+- Keine Extraktion von Aussagen aus Fließtext. Gebucht wird ausdrücklich.
+- Der Hook sieht nur Bash-Befehle. Hintergrundbefehle haben keinen Exit-Code.
+- `cmd || true` meldet Exit 0.
+- Die HTML-Ansicht ist im Browser noch nicht geprüft.
+
+## Lizenz
+
+MIT OR Apache-2.0 (laut `Cargo.toml`). Die eingebettete Bibliothek Cytoscape.js 3.30.2 steht unter MIT, siehe `vendor/cytoscape/`.

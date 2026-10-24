@@ -52,8 +52,8 @@ enum Befehl {
         /// Erwarteter Exit-Code: Zahl oder `ungleich0`
         #[arg(long, default_value = "0")]
         exit: String,
-        /// Dateimuster, deren Hashes zum Beleg gehören (Verfall `dateien`)
-        #[arg(long)]
+        /// Dateimuster, deren Hashes zum Beleg gehören (Verfall `dateien`); mehrere mit Komma oder wiederholt
+        #[arg(long, value_delimiter = ',')]
         dateien: Vec<String>,
         #[arg(long)]
         verfall: Option<String>,
@@ -126,7 +126,8 @@ enum Befehl {
         aussage: String,
         #[arg(long, default_value = "0")]
         exit: String,
-        #[arg(long)]
+        /// Dateimuster wie bei `run`
+        #[arg(long, value_delimiter = ',')]
         dateien: Vec<String>,
         #[arg(long)]
         verfall: Option<String>,

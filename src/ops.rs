@@ -279,7 +279,7 @@ pub fn run(ctx: &Ctx, a: RunArgs) -> Ergebnis<(Antwort, Vec<u8>)> {
     let (_s, b) = store::sperren(&ctx.wurzel)?;
     let aussage = aussage_ref(&b, &a.aussage)?;
     let lauf = pruefen::befehl(&ctx.wurzel, &a.cwd, &a.argv)?;
-    let hashes = pruefen::datei_hashes(&ctx.wurzel, &a.dateien)?;
+    let hashes = pruefen::datei_hashes_buchen(&ctx.wurzel, &a.dateien)?;
     let ok = a.exit.passt(lauf.exit);
     let beleg = Objekt::Beleg {
         aussage,

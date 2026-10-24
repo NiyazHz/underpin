@@ -198,6 +198,22 @@ fn dateien_verfall_und_allowlist() {
 }
 
 #[test]
+fn dateien_mit_komma_und_ohne_treffer() {
+    let b = Buch::neu(false);
+    std::fs::write(b.pfad().join("a.txt"), "eins").unwrap();
+    std::fs::write(b.pfad().join("b.txt"), "eins").unwrap();
+    let a = format!("#{}", b.j(&["claim", "a und b haben Inhalt"])["nr"]);
+    b.j(&["run", &a, "--dateien", "a.txt,b.txt", "--", "true"]);
+    std::fs::write(b.pfad().join("b.txt"), "zwei").unwrap();
+    assert_eq!(b.farbe(&a, &[]), "gelb", "zweites Muster nach dem Komma zählt");
+    // Ein Muster ohne Treffer würde nie verfallen: wird beim Buchen abgewiesen
+    let c = format!("#{}", b.j(&["claim", "c"])["nr"]);
+    let (code, _, err) = b.roh(&["run", &c, "--dateien", "fehlt.txt", "--", "true"]);
+    assert_ne!(code, 0);
+    assert!(err.contains("passt auf keine Datei"), "{err}");
+}
+
+#[test]
 fn hook_belege_nur_mit_allowlist() {
     let b = Buch::neu(false);
     std::fs::write(b.pfad().join("a.txt"), "eins").unwrap();

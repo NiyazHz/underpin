@@ -39,6 +39,19 @@ pub fn befehl(wurzel: &Path, cwd: &str, argv: &[String]) -> Ergebnis<Lauf> {
 }
 
 /// Hashes aller Dateien unter der Wurzel, die auf eines der Muster passen (Pfade relativ, mit `/`).
+/// Wie `datei_hashes`, aber jedes Muster muss beim Buchen auf mindestens eine Datei passen.
+/// Sonst verfiele der Beleg nie (ein Muster ohne Treffer bleibt ohne Treffer).
+pub fn datei_hashes_buchen(wurzel: &Path, muster: &[String]) -> Ergebnis<BTreeMap<String, Hash>> {
+    let m = datei_hashes(wurzel, muster)?;
+    for g in muster {
+        let einzeln = Glob::new(g).map_err(|e| Fehler(format!("Muster {g}: {e}")))?.compile_matcher();
+        if !m.keys().any(|k| einzeln.is_match(k)) {
+            return fehler(format!("Dateimuster {g} passt auf keine Datei (relativ zur Buchwurzel)"));
+        }
+    }
+    Ok(m)
+}
+
 pub fn datei_hashes(wurzel: &Path, muster: &[String]) -> Ergebnis<BTreeMap<String, Hash>> {
     let mut m = BTreeMap::new();
     if muster.is_empty() {

@@ -200,7 +200,7 @@ pub fn attach(ctx: &Ctx, a: AttachArgs) -> Ergebnis<Antwort> {
     };
     let zeilen_hash = b.zeilen_hash[zi].clone();
     let aussage = aussage_ref(&b, &a.aussage)?;
-    let hashes = pruefen::datei_hashes(&ctx.wurzel, &a.dateien)?;
+    let hashes = pruefen::datei_hashes_buchen(&ctx.wurzel, &a.dateien)?;
     let gut = a.exit.passt(exit);
     let beleg = Objekt::Beleg {
         aussage: aussage.clone(),

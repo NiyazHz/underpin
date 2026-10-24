@@ -63,6 +63,10 @@ impl Server {
                 .open(p)
                 .ok()
         });
+        if let Some(m) = mitschnitt.as_mut() {
+            // Kommt die Sitzungs-ID des Clients an? (für Autor claude:<sitzung>)
+            let _ = writeln!(m, "# CLAUDE_CODE_SESSION_ID={:?}", std::env::var("CLAUDE_CODE_SESSION_ID").ok());
+        }
         for zeile in stdin.lock().lines() {
             let zeile = zeile?;
             if zeile.trim().is_empty() {

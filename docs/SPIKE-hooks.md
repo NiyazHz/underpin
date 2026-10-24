@@ -26,9 +26,24 @@ Grenzen:
 - `cmd || true` meldet Exit 0.
 - Für Hintergrundbefehle (`run_in_background`) gibt es kein Endergebnis. Sie werden als `exit: null` gebucht.
 
-## Empirische Prüfung: OFFEN
+## Empirische Prüfung (24.10.2026, Claude Code 2.1.310, ein Lauf)
 
-Versuch mit isolierter Konfiguration: `CLAUDE_CONFIG_DIR=<scratchpad>/hookspike/cfg claude -p … --setting-sources "" --settings spike.json`.
-Ergebnis: `Not logged in`. In der isolierten Konfiguration gibt es keine Anmeldung. Auf die echte `~/.claude` bin ich bewusst nicht ausgewichen.
-Die Befunde oben sind deshalb **nur aus der Dokumentation**, nicht beobachtet. Für die Prüfung muss sich der Mensch
-einmalig in einer isolierten Konfiguration anmelden. Vorher geht eine Rückfrage an ihn.
+Isolierte Konfiguration `CLAUDE_CONFIG_DIR=~/.quipu-spike-claude`, `claude -p` mit `--setting-sources ""`,
+`--settings` (Hooks), `--mcp-config` + `--strict-mcp-config`, Modell Sonnet 5.5, 7 vorgegebene Schritte.
+Die echte `~/.claude` blieb unberührt (Prüfsumme von `settings.json` vorher und nachher gleich).
+
+Beobachtet:
+- **Hooks:** `ls fehlt.txt` löst `PostToolUseFailure` aus, `error` beginnt mit `Exit code 2`. `echo spike-ok` löst
+  `PostToolUse` aus, `tool_response` enthält keinen Exit-Code. Damit ist die Dokumentation bestätigt.
+  Zusätzliche Felder im Payload: `prompt_id`, `permission_mode`, `effort`, `duration_ms`.
+- **MCP-Ära:** Claude Code spricht die moderne Ära: zuerst `server/discover` mit `_meta`
+  `io.modelcontextprotocol/protocolVersion = 2026-07-28`, `clientInfo` und `clientCapabilities`
+  (roots, elicitation, extension tasks). Danach `tools/list` und 6 × `tools/call`, kein `initialize`.
+- **Sitzung:** `CLAUDE_CODE_SESSION_ID` kommt im MCP-Server an und ist gleich `session_id` im Hook-Payload.
+  Buchungen über MCP und Hook tragen deshalb denselben Autor `claude:8c50287e`.
+- **Ablauf:** beobachtungen → claim → attach (`exit: ungleich0`) → claim → attach → status, alles erfolgreich.
+  Beide Aussagen sind grün, `fsck` ok.
+- **Nicht beobachtet:** ob der `Stop`-Hook gefeuert hat. Alle Aussagen waren grün, also hätte er keine Meldung erzeugt,
+  und sein Payload wurde nicht mitgeschnitten. Er bleibt **ungeprüft**.
+
+Verbrauch: 18 Input-, 9.145 Cache-Schreib-, 164.867 Cache-Lese- und 639 Output-Token, 10 Turns, 0,06 USD.

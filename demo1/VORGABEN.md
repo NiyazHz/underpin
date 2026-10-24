@@ -103,5 +103,5 @@ Keine unbekannten Verweise, keine Vorwärtsverweise.
 Ein Lauf, `claude-opus-5-5`, ohne Werkzeuge, sah nur id und Text. Verbrauch: 2 Input-, 10.295 Cache-Schreib-,
 649 Cache-Lese- und 15.139 Output-Token (davon 4.667 Denken), 0,39 USD.
 `praedikate.py` vollständig gelesen, bevor es ausgeführt wurde: reine Funktionen über `f`, keine Importe, kein Dateizugriff, 120 Schlüssel.
-Auffällig (unverändert übernommen): F01 nennt im Text „Stichtag 2026-07-31“, das Prädikat rechnet gegen dieses feste Datum, kann also nicht kippen.
+Auffällig (unverändert übernommen): F01 nennt im Text „Stichtag 2026-07-31“, das Prädikat verlangt 0 ≤ Tage(Commit, Stichtag) ≤ 30. Jeder Commit nach dem Stichtag macht es falsch (eigenwillige, aber wörtliche Lesart). Korrektur: In der ersten Fassung dieser Notiz stand fälschlich, F01 könne nicht kippen.
 Viele Prädikate prüfen den exakten Wert aus dem Text (z. B. Release-Tag), weil A die Werte in den Text geschrieben hat.

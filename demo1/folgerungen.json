@@ -6,7 +6,8 @@
    "#3"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 763
  },
  {
   "id": "F02",
@@ -15,7 +16,8 @@
    "#13"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 765
  },
  {
   "id": "F03",
@@ -24,7 +26,8 @@
    "#23"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 767
  },
  {
   "id": "F04",
@@ -33,7 +36,8 @@
    "#33"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 769
  },
  {
   "id": "F05",
@@ -42,7 +46,8 @@
    "#43"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 771
  },
  {
   "id": "F06",
@@ -51,7 +56,8 @@
    "#53"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 773
  },
  {
   "id": "F07",
@@ -60,7 +66,8 @@
    "#71"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 775
  },
  {
   "id": "F08",
@@ -69,7 +76,8 @@
    "#81"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 777
  },
  {
   "id": "F09",
@@ -78,7 +86,8 @@
    "#91"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 779
  },
  {
   "id": "F10",
@@ -87,7 +96,8 @@
    "#101"
   ],
   "regel": "Letzter Commit 2026-07-01 liegt genau 30 Tage zurück.",
-  "verfall": "bis:2026-08-01"
+  "verfall": "bis:2026-08-01",
+  "nr": 781
  },
  {
   "id": "F11",
@@ -96,7 +106,8 @@
    "#111"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 783
  },
  {
   "id": "F12",
@@ -105,7 +116,8 @@
    "#121"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 785
  },
  {
   "id": "F13",
@@ -114,7 +126,8 @@
    "#131"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 787
  },
  {
   "id": "F14",
@@ -123,7 +136,8 @@
    "#141"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 789
  },
  {
   "id": "F15",
@@ -132,7 +146,8 @@
    "#151"
   ],
   "regel": "Letzter Commit 2026-07-16 liegt 15 Tage zurück.",
-  "verfall": "bis:2026-08-16"
+  "verfall": "bis:2026-08-16",
+  "nr": 791
  },
  {
   "id": "F16",
@@ -141,7 +156,8 @@
    "#161"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 793
  },
  {
   "id": "F17",
@@ -150,7 +166,8 @@
    "#171"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 795
  },
  {
   "id": "F18",
@@ -159,7 +176,8 @@
    "#181"
   ],
   "regel": "Letzter Commit 2026-07-29 liegt 2 Tage zurück.",
-  "verfall": "bis:2026-08-29"
+  "verfall": "bis:2026-08-29",
+  "nr": 797
  },
  {
   "id": "F19",
@@ -168,7 +186,8 @@
    "#61"
   ],
   "regel": "Letzter Commit 2026-07-17 liegt 14 Tage zurück.",
-  "verfall": "bis:2026-08-17"
+  "verfall": "bis:2026-08-17",
+  "nr": 799
  },
  {
   "id": "F20",
@@ -177,7 +196,8 @@
    "#191"
   ],
   "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 801
  },
  {
   "id": "F21",
@@ -185,7 +205,8 @@
   "auf": [
    "#363"
   ],
-  "regel": "Letzter Commit 2026-04-27 liegt über 90 Tage zurück."
+  "regel": "Letzter Commit 2026-04-27 liegt über 90 Tage zurück.",
+  "nr": 803
  },
  {
   "id": "F22",
@@ -193,7 +214,8 @@
   "auf": [
    "#383"
   ],
-  "regel": "Letzter Commit 2025-08-10 liegt fast ein Jahr zurück."
+  "regel": "Letzter Commit 2025-08-10 liegt fast ein Jahr zurück.",
+  "nr": 805
  },
  {
   "id": "F23",
@@ -201,7 +223,8 @@
   "auf": [
    "#531"
   ],
-  "regel": "Letzter Commit 2025-04-24 liegt über ein Jahr zurück."
+  "regel": "Letzter Commit 2025-04-24 liegt über ein Jahr zurück.",
+  "nr": 807
  },
  {
   "id": "F24",
@@ -209,7 +232,8 @@
   "auf": [
    "#587"
   ],
-  "regel": "Letzter Commit 2026-06-01 liegt 60 Tage zurück."
+  "regel": "Letzter Commit 2026-06-01 liegt 60 Tage zurück.",
+  "nr": 809
  },
  {
   "id": "F25",
@@ -217,7 +241,8 @@
   "auf": [
    "#595"
   ],
-  "regel": "Letzter Commit 2026-04-07 liegt über 100 Tage zurück."
+  "regel": "Letzter Commit 2026-04-07 liegt über 100 Tage zurück.",
+  "nr": 811
  },
  {
   "id": "F26",
@@ -225,7 +250,8 @@
   "auf": [
    "#715"
   ],
-  "regel": "Letzter Commit 2026-02-18 liegt über 5 Monate zurück."
+  "regel": "Letzter Commit 2026-02-18 liegt über 5 Monate zurück.",
+  "nr": 813
  },
  {
   "id": "F27",
@@ -233,7 +259,8 @@
   "auf": [
    "#755"
   ],
-  "regel": "Letzter Commit 2026-02-27 liegt über 5 Monate zurück."
+  "regel": "Letzter Commit 2026-02-27 liegt über 5 Monate zurück.",
+  "nr": 815
  },
  {
   "id": "F28",
@@ -241,7 +268,8 @@
   "auf": [
    "#641"
   ],
-  "regel": "Letzter Commit 2026-05-31 liegt 61 Tage zurück."
+  "regel": "Letzter Commit 2026-05-31 liegt 61 Tage zurück.",
+  "nr": 817
  },
  {
   "id": "F29",
@@ -249,7 +277,8 @@
   "auf": [
    "#695"
   ],
-  "regel": "Letzter Commit 2026-06-18 liegt 43 Tage zurück."
+  "regel": "Letzter Commit 2026-06-18 liegt 43 Tage zurück.",
+  "nr": 819
  },
  {
   "id": "F30",
@@ -257,7 +286,8 @@
   "auf": [
    "#437"
   ],
-  "regel": "Der Release-Tag beginnt mit 2026.07."
+  "regel": "Der Release-Tag beginnt mit 2026.07.",
+  "nr": 821
  },
  {
   "id": "F31",
@@ -265,7 +295,8 @@
   "auf": [
    "#501"
   ],
-  "regel": "Der Release-Tag lautet 2026.7.2."
+  "regel": "Der Release-Tag lautet 2026.7.2.",
+  "nr": 823
  },
  {
   "id": "F32",
@@ -274,7 +305,8 @@
    "#179",
    "#703"
   ],
-  "regel": "Beide Release-Tags sind identisch v2.0.0."
+  "regel": "Beide Release-Tags sind identisch v2.0.0.",
+  "nr": 825
  },
  {
   "id": "F33",
@@ -282,7 +314,8 @@
   "auf": [
    "#11"
   ],
-  "regel": "v0.53.0 hat Major 0."
+  "regel": "v0.53.0 hat Major 0.",
+  "nr": 827
  },
  {
   "id": "F34",
@@ -290,7 +323,8 @@
   "auf": [
    "#31"
   ],
-  "regel": "v0.4.12 hat Major 0."
+  "regel": "v0.4.12 hat Major 0.",
+  "nr": 829
  },
  {
   "id": "F35",
@@ -298,7 +332,8 @@
   "auf": [
    "#79"
   ],
-  "regel": "v0.9.0 hat Major 0."
+  "regel": "v0.9.0 hat Major 0.",
+  "nr": 831
  },
  {
   "id": "F36",
@@ -306,7 +341,8 @@
   "auf": [
    "#41"
   ],
-  "regel": "v3.33.0 hat Major 3."
+  "regel": "v3.33.0 hat Major 3.",
+  "nr": 833
  },
  {
   "id": "F37",
@@ -315,7 +351,8 @@
    "#179",
    "#313"
   ],
-  "regel": "v2.0.0 und @modelcontextprotocol/server@2.0.0 haben Major 2."
+  "regel": "v2.0.0 und @modelcontextprotocol/server@2.0.0 haben Major 2.",
+  "nr": 835
  },
  {
   "id": "F38",
@@ -323,7 +360,8 @@
   "auf": [
    "#159"
   ],
-  "regel": "Der Tag enthält das Suffix -rc.10."
+  "regel": "Der Tag enthält das Suffix -rc.10.",
+  "nr": 837
  },
  {
   "id": "F39",
@@ -331,7 +369,8 @@
   "auf": [
    "#199"
   ],
-  "regel": "Der Tag endet auf -lts."
+  "regel": "Der Tag endet auf -lts.",
+  "nr": 839
  },
  {
   "id": "F40",
@@ -339,7 +378,8 @@
   "auf": [
    "#285"
   ],
-  "regel": "Der Tag endet auf -release."
+  "regel": "Der Tag endet auf -release.",
+  "nr": 841
  },
  {
   "id": "F41",
@@ -348,7 +388,8 @@
    "#47",
    "#57"
   ],
-  "regel": "Beide Lizenzen sind MIT."
+  "regel": "Beide Lizenzen sind MIT.",
+  "nr": 843
  },
  {
   "id": "F42",
@@ -357,7 +398,8 @@
    "#17",
    "#75"
   ],
-  "regel": "Beide Lizenzen sind Apache-2.0."
+  "regel": "Beide Lizenzen sind Apache-2.0.",
+  "nr": 845
  },
  {
   "id": "F43",
@@ -366,7 +408,8 @@
    "#7",
    "#135"
   ],
-  "regel": "Beide sind NOASSERTION."
+  "regel": "Beide sind NOASSERTION.",
+  "nr": 847
  },
  {
   "id": "F44",
@@ -375,7 +418,8 @@
    "#27",
    "#233"
   ],
-  "regel": "Beide sind AGPL-3.0."
+  "regel": "Beide sind AGPL-3.0.",
+  "nr": 849
  },
  {
   "id": "F45",
@@ -384,7 +428,8 @@
    "#65",
    "#205"
   ],
-  "regel": "Beide sind GPL-3.0."
+  "regel": "Beide sind GPL-3.0.",
+  "nr": 851
  },
  {
   "id": "F46",
@@ -393,7 +438,8 @@
    "#7",
    "#17"
   ],
-  "regel": "NOASSERTION ungleich Apache-2.0."
+  "regel": "NOASSERTION ungleich Apache-2.0.",
+  "nr": 853
  },
  {
   "id": "F47",
@@ -402,7 +448,8 @@
    "#5",
    "#231"
   ],
-  "regel": "Stufe >=20000 liegt über 5000..20000."
+  "regel": "Stufe >=20000 liegt über 5000..20000.",
+  "nr": 855
  },
  {
   "id": "F48",
@@ -411,7 +458,8 @@
    "#15",
    "#249"
   ],
-  "regel": "Stufe >=20000 liegt über 5000..20000."
+  "regel": "Stufe >=20000 liegt über 5000..20000.",
+  "nr": 857
  },
  {
   "id": "F49",
@@ -420,7 +468,8 @@
    "#231",
    "#259"
   ],
-  "regel": "Beide liegen in 5000..20000."
+  "regel": "Beide liegen in 5000..20000.",
+  "nr": 859
  },
  {
   "id": "F50",
@@ -429,7 +478,8 @@
    "#697",
    "#307"
   ],
-  "regel": "1000..5000 liegt unter 5000..20000."
+  "regel": "1000..5000 liegt unter 5000..20000.",
+  "nr": 861
  },
  {
   "id": "F51",
@@ -438,7 +488,8 @@
    "#183",
    "#707"
   ],
-  "regel": "Stufe >=20000 liegt über 1000..5000."
+  "regel": "Stufe >=20000 liegt über 1000..5000.",
+  "nr": 863
  },
  {
   "id": "F52",
@@ -447,7 +498,8 @@
    "#319",
    "#709"
   ],
-  "regel": "Beide sind NOASSERTION."
+  "regel": "Beide sind NOASSERTION.",
+  "nr": 865
  },
  {
   "id": "F53",
@@ -456,7 +508,8 @@
    "#185",
    "#319"
   ],
-  "regel": "MIT ungleich NOASSERTION."
+  "regel": "MIT ungleich NOASSERTION.",
+  "nr": 867
  },
  {
   "id": "F54",
@@ -469,7 +522,8 @@
    "F05"
   ],
   "regel": "Konjunktion der fünf Einzelaussagen.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 869
  },
  {
   "id": "F55",
@@ -481,7 +535,8 @@
    "#37",
    "#47"
   ],
-  "regel": "Lizenzen sind NOASSERTION, Apache-2.0, AGPL-3.0, BSD-3-Clause, MIT."
+  "regel": "Lizenzen sind NOASSERTION, Apache-2.0, AGPL-3.0, BSD-3-Clause, MIT.",
+  "nr": 871
  },
  {
   "id": "F56",
@@ -529,7 +584,8 @@
    "#193"
   ],
   "regel": "Jede Einzelaussage F01–F20 gilt und jedes dieser Repos hat Stufe >=20000.",
-  "verfall": "bis:2026-08-01"
+  "verfall": "bis:2026-08-01",
+  "nr": 873
  },
  {
   "id": "F57",
@@ -539,7 +595,8 @@
    "#9"
   ],
   "regel": "Konjunktion aus F01 und archiviert = false.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 875
  },
  {
   "id": "F58",
@@ -549,7 +606,8 @@
    "#19"
   ],
   "regel": "Konjunktion aus F02 und archiviert = false.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 877
  },
  {
   "id": "F59",
@@ -559,7 +617,8 @@
    "#127"
   ],
   "regel": "Konjunktion aus F12 und archiviert = false.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 879
  },
  {
   "id": "F60",
@@ -568,7 +627,8 @@
    "F21",
    "#369"
   ],
-  "regel": "Konjunktion aus F21 und archiviert = false."
+  "regel": "Konjunktion aus F21 und archiviert = false.",
+  "nr": 881
  },
  {
   "id": "F61",
@@ -577,7 +637,8 @@
    "F23",
    "#537"
   ],
-  "regel": "Konjunktion aus F23 und archiviert = false."
+  "regel": "Konjunktion aus F23 und archiviert = false.",
+  "nr": 883
  },
  {
   "id": "F62",
@@ -586,7 +647,8 @@
    "F22",
    "#389"
   ],
-  "regel": "Konjunktion aus F22 und archiviert = false."
+  "regel": "Konjunktion aus F22 und archiviert = false.",
+  "nr": 885
  },
  {
   "id": "F63",
@@ -595,7 +657,8 @@
    "F24",
    "#593"
   ],
-  "regel": "Konjunktion aus F24 und archiviert = false."
+  "regel": "Konjunktion aus F24 und archiviert = false.",
+  "nr": 887
  },
  {
   "id": "F64",
@@ -611,7 +674,8 @@
    "F28",
    "F29"
   ],
-  "regel": "Zusammenfassung der neun Einzelaussagen."
+  "regel": "Zusammenfassung der neun Einzelaussagen.",
+  "nr": 889
  },
  {
   "id": "F65",
@@ -636,7 +700,8 @@
    "#645",
    "#701"
   ],
-  "regel": "Alle neun haben archiviert = false."
+  "regel": "Alle neun haben archiviert = false.",
+  "nr": 891
  },
  {
   "id": "F66",
@@ -660,7 +725,8 @@
    "#759",
    "#699"
   ],
-  "regel": "MIT bei hexstrike, fastapi_mcp, google-ads-meta-ads-mcp, JobSpy, mcpo, deep-research; Apache-2.0 bei BrowserMCP und klavis; Viper ohne Lizenzangabe."
+  "regel": "MIT bei hexstrike, fastapi_mcp, google-ads-meta-ads-mcp, JobSpy, mcpo, deep-research; Apache-2.0 bei BrowserMCP und klavis; Viper ohne Lizenzangabe.",
+  "nr": 893
  },
  {
   "id": "F67",
@@ -685,7 +751,8 @@
    "#757",
    "#697"
   ],
-  "regel": "Zählung der Stufen der neun Repos."
+  "regel": "Zählung der Stufen der neun Repos.",
+  "nr": 895
  },
  {
   "id": "F68",
@@ -694,7 +761,8 @@
    "#3",
    "#61"
   ],
-  "regel": "2026-07-30 liegt nach 2026-07-17."
+  "regel": "2026-07-30 liegt nach 2026-07-17.",
+  "nr": 897
  },
  {
   "id": "F69",
@@ -703,7 +771,8 @@
    "#13",
    "#101"
   ],
-  "regel": "2026-07-30 liegt nach 2026-07-01."
+  "regel": "2026-07-30 liegt nach 2026-07-01.",
+  "nr": 899
  },
  {
   "id": "F70",
@@ -712,7 +781,8 @@
    "#43",
    "#53"
   ],
-  "regel": "Beide Daten sind identisch."
+  "regel": "Beide Daten sind identisch.",
+  "nr": 901
  },
  {
   "id": "F71",
@@ -721,7 +791,8 @@
    "#181",
    "#3"
   ],
-  "regel": "2026-07-29 ist einen Tag vor 2026-07-30."
+  "regel": "2026-07-29 ist einen Tag vor 2026-07-30.",
+  "nr": 903
  },
  {
   "id": "F72",
@@ -730,7 +801,8 @@
    "#151",
    "#101"
   ],
-  "regel": "2026-07-16 liegt nach 2026-07-01."
+  "regel": "2026-07-16 liegt nach 2026-07-01.",
+  "nr": 905
  },
  {
   "id": "F73",
@@ -742,7 +814,8 @@
    "#451",
    "#527"
   ],
-  "regel": "Alle fünf Lizenzfakten nennen AGPL-3.0."
+  "regel": "Alle fünf Lizenzfakten nennen AGPL-3.0.",
+  "nr": 907
  },
  {
   "id": "F74",
@@ -756,7 +829,8 @@
    "#523"
   ],
   "regel": "Alle haben letzten Commit 2026-07-30.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 909
  },
  {
   "id": "F75",
@@ -771,7 +845,8 @@
    "#347",
    "#747"
   ],
-  "regel": "TrendRadar und MaxKB >=20000, XHS-Downloader 5000..20000, dagu 1000..5000."
+  "regel": "TrendRadar und MaxKB >=20000, XHS-Downloader 5000..20000, dagu 1000..5000.",
+  "nr": 911
  },
  {
   "id": "F76",
@@ -786,7 +861,8 @@
    "#619",
    "#709"
   ],
-  "regel": "Alle acht Lizenzfakten nennen NOASSERTION."
+  "regel": "Alle acht Lizenzfakten nennen NOASSERTION.",
+  "nr": 913
  },
  {
   "id": "F77",
@@ -798,7 +874,8 @@
    "#143",
    "#163"
   ],
-  "regel": "Die vier Stufenfakten nennen >=20000."
+  "regel": "Die vier Stufenfakten nennen >=20000.",
+  "nr": 915
  },
  {
   "id": "F78",
@@ -812,7 +889,8 @@
    "#615"
   ],
   "regel": "Alle fünf haben letzten Commit 2026-07-30.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 917
  },
  {
   "id": "F79",
@@ -823,7 +901,8 @@
    "#705"
   ],
   "regel": "Letzte Commits 2026-07-29, 2026-07-27, 2026-07-29 liegen höchstens 4 Tage zurück.",
-  "verfall": "bis:2026-08-27"
+  "verfall": "bis:2026-08-27",
+  "nr": 919
  },
  {
   "id": "F80",
@@ -833,7 +912,8 @@
    "#317",
    "#707"
   ],
-  "regel": "Stufen >=20000, 5000..20000, 1000..5000."
+  "regel": "Stufen >=20000, 5000..20000, 1000..5000.",
+  "nr": 921
  },
  {
   "id": "F81",
@@ -842,7 +922,8 @@
    "F37",
    "#703"
   ],
-  "regel": "python-sdk, typescript-sdk (F37) und csharp-sdk v2.0.0 haben Major 2."
+  "regel": "python-sdk, typescript-sdk (F37) und csharp-sdk v2.0.0 haben Major 2.",
+  "nr": 923
  },
  {
   "id": "F82",
@@ -852,7 +933,8 @@
    "#319",
    "#709"
   ],
-  "regel": "python-sdk MIT, die anderen beiden NOASSERTION."
+  "regel": "python-sdk MIT, die anderen beiden NOASSERTION.",
+  "nr": 925
  },
  {
   "id": "F83",
@@ -861,7 +943,8 @@
    "#251",
    "#739"
   ],
-  "regel": "Beide sind MIT."
+  "regel": "Beide sind MIT.",
+  "nr": 927
  },
  {
   "id": "F84",
@@ -871,7 +954,8 @@
    "#735"
   ],
   "regel": "Beide letzten Commits sind vom 2026-07-30.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 929
  },
  {
   "id": "F85",
@@ -880,7 +964,8 @@
    "#249",
    "#737"
   ],
-  "regel": "5000..20000 liegt über 1000..5000."
+  "regel": "5000..20000 liegt über 1000..5000.",
+  "nr": 931
  },
  {
   "id": "F86",
@@ -889,7 +974,8 @@
    "#339",
    "#581"
   ],
-  "regel": "MIT ungleich Apache-2.0."
+  "regel": "MIT ungleich Apache-2.0.",
+  "nr": 933
  },
  {
   "id": "F87",
@@ -901,7 +987,8 @@
    "#579"
   ],
   "regel": "Letzte Commits 2026-07-30 und 2026-07-25, beide Stufen 5000..20000.",
-  "verfall": "bis:2026-08-25"
+  "verfall": "bis:2026-08-25",
+  "nr": 935
  },
  {
   "id": "F88",
@@ -909,7 +996,8 @@
   "auf": [
    "#343"
   ],
-  "regel": "Der Tag lautet 2.7."
+  "regel": "Der Tag lautet 2.7.",
+  "nr": 937
  },
  {
   "id": "F89",
@@ -920,7 +1008,8 @@
    "#227",
    "#313"
   ],
-  "regel": "Tags n8n@2.32.6, ctx7@0.5.7, player@1.43.2, @modelcontextprotocol/server@2.0.0."
+  "regel": "Tags n8n@2.32.6, ctx7@0.5.7, player@1.43.2, @modelcontextprotocol/server@2.0.0.",
+  "nr": 939
  },
  {
   "id": "F90",
@@ -928,7 +1017,8 @@
   "auf": [
    "#209"
   ],
-  "regel": "Der Tag beginnt mit V."
+  "regel": "Der Tag beginnt mit V.",
+  "nr": 941
  },
  {
   "id": "F91",
@@ -937,7 +1027,8 @@
    "#723",
    "#159"
   ],
-  "regel": "Der Präfix beider Tags ist 0.86.3."
+  "regel": "Der Präfix beider Tags ist 0.86.3.",
+  "nr": 943
  },
  {
   "id": "F92",
@@ -946,7 +1037,8 @@
    "F36",
    "#149"
   ],
-  "regel": "ruflo (F36) Major 3, gpt-researcher v3.6.0 Major 3."
+  "regel": "ruflo (F36) Major 3, gpt-researcher v3.6.0 Major 3.",
+  "nr": 945
  },
  {
   "id": "F93",
@@ -955,7 +1047,8 @@
    "F81",
    "#1"
   ],
-  "regel": "Die drei SDKs (F81) plus n8n@2.32.6."
+  "regel": "Die drei SDKs (F81) plus n8n@2.32.6.",
+  "nr": 947
  },
  {
   "id": "F94",
@@ -967,7 +1060,8 @@
    "#99",
    "#109"
   ],
-  "regel": "v0.3.0 und v0.4.16 ergänzen F33–F35."
+  "regel": "v0.3.0 und v0.4.16 ergänzen F33–F35.",
+  "nr": 949
  },
  {
   "id": "F95",
@@ -981,7 +1075,8 @@
    "F11"
   ],
   "regel": "Jedes der fünf Repos ist nach F02, F04, F08, F10, F11 aktiv.",
-  "verfall": "bis:2026-08-01"
+  "verfall": "bis:2026-08-01",
+  "nr": 951
  },
  {
   "id": "F96",
@@ -991,7 +1086,8 @@
    "F22",
    "#383"
   ],
-  "regel": "Major 0, letzter Commit 2025-08-10 liegt rund 355 Tage zurück."
+  "regel": "Major 0, letzter Commit 2025-08-10 liegt rund 355 Tage zurück.",
+  "nr": 953
  },
  {
   "id": "F97",
@@ -1000,7 +1096,8 @@
    "#753",
    "F27"
   ],
-  "regel": "Major 0 plus F27."
+  "regel": "Major 0 plus F27.",
+  "nr": 955
  },
  {
   "id": "F98",
@@ -1009,7 +1106,8 @@
    "#25",
    "#337"
   ],
-  "regel": "Stufe >=20000 liegt über 5000..20000."
+  "regel": "Stufe >=20000 liegt über 5000..20000.",
+  "nr": 957
  },
  {
   "id": "F99",
@@ -1020,7 +1118,8 @@
    "#125",
    "#443"
   ],
-  "regel": "Stufe >=20000 über 5000..20000; MIT ungleich Apache-2.0."
+  "regel": "Stufe >=20000 über 5000..20000; MIT ungleich Apache-2.0.",
+  "nr": 959
  },
  {
   "id": "F100",
@@ -1031,7 +1130,8 @@
    "#375",
    "#495"
   ],
-  "regel": "Lizenzen und Stufen sind jeweils gleich."
+  "regel": "Lizenzen und Stufen sind jeweils gleich.",
+  "nr": 961
  },
  {
   "id": "F101",
@@ -1041,7 +1141,8 @@
    "#497",
    "#671"
   ],
-  "regel": "Alle drei Lizenzfakten nennen MIT."
+  "regel": "Alle drei Lizenzfakten nennen MIT.",
+  "nr": 963
  },
  {
   "id": "F102",
@@ -1053,7 +1154,8 @@
    "#667"
   ],
   "regel": "Letzte Commits 2026-07-30, 2026-07-29, 2026-07-24.",
-  "verfall": "bis:2026-08-24"
+  "verfall": "bis:2026-08-24",
+  "nr": 965
  },
  {
   "id": "F103",
@@ -1062,7 +1164,8 @@
    "#415",
    "#423"
   ],
-  "regel": "Beide sind MIT."
+  "regel": "Beide sind MIT.",
+  "nr": 967
  },
  {
   "id": "F104",
@@ -1072,7 +1175,8 @@
    "#419"
   ],
   "regel": "Beide letzten Commits sind vom 2026-07-30.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 969
  },
  {
   "id": "F105",
@@ -1082,7 +1186,8 @@
    "F25"
   ],
   "regel": "Commit 2026-07-22 liegt 9 Tage zurück; F25 besagt das Gegenteil für das andere Repo.",
-  "verfall": "bis:2026-08-22"
+  "verfall": "bis:2026-08-22",
+  "nr": 971
  },
  {
   "id": "F106",
@@ -1092,7 +1197,8 @@
    "#541",
    "#543"
   ],
-  "regel": "Direkte Zusammenfassung der drei Fakten."
+  "regel": "Direkte Zusammenfassung der drei Fakten.",
+  "nr": 973
  },
  {
   "id": "F107",
@@ -1103,7 +1209,8 @@
    "#539",
    "#597"
   ],
-  "regel": "Beide MIT und beide 5000..20000."
+  "regel": "Beide MIT und beide 5000..20000.",
+  "nr": 975
  },
  {
   "id": "F108",
@@ -1114,7 +1221,8 @@
    "#113",
    "#103"
   ],
-  "regel": "Lizenzen und Stufen sind jeweils gleich."
+  "regel": "Lizenzen und Stufen sind jeweils gleich.",
+  "nr": 977
  },
  {
   "id": "F109",
@@ -1139,7 +1247,8 @@
    "#193",
    "#221"
   ],
-  "regel": "Für alle neun nennen Lizenz- und Stufenfakt MIT bzw. >=20000."
+  "regel": "Für alle neun nennen Lizenz- und Stufenfakt MIT bzw. >=20000.",
+  "nr": 979
  },
  {
   "id": "F110",
@@ -1157,7 +1266,8 @@
    "#219"
   ],
   "regel": "Letzte Commits 2026-07-30 bzw. 2026-07-29 (python-sdk).",
-  "verfall": "bis:2026-08-29"
+  "verfall": "bis:2026-08-29",
+  "nr": 981
  },
  {
   "id": "F111",
@@ -1211,7 +1321,8 @@
    "#213",
    "#223"
   ],
-  "regel": "Apache-2.0 bei gemini-cli, chrome-devtools-mcp, UI-TARS-desktop, next-ai-draw-io, gpt-researcher, Douyin_TikTok_Download_API (6), MIT 9."
+  "regel": "Apache-2.0 bei gemini-cli, chrome-devtools-mcp, UI-TARS-desktop, next-ai-draw-io, gpt-researcher, Douyin_TikTok_Download_API (6), MIT 9.",
+  "nr": 983
  },
  {
   "id": "F112",
@@ -1258,7 +1369,8 @@
    "#187",
    "#197"
   ],
-  "regel": "Alle haben archiviert = false."
+  "regel": "Alle haben archiviert = false.",
+  "nr": 985
  },
  {
   "id": "F113",
@@ -1267,7 +1379,8 @@
    "#663",
    "#689"
   ],
-  "regel": "Beide sind Apache-2.0."
+  "regel": "Beide sind Apache-2.0.",
+  "nr": 987
  },
  {
   "id": "F114",
@@ -1278,7 +1391,8 @@
    "#685"
   ],
   "regel": "Beide letzten Commits sind vom 2026-07-30.",
-  "verfall": "bis:2026-08-30"
+  "verfall": "bis:2026-08-30",
+  "nr": 989
  },
  {
   "id": "F115",
@@ -1288,7 +1402,8 @@
    "#233",
    "#261"
   ],
-  "regel": "Gleiche Stufe nach F49; AGPL-3.0 ungleich Apache-2.0."
+  "regel": "Gleiche Stufe nach F49; AGPL-3.0 ungleich Apache-2.0.",
+  "nr": 991
  },
  {
   "id": "F116",
@@ -1299,7 +1414,8 @@
    "#289",
    "#327"
   ],
-  "regel": "Lizenzen und Stufen sind jeweils gleich."
+  "regel": "Lizenzen und Stufen sind jeweils gleich.",
+  "nr": 993
  },
  {
   "id": "F117",
@@ -1310,7 +1426,8 @@
    "#211",
    "#15"
   ],
-  "regel": "Lizenzen und Stufen sind jeweils gleich."
+  "regel": "Lizenzen und Stufen sind jeweils gleich.",
+  "nr": 995
  },
  {
   "id": "F118",
@@ -1319,7 +1436,8 @@
    "#631"
   ],
   "regel": "Letzter Commit 2026-07-14 liegt 17 Tage zurück.",
-  "verfall": "bis:2026-08-14"
+  "verfall": "bis:2026-08-14",
+  "nr": 997
  },
  {
   "id": "F119",
@@ -1329,7 +1447,8 @@
    "F63"
   ],
   "regel": "F118 gilt für FinanceToolkit, F63 für klavis.",
-  "verfall": "bis:2026-08-14"
+  "verfall": "bis:2026-08-14",
+  "nr": 999
  },
  {
   "id": "F120",
@@ -1338,6 +1457,7 @@
    "F28",
    "#645"
   ],
-  "regel": "Konjunktion aus F28 und archiviert = false."
+  "regel": "Konjunktion aus F28 und archiviert = false.",
+  "nr": 1001
  }
 ]

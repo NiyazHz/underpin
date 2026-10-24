@@ -372,3 +372,11 @@ Eigene Ergänzungen:
 - **M3:** Eigene `quipu …`-Aufrufe beobachtet der Hook nicht, damit sie das Log nicht füllen.
 - **M4:** Die HTML-Ansicht zeigt nur Aussagen als Knoten. Belege und Gründe stehen in der Infotafel beim Anklicken.
   Die Darstellung im Browser ist **nicht geprüft**, auf dem Rechner gibt es keinen Browser. Geprüft sind Struktur, Escaping und dass nichts nachgeladen wird.
+- **M3:** Clienttest am 24.10.2026 mit Claude Code 2.1.310 in isolierter Konfiguration erfolgreich (`docs/SPIKE-hooks.md`).
+  Claude Code spricht die moderne Ära (`server/discover`, 2026-07-28). Der `Stop`-Hook ist ungeprüft.
+- **M5:** Die Basisfakten bucht ein Skript, nicht Agent A. A liefert seine Folgerungen als JSON, ein Skript bucht sie über die CLI (Variante b).
+  Nach der Power-Regel wurden es 80 Repos und 120 Folgerungen. Ergebnis: `demo1/ERGEBNIS.md` (Teilerfolg).
+- **M7 gestrichen** (Entscheidung des Menschen, 24.10.2026): kein Live-Lauf von Demo 1. Gründe: 8–12 Wochen sind zu lang, und
+  quipu wird nach Demo 1 weiterentwickelt, ein Live-Lauf würde also eine Version messen, die es dann nicht mehr gibt.
+  Folge: Das Rückspiel ist **nicht live bestätigt** und K0 ist nicht gemessen. Das README sagt das.
+  Ein Live-Lauf wird frühestens nach v0.2 neu vorregistriert.

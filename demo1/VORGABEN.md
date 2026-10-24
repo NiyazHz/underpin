@@ -105,3 +105,8 @@ Ein Lauf, `claude-opus-5-5`, ohne Werkzeuge, sah nur id und Text. Verbrauch: 2 I
 `praedikate.py` vollständig gelesen, bevor es ausgeführt wurde: reine Funktionen über `f`, keine Importe, kein Dateizugriff, 120 Schlüssel.
 Auffällig (unverändert übernommen): F01 nennt im Text „Stichtag 2026-07-31“, das Prädikat verlangt 0 ≤ Tage(Commit, Stichtag) ≤ 30. Jeder Commit nach dem Stichtag macht es falsch (eigenwillige, aber wörtliche Lesart). Korrektur: In der ersten Fassung dieser Notiz stand fälschlich, F01 könne nicht kippen.
 Viele Prädikate prüfen den exakten Wert aus dem Text (z. B. Release-Tag), weil A die Werte in den Text geschrieben hat.
+
+## Live-Lauf gestrichen (24.10.2026)
+
+Entscheidung des Menschen: kein Live-Lauf (M7). Das Rückspiel bleibt das einzige Ergebnis von Demo 1, ohne Bestätigung und ohne K0.
+Begründung und Folgen stehen in `docs/VORGABEN-v0.1.md`, Abschnitt „Abweichungen beim Bau“.

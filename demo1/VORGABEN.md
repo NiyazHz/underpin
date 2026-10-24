@@ -70,3 +70,13 @@ K0 wird im Rückspiel nicht berichtet: Archiv und Wahrheit lesen dieselbe Histor
 7. Agent B (`agent_lauf.py b`, sieht nur id und Text), **Commit `praedikate.py`**
 8. `buche_folgerungen.py`, `inventur.py`, `wahrheit.py`
 9. Ergebnisbericht
+
+## Power-Entscheidung (24.10.2026, vor t0-Buchungen)
+
+`aenderungsrate_40.md`: P(Release ändert sich bis Woche 8) = 0,72, P(Commit-Datum) = 0,97, gemittelt 0,84.
+Erwartung bei 30 volatilen Folgerungen und q = 0,35: **8,9 < 15** ⇒ laut Regel **80 Repos, 120 Folgerungen**
+(`konfig.json`). Die Zahl der Ketten (Folgerungen auf Folgerungen) wird proportional von 10 auf 20 angehoben.
+Bei 120 Folgerungen, davon mindestens 60 volatil, ist die Erwartung 17,8.
+
+Release-Paging: Bei n8n und gemini-cli reichen 2 Seiten bis vor t0. Bei xerj-org/xerj reichen 5 Seiten (500 Releases)
+nur bis 18.10.2026; dort ist der Release-Fakt laut Regel nicht rekonstruierbar und wird nicht gewertet.

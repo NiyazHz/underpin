@@ -33,7 +33,7 @@ def claude(prompt, modell, roh_ziel):
 def main(rolle, modell, *rest):
     if rolle == "a":
         fakten_datei, ziel, *opt = rest
-        anzahl, ketten = (int(opt[0]) if opt else 60), (int(opt[1]) if len(opt) > 1 else 10)
+        anzahl, ketten = (int(opt[0]) if opt else K["anzahl_folgerungen"]), (int(opt[1]) if len(opt) > 1 else K["anzahl_ketten"])
         fakten = json.loads(pathlib.Path(fakten_datei).read_text())
         liste = "\n".join(f"{nr}: {v['text']}" for nr, v in fakten.items())
         prompt = (HIER / "prompt_a.md").read_text().replace("{{T0}}", K["t0"][:10]).replace("{{ANZAHL}}", str(anzahl)) \

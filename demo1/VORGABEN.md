@@ -88,4 +88,4 @@ nur bis 18.10.2026; dort ist der Release-Fakt laut Regel nicht rekonstruierbar u
   - xerj-org/xerj und mcp-use/mcp-use: 500 Releases reichen nicht bis t0, Release nicht gebucht.
   - Evil0ctal/Douyin_TikTok_Download_API: `commits?until=` liefert bis 28.08. nichts, obwohl das Repo seit 2021 besteht
     (vermutlich umgeschriebene Historie); Commit-Fakt nicht gebucht.
-  - Lizenz nicht gewertet (Lizenzdatei seit t0 geändert): 6 Repos.
+  - Lizenz nicht gewertet (Lizenzdatei seit t0 geändert): 5 Repos.

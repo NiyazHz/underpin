@@ -1,0 +1,1343 @@
+[
+ {
+  "id": "F01",
+  "text": "n8n-io/n8n wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen, Stichtag 2026-07-31).",
+  "auf": [
+   "#3"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F02",
+  "text": "google-gemini/gemini-cli wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#13"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F03",
+  "text": "koala73/worldmonitor wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#23"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F04",
+  "text": "D4Vinci/Scrapling wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#33"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F05",
+  "text": "ruvnet/ruflo wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#43"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F06",
+  "text": "upstash/context7 wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#53"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F07",
+  "text": "ChromeDevTools/chrome-devtools-mcp wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#71"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F08",
+  "text": "DeusData/codebase-memory-mcp wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#81"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F09",
+  "text": "reactive-resume/reactive-resume wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#91"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F10",
+  "text": "bytedance/UI-TARS-desktop wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#101"
+  ],
+  "regel": "Letzter Commit 2026-07-01 liegt genau 30 Tage zurück.",
+  "verfall": "bis:2026-08-01"
+ },
+ {
+  "id": "F11",
+  "text": "DayuanJiang/next-ai-draw-io wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#111"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F12",
+  "text": "github/github-mcp-server wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#121"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F13",
+  "text": "mksglu/context-mode wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#131"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F14",
+  "text": "oraios/serena wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#141"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F15",
+  "text": "assafelovic/gpt-researcher wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#151"
+  ],
+  "regel": "Letzter Commit 2026-07-16 liegt 15 Tage zurück.",
+  "verfall": "bis:2026-08-16"
+ },
+ {
+  "id": "F16",
+  "text": "activepieces/activepieces wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#161"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F17",
+  "text": "pascalorg/editor wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#171"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F18",
+  "text": "modelcontextprotocol/python-sdk wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#181"
+  ],
+  "regel": "Letzter Commit 2026-07-29 liegt 2 Tage zurück.",
+  "verfall": "bis:2026-08-29"
+ },
+ {
+  "id": "F19",
+  "text": "sansan0/TrendRadar wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#61"
+  ],
+  "regel": "Letzter Commit 2026-07-17 liegt 14 Tage zurück.",
+  "verfall": "bis:2026-08-17"
+ },
+ {
+  "id": "F20",
+  "text": "czlonkowski/n8n-mcp wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#191"
+  ],
+  "regel": "Letzter Commit 2026-07-30 liegt 1 Tag zurück.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F21",
+  "text": "0x4m4/hexstrike-ai wird nicht aktiv gepflegt (letzter Commit mehr als 30 Tage her).",
+  "auf": [
+   "#363"
+  ],
+  "regel": "Letzter Commit 2026-04-27 liegt über 90 Tage zurück."
+ },
+ {
+  "id": "F22",
+  "text": "tadata-org/fastapi_mcp wird nicht aktiv gepflegt (letzter Commit mehr als 30 Tage her).",
+  "auf": [
+   "#383"
+  ],
+  "regel": "Letzter Commit 2025-08-10 liegt fast ein Jahr zurück."
+ },
+ {
+  "id": "F23",
+  "text": "BrowserMCP/mcp wird nicht aktiv gepflegt (letzter Commit mehr als 30 Tage her).",
+  "auf": [
+   "#531"
+  ],
+  "regel": "Letzter Commit 2025-04-24 liegt über ein Jahr zurück."
+ },
+ {
+  "id": "F24",
+  "text": "Klavis-AI/klavis wird nicht aktiv gepflegt (letzter Commit mehr als 30 Tage her).",
+  "auf": [
+   "#587"
+  ],
+  "regel": "Letzter Commit 2026-06-01 liegt 60 Tage zurück."
+ },
+ {
+  "id": "F25",
+  "text": "irinabuht12-oss/google-ads-meta-ads-mcp wird nicht aktiv gepflegt (letzter Commit mehr als 30 Tage her).",
+  "auf": [
+   "#595"
+  ],
+  "regel": "Letzter Commit 2026-04-07 liegt über 100 Tage zurück."
+ },
+ {
+  "id": "F26",
+  "text": "speedyapply/JobSpy wird nicht aktiv gepflegt (letzter Commit mehr als 30 Tage her).",
+  "auf": [
+   "#715"
+  ],
+  "regel": "Letzter Commit 2026-02-18 liegt über 5 Monate zurück."
+ },
+ {
+  "id": "F27",
+  "text": "open-webui/mcpo wird nicht aktiv gepflegt (letzter Commit mehr als 30 Tage her).",
+  "auf": [
+   "#755"
+  ],
+  "regel": "Letzter Commit 2026-02-27 liegt über 5 Monate zurück."
+ },
+ {
+  "id": "F28",
+  "text": "FunnyWolf/Viper wird nicht aktiv gepflegt (letzter Commit mehr als 30 Tage her).",
+  "auf": [
+   "#641"
+  ],
+  "regel": "Letzter Commit 2026-05-31 liegt 61 Tage zurück."
+ },
+ {
+  "id": "F29",
+  "text": "u14app/deep-research wird nicht aktiv gepflegt (letzter Commit mehr als 30 Tage her).",
+  "auf": [
+   "#695"
+  ],
+  "regel": "Letzter Commit 2026-06-18 liegt 43 Tage zurück."
+ },
+ {
+  "id": "F30",
+  "text": "Das neueste Release von awslabs/mcp (2026.07.20260728181317) beginnt mit Jahr und Monat 2026.07 und folgt damit einem kalenderbasierten Schema.",
+  "auf": [
+   "#437"
+  ],
+  "regel": "Der Release-Tag beginnt mit 2026.07."
+ },
+ {
+  "id": "F31",
+  "text": "Das neueste Release von devlikeapro/waha (2026.7.2) beginnt mit 2026.7, also Jahr und Monat 7.",
+  "auf": [
+   "#501"
+  ],
+  "regel": "Der Release-Tag lautet 2026.7.2."
+ },
+ {
+  "id": "F32",
+  "text": "modelcontextprotocol/python-sdk und modelcontextprotocol/csharp-sdk haben dasselbe neueste Release v2.0.0.",
+  "auf": [
+   "#179",
+   "#703"
+  ],
+  "regel": "Beide Release-Tags sind identisch v2.0.0."
+ },
+ {
+  "id": "F33",
+  "text": "google-gemini/gemini-cli hat ein neuestes Release mit Hauptversion 0 (Pre-1.0).",
+  "auf": [
+   "#11"
+  ],
+  "regel": "v0.53.0 hat Major 0."
+ },
+ {
+  "id": "F34",
+  "text": "D4Vinci/Scrapling hat ein neuestes Release mit Hauptversion 0 (Pre-1.0).",
+  "auf": [
+   "#31"
+  ],
+  "regel": "v0.4.12 hat Major 0."
+ },
+ {
+  "id": "F35",
+  "text": "DeusData/codebase-memory-mcp hat ein neuestes Release mit Hauptversion 0 (Pre-1.0).",
+  "auf": [
+   "#79"
+  ],
+  "regel": "v0.9.0 hat Major 0."
+ },
+ {
+  "id": "F36",
+  "text": "ruvnet/ruflo hat ein neuestes Release mit Hauptversion 3.",
+  "auf": [
+   "#41"
+  ],
+  "regel": "v3.33.0 hat Major 3."
+ },
+ {
+  "id": "F37",
+  "text": "modelcontextprotocol/python-sdk und modelcontextprotocol/typescript-sdk haben beide ein neuestes Release mit Hauptversion 2.",
+  "auf": [
+   "#179",
+   "#313"
+  ],
+  "regel": "v2.0.0 und @modelcontextprotocol/server@2.0.0 haben Major 2."
+ },
+ {
+  "id": "F38",
+  "text": "Das neueste Release von activepieces/activepieces (0.86.3-rc.10) ist ein Release-Candidate-Tag.",
+  "auf": [
+   "#159"
+  ],
+  "regel": "Der Tag enthält das Suffix -rc.10."
+ },
+ {
+  "id": "F39",
+  "text": "Das neueste Release von 1Panel-dev/MaxKB (v2.10.4-lts) trägt das Suffix -lts.",
+  "auf": [
+   "#199"
+  ],
+  "regel": "Der Tag endet auf -lts."
+ },
+ {
+  "id": "F40",
+  "text": "Das neueste Release von open-metadata/OpenMetadata (1.13.2-release) trägt das Suffix -release.",
+  "auf": [
+   "#285"
+  ],
+  "regel": "Der Tag endet auf -release."
+ },
+ {
+  "id": "F41",
+  "text": "ruvnet/ruflo und upstash/context7 haben dieselbe Lizenz (MIT).",
+  "auf": [
+   "#47",
+   "#57"
+  ],
+  "regel": "Beide Lizenzen sind MIT."
+ },
+ {
+  "id": "F42",
+  "text": "google-gemini/gemini-cli und ChromeDevTools/chrome-devtools-mcp haben dieselbe Lizenz (Apache-2.0).",
+  "auf": [
+   "#17",
+   "#75"
+  ],
+  "regel": "Beide Lizenzen sind Apache-2.0."
+ },
+ {
+  "id": "F43",
+  "text": "n8n-io/n8n und mksglu/context-mode haben dieselbe Lizenzangabe (NOASSERTION).",
+  "auf": [
+   "#7",
+   "#135"
+  ],
+  "regel": "Beide sind NOASSERTION."
+ },
+ {
+  "id": "F44",
+  "text": "koala73/worldmonitor und nukeop/nuclear haben dieselbe Lizenz (AGPL-3.0).",
+  "auf": [
+   "#27",
+   "#233"
+  ],
+  "regel": "Beide sind AGPL-3.0."
+ },
+ {
+  "id": "F45",
+  "text": "sansan0/TrendRadar und 1Panel-dev/MaxKB haben dieselbe Lizenz (GPL-3.0).",
+  "auf": [
+   "#65",
+   "#205"
+  ],
+  "regel": "Beide sind GPL-3.0."
+ },
+ {
+  "id": "F46",
+  "text": "n8n-io/n8n und google-gemini/gemini-cli haben unterschiedliche Lizenzangaben.",
+  "auf": [
+   "#7",
+   "#17"
+  ],
+  "regel": "NOASSERTION ungleich Apache-2.0."
+ },
+ {
+  "id": "F47",
+  "text": "n8n-io/n8n hat eine höhere Sterne-Stufe als nukeop/nuclear.",
+  "auf": [
+   "#5",
+   "#231"
+  ],
+  "regel": "Stufe >=20000 liegt über 5000..20000."
+ },
+ {
+  "id": "F48",
+  "text": "google-gemini/gemini-cli hat eine höhere Sterne-Stufe als microsoft/mcp-for-beginners.",
+  "auf": [
+   "#15",
+   "#249"
+  ],
+  "regel": "Stufe >=20000 liegt über 5000..20000."
+ },
+ {
+  "id": "F49",
+  "text": "nukeop/nuclear und triggerdotdev/trigger.dev haben dieselbe Sterne-Stufe (5000..20000).",
+  "auf": [
+   "#231",
+   "#259"
+  ],
+  "regel": "Beide liegen in 5000..20000."
+ },
+ {
+  "id": "F50",
+  "text": "u14app/deep-research hat eine niedrigere Sterne-Stufe als xerj-org/xerj.",
+  "auf": [
+   "#697",
+   "#307"
+  ],
+  "regel": "1000..5000 liegt unter 5000..20000."
+ },
+ {
+  "id": "F51",
+  "text": "modelcontextprotocol/python-sdk hat eine höhere Sterne-Stufe als modelcontextprotocol/csharp-sdk.",
+  "auf": [
+   "#183",
+   "#707"
+  ],
+  "regel": "Stufe >=20000 liegt über 1000..5000."
+ },
+ {
+  "id": "F52",
+  "text": "modelcontextprotocol/typescript-sdk und modelcontextprotocol/csharp-sdk haben dieselbe Lizenzangabe (NOASSERTION).",
+  "auf": [
+   "#319",
+   "#709"
+  ],
+  "regel": "Beide sind NOASSERTION."
+ },
+ {
+  "id": "F53",
+  "text": "modelcontextprotocol/python-sdk (MIT) und modelcontextprotocol/typescript-sdk (NOASSERTION) haben unterschiedliche Lizenzangaben.",
+  "auf": [
+   "#185",
+   "#319"
+  ],
+  "regel": "MIT ungleich NOASSERTION."
+ },
+ {
+  "id": "F54",
+  "text": "Alle fünf Repos n8n-io/n8n, google-gemini/gemini-cli, koala73/worldmonitor, D4Vinci/Scrapling und ruvnet/ruflo werden aktiv gepflegt.",
+  "auf": [
+   "F01",
+   "F02",
+   "F03",
+   "F04",
+   "F05"
+  ],
+  "regel": "Konjunktion der fünf Einzelaussagen.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F55",
+  "text": "Unter n8n-io/n8n, google-gemini/gemini-cli, koala73/worldmonitor, D4Vinci/Scrapling und ruvnet/ruflo ist nur ruvnet/ruflo MIT-lizenziert.",
+  "auf": [
+   "#7",
+   "#17",
+   "#27",
+   "#37",
+   "#47"
+  ],
+  "regel": "Lizenzen sind NOASSERTION, Apache-2.0, AGPL-3.0, BSD-3-Clause, MIT."
+ },
+ {
+  "id": "F56",
+  "text": "Alle 20 Repos aus F01–F20 sind aktiv gepflegt und haben Sterne-Stufe >=20000.",
+  "auf": [
+   "F01",
+   "F02",
+   "F03",
+   "F04",
+   "F05",
+   "F06",
+   "F07",
+   "F08",
+   "F09",
+   "F10",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F15",
+   "F16",
+   "F17",
+   "F18",
+   "F19",
+   "F20",
+   "#5",
+   "#15",
+   "#25",
+   "#35",
+   "#45",
+   "#55",
+   "#63",
+   "#73",
+   "#83",
+   "#93",
+   "#103",
+   "#113",
+   "#123",
+   "#133",
+   "#143",
+   "#153",
+   "#163",
+   "#173",
+   "#183",
+   "#193"
+  ],
+  "regel": "Jede Einzelaussage F01–F20 gilt und jedes dieser Repos hat Stufe >=20000.",
+  "verfall": "bis:2026-08-01"
+ },
+ {
+  "id": "F57",
+  "text": "n8n-io/n8n ist nicht archiviert und wird aktiv gepflegt.",
+  "auf": [
+   "F01",
+   "#9"
+  ],
+  "regel": "Konjunktion aus F01 und archiviert = false.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F58",
+  "text": "google-gemini/gemini-cli ist nicht archiviert und wird aktiv gepflegt.",
+  "auf": [
+   "F02",
+   "#19"
+  ],
+  "regel": "Konjunktion aus F02 und archiviert = false.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F59",
+  "text": "github/github-mcp-server ist nicht archiviert und wird aktiv gepflegt.",
+  "auf": [
+   "F12",
+   "#127"
+  ],
+  "regel": "Konjunktion aus F12 und archiviert = false.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F60",
+  "text": "0x4m4/hexstrike-ai ist nicht archiviert, wird aber nicht aktiv gepflegt.",
+  "auf": [
+   "F21",
+   "#369"
+  ],
+  "regel": "Konjunktion aus F21 und archiviert = false."
+ },
+ {
+  "id": "F61",
+  "text": "BrowserMCP/mcp ist nicht archiviert, wird aber nicht aktiv gepflegt.",
+  "auf": [
+   "F23",
+   "#537"
+  ],
+  "regel": "Konjunktion aus F23 und archiviert = false."
+ },
+ {
+  "id": "F62",
+  "text": "tadata-org/fastapi_mcp ist nicht archiviert, wird aber nicht aktiv gepflegt.",
+  "auf": [
+   "F22",
+   "#389"
+  ],
+  "regel": "Konjunktion aus F22 und archiviert = false."
+ },
+ {
+  "id": "F63",
+  "text": "Klavis-AI/klavis ist nicht archiviert, wird aber nicht aktiv gepflegt.",
+  "auf": [
+   "F24",
+   "#593"
+  ],
+  "regel": "Konjunktion aus F24 und archiviert = false."
+ },
+ {
+  "id": "F64",
+  "text": "Mindestens neun Repos (hexstrike-ai, fastapi_mcp, BrowserMCP/mcp, klavis, google-ads-meta-ads-mcp, JobSpy, mcpo, Viper, deep-research) werden nicht aktiv gepflegt.",
+  "auf": [
+   "F21",
+   "F22",
+   "F23",
+   "F24",
+   "F25",
+   "F26",
+   "F27",
+   "F28",
+   "F29"
+  ],
+  "regel": "Zusammenfassung der neun Einzelaussagen."
+ },
+ {
+  "id": "F65",
+  "text": "Keines der neun Repos aus F21–F29 ist archiviert.",
+  "auf": [
+   "F21",
+   "F22",
+   "F23",
+   "F24",
+   "F25",
+   "F26",
+   "F27",
+   "F28",
+   "F29",
+   "#369",
+   "#389",
+   "#537",
+   "#593",
+   "#601",
+   "#721",
+   "#761",
+   "#645",
+   "#701"
+  ],
+  "regel": "Alle neun haben archiviert = false."
+ },
+ {
+  "id": "F66",
+  "text": "Von den Repos aus F21–F29 mit bekannter Lizenz (acht) ist die Mehrheit (sechs) MIT-lizenziert.",
+  "auf": [
+   "F21",
+   "F22",
+   "F23",
+   "F24",
+   "F25",
+   "F26",
+   "F27",
+   "F28",
+   "F29",
+   "#367",
+   "#387",
+   "#535",
+   "#591",
+   "#599",
+   "#719",
+   "#759",
+   "#699"
+  ],
+  "regel": "MIT bei hexstrike, fastapi_mcp, google-ads-meta-ads-mcp, JobSpy, mcpo, deep-research; Apache-2.0 bei BrowserMCP und klavis; Viper ohne Lizenzangabe."
+ },
+ {
+  "id": "F67",
+  "text": "Von den Repos aus F21–F29 haben sechs die Sterne-Stufe 5000..20000 und drei die Stufe 1000..5000.",
+  "auf": [
+   "F21",
+   "F22",
+   "F23",
+   "F24",
+   "F25",
+   "F26",
+   "F27",
+   "F28",
+   "F29",
+   "#365",
+   "#385",
+   "#533",
+   "#589",
+   "#597",
+   "#643",
+   "#717",
+   "#757",
+   "#697"
+  ],
+  "regel": "Zählung der Stufen der neun Repos."
+ },
+ {
+  "id": "F68",
+  "text": "Der letzte Commit von n8n-io/n8n ist neuer als der von sansan0/TrendRadar.",
+  "auf": [
+   "#3",
+   "#61"
+  ],
+  "regel": "2026-07-30 liegt nach 2026-07-17."
+ },
+ {
+  "id": "F69",
+  "text": "Der letzte Commit von google-gemini/gemini-cli ist neuer als der von bytedance/UI-TARS-desktop.",
+  "auf": [
+   "#13",
+   "#101"
+  ],
+  "regel": "2026-07-30 liegt nach 2026-07-01."
+ },
+ {
+  "id": "F70",
+  "text": "ruvnet/ruflo und upstash/context7 haben ihren letzten Commit am selben Tag (2026-07-30).",
+  "auf": [
+   "#43",
+   "#53"
+  ],
+  "regel": "Beide Daten sind identisch."
+ },
+ {
+  "id": "F71",
+  "text": "Der letzte Commit von modelcontextprotocol/python-sdk liegt einen Tag vor dem letzten Commit von n8n-io/n8n.",
+  "auf": [
+   "#181",
+   "#3"
+  ],
+  "regel": "2026-07-29 ist einen Tag vor 2026-07-30."
+ },
+ {
+  "id": "F72",
+  "text": "Der letzte Commit von assafelovic/gpt-researcher ist neuer als der von bytedance/UI-TARS-desktop.",
+  "auf": [
+   "#151",
+   "#101"
+  ],
+  "regel": "2026-07-16 liegt nach 2026-07-01."
+ },
+ {
+  "id": "F73",
+  "text": "Mindestens fünf Repos sind AGPL-3.0-lizenziert: koala73/worldmonitor, nukeop/nuclear, 0xJacky/nginx-ui, openstatusHQ/openstatus, Zipstack/unstract.",
+  "auf": [
+   "#27",
+   "#233",
+   "#397",
+   "#451",
+   "#527"
+  ],
+  "regel": "Alle fünf Lizenzfakten nennen AGPL-3.0."
+ },
+ {
+  "id": "F74",
+  "text": "Alle fünf AGPL-3.0-Repos aus F73 werden aktiv gepflegt.",
+  "auf": [
+   "F73",
+   "#23",
+   "#229",
+   "#393",
+   "#447",
+   "#523"
+  ],
+  "regel": "Alle haben letzten Commit 2026-07-30.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F75",
+  "text": "Die GPL-3.0-Repos TrendRadar, MaxKB, XHS-Downloader und dagu decken alle drei Sterne-Stufen >=20000, 5000..20000 und 1000..5000 ab.",
+  "auf": [
+   "#65",
+   "#205",
+   "#349",
+   "#749",
+   "#63",
+   "#203",
+   "#347",
+   "#747"
+  ],
+  "regel": "TrendRadar und MaxKB >=20000, XHS-Downloader 5000..20000, dagu 1000..5000."
+ },
+ {
+  "id": "F76",
+  "text": "Mindestens acht Repos haben die Lizenzangabe NOASSERTION (n8n, context-mode, serena, activepieces, docker-android, typescript-sdk, wigolo, csharp-sdk).",
+  "auf": [
+   "#7",
+   "#135",
+   "#145",
+   "#165",
+   "#281",
+   "#319",
+   "#619",
+   "#709"
+  ],
+  "regel": "Alle acht Lizenzfakten nennen NOASSERTION."
+ },
+ {
+  "id": "F77",
+  "text": "Von den NOASSERTION-Repos aus F76 haben n8n, context-mode, serena und activepieces die Sterne-Stufe >=20000.",
+  "auf": [
+   "F76",
+   "#5",
+   "#133",
+   "#143",
+   "#163"
+  ],
+  "regel": "Die vier Stufenfakten nennen >=20000."
+ },
+ {
+  "id": "F78",
+  "text": "Mindestens fünf NOASSERTION-Repos (n8n, context-mode, serena, activepieces, wigolo) werden aktiv gepflegt.",
+  "auf": [
+   "F76",
+   "#3",
+   "#131",
+   "#141",
+   "#161",
+   "#615"
+  ],
+  "regel": "Alle fünf haben letzten Commit 2026-07-30.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F79",
+  "text": "Alle drei MCP-SDK-Repos (python-sdk, typescript-sdk, csharp-sdk) werden aktiv gepflegt.",
+  "auf": [
+   "#181",
+   "#315",
+   "#705"
+  ],
+  "regel": "Letzte Commits 2026-07-29, 2026-07-27, 2026-07-29 liegen höchstens 4 Tage zurück.",
+  "verfall": "bis:2026-08-27"
+ },
+ {
+  "id": "F80",
+  "text": "Bei den MCP-SDKs gilt Sterne-Stufe python-sdk > typescript-sdk > csharp-sdk.",
+  "auf": [
+   "#183",
+   "#317",
+   "#707"
+  ],
+  "regel": "Stufen >=20000, 5000..20000, 1000..5000."
+ },
+ {
+  "id": "F81",
+  "text": "Alle drei MCP-SDK-Repos haben ein neuestes Release mit Hauptversion 2.",
+  "auf": [
+   "F37",
+   "#703"
+  ],
+  "regel": "python-sdk, typescript-sdk (F37) und csharp-sdk v2.0.0 haben Major 2."
+ },
+ {
+  "id": "F82",
+  "text": "Unter den drei MCP-SDK-Repos ist nur modelcontextprotocol/python-sdk MIT-lizenziert.",
+  "auf": [
+   "#185",
+   "#319",
+   "#709"
+  ],
+  "regel": "python-sdk MIT, die anderen beiden NOASSERTION."
+ },
+ {
+  "id": "F83",
+  "text": "microsoft/mcp-for-beginners und microsoft/flint-chart haben dieselbe Lizenz (MIT).",
+  "auf": [
+   "#251",
+   "#739"
+  ],
+  "regel": "Beide sind MIT."
+ },
+ {
+  "id": "F84",
+  "text": "microsoft/mcp-for-beginners und microsoft/flint-chart werden beide aktiv gepflegt.",
+  "auf": [
+   "#247",
+   "#735"
+  ],
+  "regel": "Beide letzten Commits sind vom 2026-07-30.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F85",
+  "text": "microsoft/mcp-for-beginners hat eine höhere Sterne-Stufe als microsoft/flint-chart.",
+  "auf": [
+   "#249",
+   "#737"
+  ],
+  "regel": "5000..20000 liegt über 1000..5000."
+ },
+ {
+  "id": "F86",
+  "text": "mrexodia/ida-pro-mcp (MIT) und bethington/ghidra-mcp (Apache-2.0) haben unterschiedliche Lizenzen.",
+  "auf": [
+   "#339",
+   "#581"
+  ],
+  "regel": "MIT ungleich Apache-2.0."
+ },
+ {
+  "id": "F87",
+  "text": "mrexodia/ida-pro-mcp und bethington/ghidra-mcp werden beide aktiv gepflegt und haben beide die Stufe 5000..20000.",
+  "auf": [
+   "#335",
+   "#577",
+   "#337",
+   "#579"
+  ],
+  "regel": "Letzte Commits 2026-07-30 und 2026-07-25, beide Stufen 5000..20000.",
+  "verfall": "bis:2026-08-25"
+ },
+ {
+  "id": "F88",
+  "text": "Das neueste Release von JoeanAmier/XHS-Downloader (2.7) hat nur zwei Versionsteile und kein v-Präfix.",
+  "auf": [
+   "#343"
+  ],
+  "regel": "Der Tag lautet 2.7."
+ },
+ {
+  "id": "F89",
+  "text": "Mindestens vier neueste Release-Tags (n8n, ctx7, nuclear player, typescript-sdk server) enthalten ein @-Zeichen als Paket-Trenner.",
+  "auf": [
+   "#1",
+   "#51",
+   "#227",
+   "#313"
+  ],
+  "regel": "Tags n8n@2.32.6, ctx7@0.5.7, player@1.43.2, @modelcontextprotocol/server@2.0.0."
+ },
+ {
+  "id": "F90",
+  "text": "Evil0ctal/Douyin_TikTok_Download_API hat ein neuestes Release mit großem V-Präfix (V4.1.2).",
+  "auf": [
+   "#209"
+  ],
+  "regel": "Der Tag beginnt mit V."
+ },
+ {
+  "id": "F91",
+  "text": "IvanMurzak/Unity-MCP (0.86.3) und activepieces/activepieces (0.86.3-rc.10) haben dieselbe Basisversion 0.86.3.",
+  "auf": [
+   "#723",
+   "#159"
+  ],
+  "regel": "Der Präfix beider Tags ist 0.86.3."
+ },
+ {
+  "id": "F92",
+  "text": "assafelovic/gpt-researcher und ruvnet/ruflo haben beide ein neuestes Release mit Hauptversion 3.",
+  "auf": [
+   "F36",
+   "#149"
+  ],
+  "regel": "ruflo (F36) Major 3, gpt-researcher v3.6.0 Major 3."
+ },
+ {
+  "id": "F93",
+  "text": "Mindestens vier Repos (n8n, python-sdk, typescript-sdk, csharp-sdk) haben ein neuestes Release mit Hauptversion 2.",
+  "auf": [
+   "F81",
+   "#1"
+  ],
+  "regel": "Die drei SDKs (F81) plus n8n@2.32.6."
+ },
+ {
+  "id": "F94",
+  "text": "gemini-cli, Scrapling, codebase-memory-mcp, UI-TARS-desktop und next-ai-draw-io haben alle ein neuestes Release mit Hauptversion 0.",
+  "auf": [
+   "F33",
+   "F34",
+   "F35",
+   "#99",
+   "#109"
+  ],
+  "regel": "v0.3.0 und v0.4.16 ergänzen F33–F35."
+ },
+ {
+  "id": "F95",
+  "text": "Alle fünf Pre-1.0-Repos aus F94 werden aktiv gepflegt.",
+  "auf": [
+   "F94",
+   "F02",
+   "F04",
+   "F08",
+   "F10",
+   "F11"
+  ],
+  "regel": "Jedes der fünf Repos ist nach F02, F04, F08, F10, F11 aktiv.",
+  "verfall": "bis:2026-08-01"
+ },
+ {
+  "id": "F96",
+  "text": "tadata-org/fastapi_mcp hat ein Pre-1.0-Release (v0.4.0) und seit mehr als 300 Tagen keinen Commit.",
+  "auf": [
+   "#381",
+   "F22",
+   "#383"
+  ],
+  "regel": "Major 0, letzter Commit 2025-08-10 liegt rund 355 Tage zurück."
+ },
+ {
+  "id": "F97",
+  "text": "open-webui/mcpo hat ein Pre-1.0-Release (v0.0.20) und wird nicht aktiv gepflegt.",
+  "auf": [
+   "#753",
+   "F27"
+  ],
+  "regel": "Major 0 plus F27."
+ },
+ {
+  "id": "F98",
+  "text": "koala73/worldmonitor hat eine höhere Sterne-Stufe als mrexodia/ida-pro-mcp.",
+  "auf": [
+   "#25",
+   "#337"
+  ],
+  "regel": "Stufe >=20000 liegt über 5000..20000."
+ },
+ {
+  "id": "F99",
+  "text": "github/github-mcp-server hat eine höhere Sterne-Stufe als awslabs/mcp, und beide haben unterschiedliche Lizenzen (MIT bzw. Apache-2.0).",
+  "auf": [
+   "#123",
+   "#441",
+   "#125",
+   "#443"
+  ],
+  "regel": "Stufe >=20000 über 5000..20000; MIT ungleich Apache-2.0."
+ },
+ {
+  "id": "F100",
+  "text": "apify/apify-mcp-server und firecrawl/firecrawl-mcp-server haben dieselbe Lizenz (MIT) und dieselbe Sterne-Stufe (5000..20000).",
+  "auf": [
+   "#377",
+   "#497",
+   "#375",
+   "#495"
+  ],
+  "regel": "Lizenzen und Stufen sind jeweils gleich."
+ },
+ {
+  "id": "F101",
+  "text": "apify/apify-mcp-server, firecrawl/firecrawl-mcp-server und exa-labs/exa-mcp-server sind alle MIT-lizenziert.",
+  "auf": [
+   "#377",
+   "#497",
+   "#671"
+  ],
+  "regel": "Alle drei Lizenzfakten nennen MIT."
+ },
+ {
+  "id": "F102",
+  "text": "Alle drei Repos aus F101 werden aktiv gepflegt.",
+  "auf": [
+   "F101",
+   "#373",
+   "#493",
+   "#667"
+  ],
+  "regel": "Letzte Commits 2026-07-30, 2026-07-29, 2026-07-24.",
+  "verfall": "bis:2026-08-24"
+ },
+ {
+  "id": "F103",
+  "text": "mcp-use/mcp-use und trailhq/Trail-Code haben dieselbe Lizenz (MIT).",
+  "auf": [
+   "#415",
+   "#423"
+  ],
+  "regel": "Beide sind MIT."
+ },
+ {
+  "id": "F104",
+  "text": "mcp-use/mcp-use und trailhq/Trail-Code werden beide aktiv gepflegt.",
+  "auf": [
+   "#411",
+   "#419"
+  ],
+  "regel": "Beide letzten Commits sind vom 2026-07-30.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F105",
+  "text": "Innerhalb von irinabuht12-oss wird marketing-skills aktiv gepflegt, google-ads-meta-ads-mcp dagegen nicht.",
+  "auf": [
+   "#623",
+   "F25"
+  ],
+  "regel": "Commit 2026-07-22 liegt 9 Tage zurück; F25 besagt das Gegenteil für das andere Repo.",
+  "verfall": "bis:2026-08-22"
+ },
+ {
+  "id": "F106",
+  "text": "Ryze-AI-Adgent/open-seo-mcp-skills ist MIT-lizenziert, nicht archiviert und hat Sterne-Stufe 5000..20000.",
+  "auf": [
+   "#539",
+   "#541",
+   "#543"
+  ],
+  "regel": "Direkte Zusammenfassung der drei Fakten."
+ },
+ {
+  "id": "F107",
+  "text": "Ryze-AI-Adgent/open-seo-mcp-skills und irinabuht12-oss/google-ads-meta-ads-mcp haben dieselbe Lizenz (MIT) und dieselbe Sterne-Stufe.",
+  "auf": [
+   "#541",
+   "#599",
+   "#539",
+   "#597"
+  ],
+  "regel": "Beide MIT und beide 5000..20000."
+ },
+ {
+  "id": "F108",
+  "text": "DayuanJiang/next-ai-draw-io und bytedance/UI-TARS-desktop haben dieselbe Lizenz (Apache-2.0) und dieselbe Sterne-Stufe (>=20000).",
+  "auf": [
+   "#115",
+   "#105",
+   "#113",
+   "#103"
+  ],
+  "regel": "Lizenzen und Stufen sind jeweils gleich."
+ },
+ {
+  "id": "F109",
+  "text": "Mindestens neun Repos mit Sterne-Stufe >=20000 sind MIT-lizenziert (ruflo, context7, codebase-memory-mcp, reactive-resume, pascalorg/editor, github-mcp-server, python-sdk, n8n-mcp, FunASR).",
+  "auf": [
+   "#47",
+   "#57",
+   "#85",
+   "#95",
+   "#175",
+   "#125",
+   "#185",
+   "#195",
+   "#223",
+   "#45",
+   "#55",
+   "#83",
+   "#93",
+   "#173",
+   "#123",
+   "#183",
+   "#193",
+   "#221"
+  ],
+  "regel": "Für alle neun nennen Lizenz- und Stufenfakt MIT bzw. >=20000."
+ },
+ {
+  "id": "F110",
+  "text": "Alle neun Repos aus F109 werden aktiv gepflegt.",
+  "auf": [
+   "F109",
+   "#43",
+   "#53",
+   "#81",
+   "#91",
+   "#171",
+   "#121",
+   "#181",
+   "#191",
+   "#219"
+  ],
+  "regel": "Letzte Commits 2026-07-30 bzw. 2026-07-29 (python-sdk).",
+  "verfall": "bis:2026-08-29"
+ },
+ {
+  "id": "F111",
+  "text": "Unter den 23 Repos mit Sterne-Stufe >=20000 sind mehr MIT-lizenziert (9) als Apache-2.0-lizenziert (6).",
+  "auf": [
+   "F109",
+   "#5",
+   "#15",
+   "#25",
+   "#35",
+   "#45",
+   "#55",
+   "#63",
+   "#73",
+   "#83",
+   "#93",
+   "#103",
+   "#113",
+   "#123",
+   "#133",
+   "#143",
+   "#153",
+   "#163",
+   "#173",
+   "#183",
+   "#193",
+   "#203",
+   "#211",
+   "#221",
+   "#7",
+   "#17",
+   "#27",
+   "#37",
+   "#47",
+   "#57",
+   "#65",
+   "#75",
+   "#85",
+   "#95",
+   "#105",
+   "#115",
+   "#125",
+   "#135",
+   "#145",
+   "#155",
+   "#165",
+   "#175",
+   "#185",
+   "#195",
+   "#205",
+   "#213",
+   "#223"
+  ],
+  "regel": "Apache-2.0 bei gemini-cli, chrome-devtools-mcp, UI-TARS-desktop, next-ai-draw-io, gpt-researcher, Douyin_TikTok_Download_API (6), MIT 9."
+ },
+ {
+  "id": "F112",
+  "text": "Keines der 20 Repos aus F01–F20 ist archiviert.",
+  "auf": [
+   "F01",
+   "F02",
+   "F03",
+   "F04",
+   "F05",
+   "F06",
+   "F07",
+   "F08",
+   "F09",
+   "F10",
+   "F11",
+   "F12",
+   "F13",
+   "F14",
+   "F15",
+   "F16",
+   "F17",
+   "F18",
+   "F19",
+   "F20",
+   "#9",
+   "#19",
+   "#29",
+   "#39",
+   "#49",
+   "#59",
+   "#67",
+   "#77",
+   "#87",
+   "#97",
+   "#107",
+   "#117",
+   "#127",
+   "#137",
+   "#147",
+   "#157",
+   "#167",
+   "#177",
+   "#187",
+   "#197"
+  ],
+  "regel": "Alle haben archiviert = false."
+ },
+ {
+  "id": "F113",
+  "text": "TabularisDB/tabularis und clidey/whodb haben dieselbe Lizenz (Apache-2.0).",
+  "auf": [
+   "#663",
+   "#689"
+  ],
+  "regel": "Beide sind Apache-2.0."
+ },
+ {
+  "id": "F114",
+  "text": "TabularisDB/tabularis und clidey/whodb werden beide aktiv gepflegt.",
+  "auf": [
+   "F113",
+   "#659",
+   "#685"
+  ],
+  "regel": "Beide letzten Commits sind vom 2026-07-30.",
+  "verfall": "bis:2026-08-30"
+ },
+ {
+  "id": "F115",
+  "text": "nukeop/nuclear und triggerdotdev/trigger.dev haben dieselbe Sterne-Stufe, aber unterschiedliche Lizenzen (AGPL-3.0 bzw. Apache-2.0).",
+  "auf": [
+   "F49",
+   "#233",
+   "#261"
+  ],
+  "regel": "Gleiche Stufe nach F49; AGPL-3.0 ungleich Apache-2.0."
+ },
+ {
+  "id": "F116",
+  "text": "open-metadata/OpenMetadata und ccfos/nightingale haben dieselbe Lizenz (Apache-2.0) und dieselbe Sterne-Stufe (5000..20000).",
+  "auf": [
+   "#291",
+   "#329",
+   "#289",
+   "#327"
+  ],
+  "regel": "Lizenzen und Stufen sind jeweils gleich."
+ },
+ {
+  "id": "F117",
+  "text": "Evil0ctal/Douyin_TikTok_Download_API und google-gemini/gemini-cli haben dieselbe Lizenz (Apache-2.0) und dieselbe Sterne-Stufe (>=20000).",
+  "auf": [
+   "#213",
+   "#17",
+   "#211",
+   "#15"
+  ],
+  "regel": "Lizenzen und Stufen sind jeweils gleich."
+ },
+ {
+  "id": "F118",
+  "text": "JerBouma/FinanceToolkit wird aktiv gepflegt (letzter Commit vor höchstens 30 Tagen).",
+  "auf": [
+   "#631"
+  ],
+  "regel": "Letzter Commit 2026-07-14 liegt 17 Tage zurück.",
+  "verfall": "bis:2026-08-14"
+ },
+ {
+  "id": "F119",
+  "text": "JerBouma/FinanceToolkit wird aktiv gepflegt, Klavis-AI/klavis dagegen nicht.",
+  "auf": [
+   "F118",
+   "F63"
+  ],
+  "regel": "F118 gilt für FinanceToolkit, F63 für klavis.",
+  "verfall": "bis:2026-08-14"
+ },
+ {
+  "id": "F120",
+  "text": "FunnyWolf/Viper ist nicht archiviert, wird aber nicht aktiv gepflegt.",
+  "auf": [
+   "F28",
+   "#645"
+  ],
+  "regel": "Konjunktion aus F28 und archiviert = false."
+ }
+]

@@ -89,3 +89,11 @@ nur bis 18.10.2026; dort ist der Release-Fakt laut Regel nicht rekonstruierbar u
   - Evil0ctal/Douyin_TikTok_Download_API: `commits?until=` liefert bis 28.08. nichts, obwohl das Repo seit 2021 besteht
     (vermutlich umgeschriebene Historie); Commit-Fakt nicht gebucht.
   - Lizenz nicht gewertet (Lizenzdatei seit t0 geändert): 5 Repos.
+
+## Agent A (24.10.2026)
+
+Ein Lauf, `claude-sonnet-5-5`, ohne Werkzeuge, isolierte Konfiguration. Verbrauch: 2 Input-, 14.295 Cache-Schreib-,
+649 Cache-Lese- und 27.666 Output-Token (davon 13.938 Denken), 0,33 USD.
+Ergebnis: 120 Folgerungen, 63 Repos berührt. Volatilitätsprüfung: **103 von 120** hängen transitiv an Release, Commit
+oder Sterne (Soll ≥ 60), also kein zweiter Lauf. 32 Folgerungen beruhen auf Folgerungen (Soll ≥ 20), 38 haben `verfall: bis:`.
+Keine unbekannten Verweise, keine Vorwärtsverweise.

@@ -97,3 +97,11 @@ Ein Lauf, `claude-sonnet-5-5`, ohne Werkzeuge, isolierte Konfiguration. Verbrauc
 Ergebnis: 120 Folgerungen, 63 Repos berührt. Volatilitätsprüfung: **103 von 120** hängen transitiv an Release, Commit
 oder Sterne (Soll ≥ 60), also kein zweiter Lauf. 32 Folgerungen beruhen auf Folgerungen (Soll ≥ 20), 38 haben `verfall: bis:`.
 Keine unbekannten Verweise, keine Vorwärtsverweise.
+
+## Agent B (24.10.2026)
+
+Ein Lauf, `claude-opus-5-5`, ohne Werkzeuge, sah nur id und Text. Verbrauch: 2 Input-, 10.295 Cache-Schreib-,
+649 Cache-Lese- und 15.139 Output-Token (davon 4.667 Denken), 0,39 USD.
+`praedikate.py` vollständig gelesen, bevor es ausgeführt wurde: reine Funktionen über `f`, keine Importe, kein Dateizugriff, 120 Schlüssel.
+Auffällig (unverändert übernommen): F01 nennt im Text „Stichtag 2026-07-31“, das Prädikat rechnet gegen dieses feste Datum, kann also nicht kippen.
+Viele Prädikate prüfen den exakten Wert aus dem Text (z. B. Release-Tag), weil A die Werte in den Text geschrieben hat.

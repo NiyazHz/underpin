@@ -80,3 +80,12 @@ Bei 120 Folgerungen, davon mindestens 60 volatil, ist die Erwartung 17,8.
 
 Release-Paging: Bei n8n und gemini-cli reichen 2 Seiten bis vor t0. Bei xerj-org/xerj reichen 5 Seiten (500 Releases)
 nur bis 18.10.2026; dort ist der Release-Fakt laut Regel nicht rekonstruierbar und wird nicht gewertet.
+
+## Stand vor Agent A (24.10.2026)
+
+- Historie 80 Repos vollständig. `aenderungsrate_80.md` zur Information (P bis Woche 8 ≈ 0,80).
+- Archiv: 1.200 Einträge. Basisfakten zu t0: **381 gebucht**, 19 nicht vorhanden (meist Repos ohne Release).
+  - xerj-org/xerj und mcp-use/mcp-use: 500 Releases reichen nicht bis t0, Release nicht gebucht.
+  - Evil0ctal/Douyin_TikTok_Download_API: `commits?until=` liefert bis 28.08. nichts, obwohl das Repo seit 2021 besteht
+    (vermutlich umgeschriebene Historie); Commit-Fakt nicht gebucht.
+  - Lizenz nicht gewertet (Lizenzdatei seit t0 geändert): 6 Repos.

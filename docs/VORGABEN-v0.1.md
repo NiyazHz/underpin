@@ -380,3 +380,4 @@ Eigene Ergänzungen:
   quipu wird nach Demo 1 weiterentwickelt, ein Live-Lauf würde also eine Version messen, die es dann nicht mehr gibt.
   Folge: Das Rückspiel ist **nicht live bestätigt** und K0 ist nicht gemessen. Das README sagt das.
   Ein Live-Lauf wird frühestens nach v0.2 neu vorregistriert.
+- **M6:** `--dateien` nimmt mehrere Muster mit Komma. `run` und `attach` weisen ein Muster ab, das beim Buchen auf keine Datei passt: Der Beleg verfiele sonst nie. Gefunden in der Probeauswertung von Demo 2.

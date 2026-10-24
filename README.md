@@ -157,6 +157,25 @@ Einordnung:
 
 Bericht: `demo1/ERGEBNIS.md`.
 
+## Was wir gemessen haben (Demo 2, Coding-Sitzung)
+
+Ein Agent (Sonnet 5.5 in Claude Code) hat ein kleines Python-Projekt erkundet und 10 Aussagen über sein Verhalten gebucht,
+belegt mit Testläufen, die der Hook mitgeschnitten hat. Danach haben wir den Code dreimal geändert, jedes Mal auf einer eigenen Kopie.
+Eine Fallstudie mit einer Sitzung, keine Statistik.
+
+| Änderung | markiert | nach `audit` noch markiert | verpasst |
+|---|---|---|---|
+| Bruch (Rabattgrenze 30 → 50 %) | 9 von 10 | 5, alle zu Recht | 0 |
+| Kommentar | 3 | 0 | 0 |
+| Refactoring | 3 | 0 | 0 |
+
+- Bei Kommentar und Refactoring hat `audit` nur 2 von 8 Testbefehlen neu ausgeführt und alle Fehlalarme selbst abgeräumt.
+- Der Unterschied zu Demo 1: Hier ist jeder Beleg ein Test, den quipu einfach neu ausführen kann.
+- Eine Grenze zeigte sich auch: Eine Aussage über die *Ausgabe* eines Befehls blieb nach dem Bruch grün,
+  weil quipu nur den Exit-Code prüft.
+
+Bericht: `demo2/ERGEBNIS.md`.
+
 ## FAQ
 
 **Ist das nicht make oder DVC für Aussagen?**
@@ -184,6 +203,8 @@ Die Datalog-Bibliothek `ascent` dient nur in den Tests als Orakel: Ein Property-
 - Keine Extraktion von Aussagen aus Fließtext. Gebucht wird ausdrücklich.
 - Der Hook sieht nur Bash-Befehle. Hintergrundbefehle haben keinen Exit-Code.
 - `cmd || true` meldet Exit 0.
+- Bei Befehlsbelegen prüft quipu nur den Exit-Code, nicht die Ausgabe.
+- Ableitungen lassen sich nicht neu ausführen; sie werden nur gelb, wenn eine Grundlage wackelt.
 - Die HTML-Ansicht ist im Browser noch nicht geprüft.
 
 ## Lizenz

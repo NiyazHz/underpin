@@ -2,7 +2,8 @@
 
 use crate::eval::{self, Rot, Zustand};
 use crate::model::{
-    Ereignis, Exit, Extraktor, Hash, Herkunft, Kanal, Nutzlast, Objekt, Zeile, hash_bytes,
+    AusgabeErwartung, Ereignis, Exit, Extraktor, Hash, Herkunft, Kanal, Nutzlast, Objekt, Zeile,
+    hash_bytes,
 };
 use crate::pruefen::{self, Abruf};
 use crate::store::{self, Buch, Ergebnis, Fehler, fehler};
@@ -177,14 +178,142 @@ pub fn exit_aus(s: &str) -> Ergebnis<Exit> {
     }
 }
 
-pub fn claim(ctx: &Ctx, text: String, auf: &[String], art: Option<String>) -> Ergebnis<Antwort> {
-    let (_s, mut b) = store::sperren(&ctx.wurzel)?;
+/// Erwartung an die Ausgabe, wie sie beim Buchen angegeben wird. `Gleich` wird erst nach dem Lauf zum Hash.
+pub enum AusgabeWunsch {
+    Enthaelt(String),
+    Regex(String),
+    Gleich,
+}
+
+impl AusgabeWunsch {
+    pub fn aus(
+        enthaelt: Option<String>,
+        regex: Option<String>,
+        gleich: bool,
+    ) -> Ergebnis<Option<AusgabeWunsch>> {
+        let w = match (enthaelt, regex, gleich) {
+            (None, None, false) => return Ok(None),
+            (Some(t), None, false) => AusgabeWunsch::Enthaelt(t),
+            (None, Some(m), false) => AusgabeWunsch::Regex(m),
+            (None, None, true) => AusgabeWunsch::Gleich,
+            _ => {
+                return fehler(
+                    "höchstens eine Erwartung an die Ausgabe (enthaelt, regex oder gleich)",
+                );
+            }
+        };
+        pruefen::erwartung_pruefen(&w.erwartung(""))?;
+        Ok(Some(w))
+    }
+
+    pub fn erwartung(&self, hash: &str) -> AusgabeErwartung {
+        match self {
+            AusgabeWunsch::Enthaelt(text) => AusgabeErwartung::Enthaelt { text: text.clone() },
+            AusgabeWunsch::Regex(muster) => AusgabeErwartung::Regex {
+                muster: muster.clone(),
+            },
+            AusgabeWunsch::Gleich => AusgabeErwartung::Gleich {
+                hash: hash.to_string(),
+            },
+        }
+    }
+}
+
+pub(crate) fn abgewiesen(text: String, grund: &str) -> Antwort {
+    Antwort {
+        code: 2,
+        text: format!("abgewiesen: {text}"),
+        json: json!({ "abgewiesen": true, "grund": grund }),
+    }
+}
+
+/// Warnung, wenn Grundlagen nicht grün sind: je Grundlage ihre Zeile und Gründe wie bei `why`.
+pub(crate) fn warnung_grundlagen(
+    b: &Buch,
+    jetzt: i64,
+    grundlagen: &[Hash],
+) -> Option<(String, Value)> {
+    let z = zustaende(b, jetzt);
+    let wackelig: Vec<&Hash> = grundlagen
+        .iter()
+        .filter(|g| z.get(*g).is_some_and(|s| s.farbe() != eval::Farbe::Gruen))
+        .collect();
+    if wackelig.is_empty() {
+        return None;
+    }
+    let vf = Verfall::neu(b, jetzt);
+    let mut t = vec!["WARNUNG: baut auf nicht grünen Grundlagen auf".to_string()];
+    let mut j = vec![];
+    for g in &wackelig {
+        let mut zeilen = vec![];
+        let w = why_knoten(b, &z, &vf, g, 0, &mut HashSet::new(), &mut zeilen);
+        let mehr = zeilen.len().saturating_sub(7);
+        zeilen.truncate(7);
+        if mehr > 0 {
+            zeilen.push(format!(
+                "  … {mehr} weitere Zeilen (quipu why #{})",
+                b.nummer(g).unwrap_or(0)
+            ));
+        }
+        t.extend(zeilen.into_iter().map(|l| format!("  {l}")));
+        j.push(w);
+    }
+    t.push("Vorschlag: erst neu prüfen (quipu audit), dann erneut buchen.".into());
+    Some((
+        t.join("\n"),
+        json!({ "grundlagen": j, "vorschlag": "erst neu prüfen (quipu audit), dann erneut buchen" }),
+    ))
+}
+
+/// Hängt die Warnung vor die Antwort; `streng`: stattdessen abweisen (nichts gebucht).
+fn mit_warnung(
+    w: Option<(String, Value)>,
+    streng: bool,
+    buchen: impl FnOnce() -> Ergebnis<Antwort>,
+) -> Ergebnis<Antwort> {
+    match w {
+        None => buchen(),
+        Some((t, j)) if streng => Ok(Antwort {
+            code: 2,
+            text: format!("{t}\nabgewiesen (--streng): nichts gebucht"),
+            json: json!({ "abgewiesen": true, "grund": "grundlagen nicht grün", "warnung": j }),
+        }),
+        Some((t, j)) => {
+            let mut a = buchen()?;
+            a.text = format!("{t}\n{}", a.text);
+            if a.json.is_object() {
+                a.json["warnung"] = j;
+            }
+            Ok(a)
+        }
+    }
+}
+
+pub fn claim(
+    ctx: &Ctx,
+    text: String,
+    auf: &[String],
+    art: Option<String>,
+    streng: bool,
+) -> Ergebnis<Antwort> {
+    let (_s, b) = store::sperren(&ctx.wurzel)?;
     let mut beruht_auf = auf
         .iter()
         .map(|r| aussage_ref(&b, r))
         .collect::<Ergebnis<Vec<_>>>()?;
     beruht_auf.sort();
     beruht_auf.dedup();
+    let w = warnung_grundlagen(&b, ctx.jetzt, &beruht_auf);
+    mit_warnung(w, streng, || claim_buchen(ctx, b, text, art, beruht_auf))
+}
+
+fn claim_buchen(
+    ctx: &Ctx,
+    mut b: Buch,
+    text: String,
+    art: Option<String>,
+    beruht_auf: Vec<Hash>,
+) -> Ergebnis<Antwort> {
     let (h, e) = b.speichere(
         Objekt::Aussage {
             text,
@@ -264,6 +393,7 @@ pub struct RunArgs {
     /// relativ zur Wurzel
     pub cwd: String,
     pub argv: Vec<String>,
+    pub ausgabe: Option<AusgabeWunsch>,
 }
 
 /// Ausgabe des Befehls (stdout, stderr) wird zurückgegeben, damit die CLI sie zeigen kann.
@@ -281,6 +411,20 @@ pub fn run(ctx: &Ctx, a: RunArgs) -> Ergebnis<(Antwort, Vec<u8>)> {
     let lauf = pruefen::befehl(&ctx.wurzel, &a.cwd, &a.argv)?;
     let hashes = pruefen::datei_hashes_buchen(&ctx.wurzel, &a.dateien)?;
     let ok = a.exit.passt(lauf.exit);
+    let mut ausgabe = lauf.stdout.clone();
+    ausgabe.extend_from_slice(&lauf.stderr);
+    let erwartung = a.ausgabe.as_ref().map(|w| w.erwartung(&lauf.ausgabe));
+    if let Some(e) = &erwartung
+        && !pruefen::ausgabe_passt(e, Some(&lauf.text()), &lauf.ausgabe)
+    {
+        return Ok((
+            abgewiesen(
+                format!("{e} trifft schon beim Buchen nicht zu"),
+                "ausgabe passt nicht",
+            ),
+            ausgabe,
+        ));
+    }
     let beleg = Objekt::Beleg {
         aussage,
         nutzlast: Nutzlast::Befehl {
@@ -288,6 +432,7 @@ pub fn run(ctx: &Ctx, a: RunArgs) -> Ergebnis<(Antwort, Vec<u8>)> {
             cwd: a.cwd,
             erwarteter_exit: a.exit,
             dateien: a.dateien,
+            ausgabe: erwartung,
         },
         verfall,
         pruefmittel_von: a.pruefmittel,
@@ -299,8 +444,6 @@ pub fn run(ctx: &Ctx, a: RunArgs) -> Ergebnis<(Antwort, Vec<u8>)> {
         dateien: hashes,
         inhalt: Some(lauf.ausgabe),
     };
-    let mut ausgabe = lauf.stdout;
-    ausgabe.extend_from_slice(&lauf.stderr);
     Ok((buche_beleg(ctx, b, beleg, Some(p))?, ausgabe))
 }
 
@@ -353,6 +496,7 @@ pub fn derive(
     aussage: &str,
     regel: String,
     verfall: Option<String>,
+    streng: bool,
 ) -> Ergebnis<Antwort> {
     let verfall = verfall_pruefen(verfall.as_deref().unwrap_or("nie"))?;
     if verfall == "dateien" {
@@ -367,13 +511,18 @@ pub fn derive(
             "{aussage} hat keine Grundlagen (claim --auf); Ableitung nicht möglich"
         ));
     }
+    let grundlagen = match &b.objekte[&a] {
+        Objekt::Aussage { beruht_auf, .. } => beruht_auf.clone(),
+        _ => vec![],
+    };
+    let w = warnung_grundlagen(&b, ctx.jetzt, &grundlagen);
     let beleg = Objekt::Beleg {
         aussage: a,
         nutzlast: Nutzlast::Ableitung { regel },
         verfall,
         pruefmittel_von: Herkunft::Unbekannt,
     };
-    buche_beleg(ctx, b, beleg, None)
+    mit_warnung(w, streng, || buche_beleg(ctx, b, beleg, None))
 }
 
 /// Meldet alle Aussagen, deren Zustand sich zwischen vorher und nachher geändert hat.
@@ -542,6 +691,12 @@ pub struct AuditArgs {
     pub alle: bool,
     pub trocken: bool,
     pub ja: bool,
+    /// nur Befehle aus `.quipu/erlaubt`, nie nachfragen (Git-Hook, watch)
+    pub nur_erlaubt: bool,
+    /// Quellen nicht abrufen
+    pub ohne_netz: bool,
+    /// Exit-Code 1, wenn eine Prüfung in diesem Lauf fehlschlägt
+    pub streng: bool,
 }
 
 /// `bestaetigen(befehl)`: Rückfrage je Befehl (nur bei Belegen aus der CLI); liefert false ohne Terminal.
@@ -561,6 +716,7 @@ pub fn audit(
         })
         .collect();
     let vf = Verfall::neu(&b, ctx.jetzt);
+    let letzte = eval::letzte_pruefungen(&b);
     let mut gesehen = HashSet::new();
     let mut kandidaten = vec![];
     for z in &b.zeilen {
@@ -579,7 +735,24 @@ pub fn audit(
         if storniert.contains(aussage) || matches!(nutzlast, Nutzlast::Ableitung { .. }) {
             continue;
         }
-        let grund = vf.grund(objekt);
+        // Auch fällig: fehlgeschlagener Datei-Beleg, dessen Dateien sich seit dem Fehlschlag geändert haben
+        // (sonst bliebe eine Reparatur unbemerkt, wenn die Dateien zum letzten Erfolg zurückkehren)
+        let grund = vf
+            .grund(objekt)
+            .or_else(|| match (nutzlast, letzte.get(objekt)) {
+                (Nutzlast::Befehl { dateien, .. }, Some(&(i, false))) if !dateien.is_empty() => {
+                    match &b.zeilen[i].ereignis {
+                        Ereignis::Pruefung { dateien: alt, .. } if *alt != vf.hashes(dateien) => {
+                            Some(format!(
+                                "Dateien seit fehlgeschlagener Prüfung am {} geändert",
+                                b.zeilen[i].zeit
+                            ))
+                        }
+                        _ => None,
+                    }
+                }
+                _ => None,
+            });
         if a.alle || grund.is_some() {
             kandidaten.push((objekt.clone(), z.erfasst_durch, grund));
         }
@@ -593,6 +766,9 @@ pub fn audit(
         let nr = b.nummer(&h).unwrap_or(0);
         let (ergebnis, pruefung) = match nutzlast {
             Nutzlast::Quelle { .. } if a.trocken => ("trocken: würde abrufen".to_string(), None),
+            Nutzlast::Quelle { .. } if a.ohne_netz => {
+                ("nicht abgerufen (--ohne-netz)".to_string(), None)
+            }
             Nutzlast::Quelle {
                 url,
                 extraktor,
@@ -627,10 +803,11 @@ pub fn audit(
                 cwd,
                 erwarteter_exit,
                 dateien,
+                ausgabe,
             } => {
                 let befehl = argv.join(" ");
                 let in_liste = erlaubt(&ctx.wurzel, &argv);
-                let darf_fragen = kanal == Kanal::Cli;
+                let darf_fragen = kanal == Kanal::Cli && !a.nur_erlaubt;
                 if a.trocken {
                     let wie = if in_liste {
                         "Allowlist"
@@ -643,6 +820,8 @@ pub fn audit(
                 } else if !(in_liste || darf_fragen && (a.ja || bestaetigen(&befehl))) {
                     let warum = if darf_fragen {
                         "nicht bestätigt"
+                    } else if a.nur_erlaubt {
+                        "nicht in .quipu/erlaubt (--nur-erlaubt)"
                     } else {
                         "Beleg aus mcp/hook, nicht in .quipu/erlaubt"
                     };
@@ -660,12 +839,21 @@ pub fn audit(
                             }),
                         ),
                         Ok(lauf) => {
-                            let gut = erwarteter_exit.passt(lauf.exit);
+                            let exit_ok = erwarteter_exit.passt(lauf.exit);
+                            let ausgabe_ok = ausgabe.as_ref().is_none_or(|e| {
+                                pruefen::ausgabe_passt(e, Some(&lauf.text()), &lauf.ausgabe)
+                            });
+                            let gut = exit_ok && ausgabe_ok;
                             let wert = lauf.exit.map(|c| c.to_string());
                             let t = if gut {
                                 "ok".into()
-                            } else {
+                            } else if !exit_ok {
                                 format!("FEHL: Exit {}", wert.as_deref().unwrap_or("?"))
+                            } else {
+                                format!(
+                                    "FEHL: Ausgabe passt nicht (erwartet: {})",
+                                    ausgabe.as_ref().map(|e| e.to_string()).unwrap_or_default()
+                                )
                             };
                             let hashes = pruefen::datei_hashes(&ctx.wurzel, &dateien)?;
                             (
@@ -697,21 +885,30 @@ pub fn audit(
         ev.extend(pruefung);
     }
     let n_pr = ev.len();
+    let n_fehl = ev
+        .iter()
+        .filter(|e| matches!(e, Ereignis::Pruefung { ok: false, .. }))
+        .count();
     if !ev.is_empty() {
         ctx.anhaengen(&mut b, ev)?;
     }
     let nachher = zustaende(&b, ctx.jetzt);
     let (t, j) = aenderungen(&b, &vorher, &nachher);
-    ok(
-        format!(
-            "{} Beleg(e) betrachtet, {n_pr} geprüft.\n{}\nZustandsänderungen ({}):\n{}",
+    Ok(Antwort {
+        code: if a.streng && n_fehl > 0 {
+            crate::wache::CODE_FEHL
+        } else {
+            0
+        },
+        text: format!(
+            "{} Beleg(e) betrachtet, {n_pr} geprüft, {n_fehl} fehlgeschlagen.\n{}\nZustandsänderungen ({}):\n{}",
             zeilen.len(),
             zeilen.join("\n"),
             t.len(),
             t.join("\n")
         ),
-        json!({ "belege": berichte, "geprueft": n_pr, "geaendert": j }),
-    )
+        json: json!({ "belege": berichte, "geprueft": n_pr, "fehlgeschlagen": n_fehl, "geaendert": j }),
+    })
 }
 
 // ---------- why ----------
@@ -814,10 +1011,15 @@ pub(crate) fn gruende(b: &Buch, zs: &Zustand, vf: &Verfall, h: &Hash) -> Vec<Str
             Objekt::Beleg {
                 nutzlast:
                     Nutzlast::Befehl {
-                        erwarteter_exit, ..
+                        erwarteter_exit,
+                        ausgabe,
+                        ..
                     },
                 ..
-            } => format!(", erwartet Exit {erwarteter_exit:?}"),
+            } => match ausgabe {
+                Some(e) => format!(", erwartet Exit {erwarteter_exit:?} und {e}"),
+                None => format!(", erwartet Exit {erwarteter_exit:?}"),
+            },
             _ => String::new(),
         };
         match letzte(b, bel, false) {

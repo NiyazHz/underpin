@@ -103,10 +103,20 @@ geht in einem Schritt.
 - `ok` heißt jetzt: Exit passt **und** die Ausgabe passt.
 - `why` nennt die Erwartung, `audit` den Grund (`FEHL: Ausgabe passt nicht`).
 - `run` und `attach` buchen nur, wenn die Erwartung beim Buchen erfüllt ist. Sonst kommt Exit-Code 2 („abgewiesen“), wie bei `cite`.
-- `attach` braucht die Ausgabe der Beobachtung, aber das Log speichert nur deren Hash. Darum legt der Hook die Ausgabe ab:
+- `attach` braucht für `enthaelt` und `regex` die Ausgabe der Beobachtung, das Log speichert aber nur deren Hash.
+  Befehlsausgaben können Geheimnisse enthalten (env, Tokens, Logs). Darum gilt (Auflage des Menschen via home-3f):
+  - Der Hook legt Ausgaben **nur nach Zustimmung** ab:
+    - `konfig.json` → `"ausgaben_merken": true`;
+    - setzbar mit `quipu init --claude --ausgaben-merken`;
+    - Standard: aus.
   - Ablage: `.quipu/cache/ausgaben/<hash>`, nur bis 64 KiB, höchstens die letzten 200, mit `.gitignore`.
+    Die Dateien haben die Rechte 600, die Verzeichnisse 700.
   - Das ist ein Zwischenspeicher, nicht Teil des Buchs. `fsck` ignoriert ihn.
-  - Fehlt die Ausgabe, wird abgewiesen, mit dem Hinweis, den Befehl erneut auszuführen.
+  - **Nur der Abgleich liest ihn.** `serve`, MCP-Antworten und `graph` liefern ihn nie aus.
+  - `quipu cache leeren` löscht ihn. Im README steht ein Satz zum Risiko.
+  - Ohne Zwischenspeicher, also ohne Zustimmung oder bei verdrängter Ausgabe, wird `attach` mit `enthaelt`/`regex` abgewiesen.
+    Der Hinweis nennt `quipu run`. `attach` mit `--ausgabe-gleich` geht immer, der Hash steht im Log. Ausnahme:
+    Beobachtungen mit Exit ≠ 0. Deren Hash bezieht sich auf den gekürzten Fehlertext und ist nicht vergleichbar.
 
 **Wichtig zu Demo 2, Fall #6:** Der Abgleich allein fängt #6 **nicht**.
 - `kasse 19.99 30` gibt auch nach dem Bruch 13.99 aus, mit Exit 0. Der falsche Teil von #6 („Obergrenze 30 %“)
@@ -125,6 +135,9 @@ geht in einem Schritt.
 - Test: Objekthashes alter Belege bleiben gleich (bestehendes Testbuch, `fsck` ok).
 - Test: Wenn die Erwartung beim Buchen nicht passt, wird abgewiesen und nichts gebucht.
 - Test: `attach` mit Erwartung aus dem Zwischenspeicher; ohne Zwischenspeicher wird abgewiesen.
+- Test: Ohne Zustimmung legt der Hook nichts ab. Mit Zustimmung gelten die Rechte 600/700, und `cache leeren` leert den Speicher.
+- Test: Ein Geheimnis in einer gemerkten Ausgabe erscheint in keiner Antwort von `serve` (alle Endpunkte) und
+  keiner MCP-Antwort (alle Werkzeuge).
 
 ## 5 Einrichtung in einem Schritt: `quipu init --claude`
 
@@ -172,4 +185,23 @@ Das Ergebnis steht in `demo2b/ERGEBNIS.md`.
 
 ## Abweichungen
 
-(beim Bau ergänzt)
+Beim Bau ergänzt, Stand 25.10.2026.
+
+1. **`audit --streng` endet mit Exit 3, nicht 1.** Exit 1 bedeutet in quipu „Fehler“, etwa wenn kein Buch da ist. Der Git-Hook muss
+   „Prüfung fehlgeschlagen“ davon unterscheiden: Er blockiert nur bei 3, bei anderen Codes meldet er und lässt den Commit durch.
+2. **`audit` prüft auch reparierte Fehlschläge.** Bisher galt ein Beleg nur dann als fällig, wenn sich seine Dateien seit der letzten
+   *erfolgreichen* Prüfung geändert hatten. Kehrten die Dateien nach einem Fehlschlag zum alten Stand zurück, blieb er rot, bis jemand
+   `--alle` aufrief. Ein Test des Git-Hooks hat das gezeigt (Bruch, Commit blockiert, repariert, Commit). Jetzt ist ein Datei-Beleg
+   auch fällig, wenn seine letzte Prüfung fehlschlug und sich seine Dateien seither geändert haben.
+3. **`init --claude` schreibt zusammengeführte Dateien mit sortierten Schlüsseln.** `serde_json` ist ohne `preserve_order` gebaut,
+   das kanonische JSON der Objekte braucht die Sortierung. Der Diff zeigt die Umstellung vorher an. Eine Datei, die schon eingerichtet
+   ist, wird nicht neu geschrieben.
+4. **Zwischenspeicher nur nach Zustimmung** (Auflage via home-3f), siehe §4. `attach --ausgabe-gleich` geht auch ohne.
+5. **6b in Demo 2b liest die Grenze aus dem Quelltext** (`grep`). Im Projekt gibt kein Befehl die Grenze bei Exit 0 aus seinem Verhalten aus.
+6. **„auch mit Terminal“** (§3) ist nur im Code abgesichert: Mit `--nur-erlaubt` wird die Rückfrage gar nicht aufgerufen. Der Test läuft ohne Terminal.
+7. **`watch` reagiert nur auf Dateiänderungen.** Wird ein Beleg durch Zeitablauf (`ttl`) fällig, löst das keinen Lauf aus.
+8. **Warnung:** höchstens 7 Zeilen je Grundlage (Zeile der Aussage + 6 Gründe), dann ein Verweis auf `quipu why`.
+9. **Fehlgeschlagene Beobachtungen:** Der Hook legt den Fehlertext ohne die Zeile `Exit code N` ab. Claude Code kürzt ihn bei langen
+   Ausgaben in der Mitte.
+10. **Demo 2b:** Das Skript löscht den Python-Bytecode und schaltet ihn ab. Im ersten Lauf ließ eine veraltete `.pyc` die Tests nach
+   dem Bruch grün aussehen (siehe `demo2b/ERGEBNIS.md`).

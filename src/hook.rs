@@ -4,8 +4,8 @@
 use crate::eval::Farbe;
 use crate::model::{Ereignis, Exit, Hash, Herkunft, Kanal, Nutzlast, Objekt, hash_bytes};
 use crate::ops::{
-    Antwort, Ctx, aussage_json, aussage_ref, aussage_zeile, buchungsnummer, verfall_pruefen,
-    zustaende,
+    Antwort, AusgabeWunsch, Ctx, abgewiesen, aussage_json, aussage_ref, aussage_zeile,
+    buchungsnummer, verfall_pruefen, zustaende,
 };
 use crate::pruefen::{self, Abruf};
 use crate::store::{self, Buch, Ergebnis, Fehler};
@@ -20,7 +20,7 @@ pub fn autor_aus_sitzung(sitzung: Option<&str>) -> String {
     }
 }
 
-/// Verarbeitet eine Hook-Eingabe (PostToolUse, PostToolUseFailure, Stop). Liefert optional JSON für stdout.
+/// Verarbeitet eine Hook-Eingabe (SessionStart, PostToolUse, PostToolUseFailure, Stop). Liefert optional JSON für stdout.
 /// Ohne Buch im cwd geschieht nichts.
 pub fn hook(payload: &Value) -> Ergebnis<Option<Value>> {
     let cwd = match payload["cwd"].as_str() {
@@ -35,6 +35,12 @@ pub fn hook(payload: &Value) -> Ergebnis<Option<Value>> {
     if ereignis == "Stop" {
         return stop_bericht(&wurzel, sitzung.as_deref());
     }
+    if ereignis == "SessionStart" {
+        let b = Buch::oeffnen(&wurzel)?;
+        return Ok(sitzungsstart(&b, zeit::jetzt_sekunden()).map(|t| {
+            json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": t } })
+        }));
+    }
     if payload["tool_name"] != "Bash" || !matches!(ereignis, "PostToolUse" | "PostToolUseFailure") {
         return Ok(None);
     }
@@ -46,16 +52,21 @@ pub fn hook(payload: &Value) -> Ergebnis<Option<Value>> {
         return Ok(None);
     }
     let hintergrund = payload["tool_input"]["run_in_background"] == true;
-    let (exit, ausgabe) = if ereignis == "PostToolUse" {
+    let (exit, ausgabe, text) = if ereignis == "PostToolUse" {
         // Erfolg ⇒ Exit 0 (die Antwort selbst enthält keinen Exit-Code)
         let r = &payload["tool_response"];
-        let mut alles = r["stdout"].as_str().unwrap_or("").as_bytes().to_vec();
+        let (out, err) = (
+            r["stdout"].as_str().unwrap_or(""),
+            r["stderr"].as_str().unwrap_or(""),
+        );
+        let mut alles = out.as_bytes().to_vec();
         alles.push(0);
-        alles.extend_from_slice(r["stderr"].as_str().unwrap_or("").as_bytes());
+        alles.extend_from_slice(err.as_bytes());
         let unterbrochen = r["interrupted"] == true;
         (
             (!hintergrund && !unterbrochen).then_some(0),
             hash_bytes(&alles),
+            pruefen::ausgabe_text(out.as_bytes(), err.as_bytes()),
         )
     } else {
         // Erste Zeile "Exit code N"; fehlt sie, wurde die Shell nicht gestartet
@@ -65,6 +76,8 @@ pub fn hook(payload: &Value) -> Ergebnis<Option<Value>> {
             .next()
             .and_then(|l| l.strip_prefix("Exit code "))
             .and_then(|n| n.trim().parse().ok());
+        // Für den Abgleich ohne die Zeile "Exit code N"
+        let rest = fehler.split_once('\n').map(|(_, r)| r).unwrap_or("");
         (
             if payload["is_interrupt"] == true {
                 None
@@ -72,8 +85,15 @@ pub fn hook(payload: &Value) -> Ergebnis<Option<Value>> {
                 code
             },
             hash_bytes(fehler.as_bytes()),
+            rest.to_string(),
         )
     };
+    // Nur nach Zustimmung (konfig ausgaben_merken); Fehler beim Ablegen stören die Beobachtung nicht
+    if store::konfig(&wurzel).is_ok_and(|k| k.ausgaben_merken)
+        && let Err(e) = pruefen::ausgabe_merken(&wurzel, &ausgabe, &text)
+    {
+        eprintln!("quipu: Ausgabe nicht abgelegt: {e}");
+    }
     let rel = cwd
         .strip_prefix(&wurzel)
         .map(|p| p.to_string_lossy().to_string())
@@ -99,6 +119,65 @@ pub fn hook(payload: &Value) -> Ergebnis<Option<Value>> {
         }],
     )?;
     Ok(None)
+}
+
+pub const UEBERSICHT_ZEILEN: usize = 15;
+
+/// Übersicht für den Sitzungsstart: rote (widerlegte), fällige und gefährdete Aussagen, höchstens 15 Zeilen.
+/// Stornierte und graue fehlen (Stornieren ist eine Entscheidung, kein Alarm). `None`, wenn nichts zu melden ist.
+pub fn sitzungsstart(b: &Buch, jetzt: i64) -> Option<String> {
+    use crate::eval::Rot;
+    let z = zustaende(b, jetzt);
+    let rang = |s: &crate::eval::Zustand| match () {
+        _ if s.rot == Some(Rot::Widerlegt) => Some(0),
+        _ if s.rot.is_some() => None,
+        _ if s.faellig => Some(1),
+        _ if s.gefaehrdet => Some(2),
+        _ => None,
+    };
+    let mut liste: Vec<(usize, usize, &Hash)> = z
+        .iter()
+        .filter_map(|(h, s)| Some((rang(s)?, b.nummer(h).unwrap_or(0), h)))
+        .collect();
+    if liste.is_empty() {
+        return None;
+    }
+    liste.sort();
+    let zahl = |r| liste.iter().filter(|x| x.0 == r).count();
+    let mut t = vec![format!(
+        "quipu: {} widerlegt, {} fällig, {} gefährdet (von {} Aussagen). Nicht ungeprüft darauf weiterbauen.",
+        zahl(0),
+        zahl(1),
+        zahl(2),
+        z.len()
+    )];
+    // Kopf + Einträge + Schluss ≤ 15; passt nicht alles, ersetzt eine Zeile „… und N weitere“ den letzten Eintrag
+    let platz = UEBERSICHT_ZEILEN - 2;
+    let zeigen = if liste.len() <= platz {
+        liste.len()
+    } else {
+        platz - 1
+    };
+    for (_, nr, h) in &liste[..zeigen] {
+        let s = &z[*h];
+        let text = crate::ops::text_von(b, h);
+        let kurz: String = text.chars().take(90).collect();
+        let kurz = if kurz.len() < text.len() {
+            format!("{kurz}…")
+        } else {
+            kurz
+        };
+        let farbe = format!("{:?}", s.farbe()).to_lowercase();
+        t.push(format!("#{nr} {farbe} [{}] {kurz}", s.beschreibung()));
+    }
+    if zeigen < liste.len() {
+        t.push(format!(
+            "… und {} weitere (quipu status)",
+            liste.len() - zeigen
+        ));
+    }
+    t.push("Begründung: quipu why #n · neu prüfen: quipu audit".into());
+    Some(t.join("\n"))
 }
 
 /// Stop-Hook: nicht-grüne Aussagen dieser Sitzung als Hinweis (blockiert nicht).
@@ -166,6 +245,7 @@ pub struct AttachArgs {
     pub dateien: Vec<String>,
     pub verfall: Option<String>,
     pub pruefmittel: Herkunft,
+    pub ausgabe: Option<AusgabeWunsch>,
 }
 
 /// Heftet eine Beobachtung als Befehlsbeleg an. Die Buchung gilt als `erfasst_durch=hook`, egal über
@@ -200,6 +280,37 @@ pub fn attach(ctx: &Ctx, a: AttachArgs) -> Ergebnis<Antwort> {
     };
     let zeilen_hash = b.zeilen_hash[zi].clone();
     let aussage = aussage_ref(&b, &a.aussage)?;
+    let erwartung = a.ausgabe.as_ref().map(|w| w.erwartung(&ausgabe));
+    if let Some(e) = &erwartung {
+        if exit != Some(0) && matches!(a.ausgabe, Some(AusgabeWunsch::Gleich)) {
+            return Ok(abgewiesen(
+                format!(
+                    "@{n} endete nicht mit Exit 0; ihr Ausgabe-Hash ist nicht vergleichbar (quipu run nutzen)"
+                ),
+                "ausgabe nicht vergleichbar",
+            ));
+        }
+        let text = match a.ausgabe {
+            Some(AusgabeWunsch::Gleich) => None,
+            _ => match pruefen::ausgabe_lesen(&ctx.wurzel, &ausgabe) {
+                Some(t) => Some(t),
+                None => {
+                    return Ok(abgewiesen(
+                        format!(
+                            "Ausgabe von @{n} liegt nicht vor (Zwischenspeicher aus oder verdrängt); Abgleich mit quipu run"
+                        ),
+                        "ausgabe nicht vorhanden",
+                    ));
+                }
+            },
+        };
+        if !pruefen::ausgabe_passt(e, text.as_deref(), &ausgabe) {
+            return Ok(abgewiesen(
+                format!("{e} trifft auf @{n} nicht zu"),
+                "ausgabe passt nicht",
+            ));
+        }
+    }
     let hashes = pruefen::datei_hashes_buchen(&ctx.wurzel, &a.dateien)?;
     let gut = a.exit.passt(exit);
     let beleg = Objekt::Beleg {
@@ -209,6 +320,7 @@ pub fn attach(ctx: &Ctx, a: AttachArgs) -> Ergebnis<Antwort> {
             cwd,
             erwarteter_exit: a.exit,
             dateien: a.dateien,
+            ausgabe: erwartung,
         },
         verfall,
         pruefmittel_von: a.pruefmittel,

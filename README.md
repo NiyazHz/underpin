@@ -39,7 +39,8 @@ Voraussetzung: Rust (stable, getestet mit 1.98) und ein C-Linker.
 cargo install --path .
 ```
 
-Das legt `quipu` nach `~/.cargo/bin`. Ohne Installation geht auch `cargo build --release`, dann liegt das Programm unter `target/release/quipu`.
+Das legt `quipu` nach `~/.cargo/bin`. Dieses Verzeichnis muss im PATH stehen. Unter fish fehlt es oft, dann hilft
+`fish_add_path ~/.cargo/bin` (einmalig). Ohne Installation geht auch `cargo build --release`, dann liegt das Programm unter `target/release/quipu`.
 
 ## Schnellstart
 
@@ -135,6 +136,12 @@ git clone <ssh-adresse>/quipu.git && cd quipu
 cargo install --path .        # die gebaute Oberfläche (web/dist) liegt im Repo, Node ist nicht nötig
 ```
 
+Zwei Stolpersteine vom ersten Test:
+- **Rechnername nicht auflösbar:** Ein kurzer Name wie `nuc` ist vom Notebook aus oft unbekannt. Statt des Namens die IP-Adresse nehmen,
+  z. B. `ssh://dev@192.168.1.20/home/dev/projects/quipu`, oder einen Eintrag in `~/.ssh/config` anlegen (`Host nuc` mit `HostName 192.168.1.20`).
+- **fish-Shell:** `~/.cargo/bin` steht nicht im PATH, `quipu` wird dann nicht gefunden. Abhilfe: `fish_add_path ~/.cargo/bin`.
+  Für Claude Code geht auch `quipu init --claude --absolut`, das trägt den vollen Pfad ein.
+
 Nur wer die Oberfläche ändert, braucht Node.js (ab 22) zum Bauen:
 
 ```
@@ -151,16 +158,19 @@ Das legt ein synthetisches Rückspielbuch an, mit Kaskaden und zeitlichem Verfal
 
 | Befehl | Zweck |
 |---|---|
-| `init` | Buch `.quipu/` im aktuellen Verzeichnis anlegen |
-| `claim TEXT [--auf #a,#b]` | Aussage buchen, optional mit Grundlagen |
-| `run #n [--exit N\|ungleich0] [--dateien MUSTER] -- argv…` | Befehl ausführen (ohne Shell) und als Beleg buchen |
+| `init [--claude [--ja]]` | Buch `.quipu/` anlegen; mit `--claude` auch die Claude-Code-Konfiguration (siehe unten) |
+| `claim TEXT [--auf #a,#b] [--streng]` | Aussage buchen, optional mit Grundlagen; warnt, wenn eine Grundlage nicht grün ist |
+| `run #n [--exit N\|ungleich0] [--dateien MUSTER] [--ausgabe-enthaelt T\|--ausgabe-regex M\|--ausgabe-gleich] -- argv…` | Befehl ausführen (ohne Shell) und als Beleg buchen, optional mit Abgleich der Ausgabe |
 | `cite #n URL [--zitat T \| --json-pfad P [--stufen …] [--datum-tag]]` | Quelle abrufen und als Beleg buchen |
-| `derive #n --regel TEXT [--verfall bis:…]` | Ableitungsbeleg für eine Aussage mit Grundlagen |
+| `derive #n --regel TEXT [--verfall bis:…] [--streng]` | Ableitungsbeleg für eine Aussage mit Grundlagen; warnt wie `claim` |
 | `retract OBJ --grund TEXT` | Aussage oder einzelnen Beleg stornieren |
-| `audit [--alle] [--trocken] [--ja]` | fällige Belege neu prüfen |
+| `audit [--alle] [--trocken] [--ja \| --nur-erlaubt] [--ohne-netz] [--streng]` | fällige Belege neu prüfen |
+| `hooks install-git [--blockieren]` | pre-commit-Hook: `audit --nur-erlaubt` vor jedem Commit |
+| `watch [--ruhe 2s]` | bei Dateiänderungen fällige Belege neu prüfen (nur Allowlist) |
+| `cache leeren` | abgelegte Befehlsausgaben löschen |
 | `status [#n]`, `why #n` | Zustände und ihre Begründung |
 | `show`, `log`, `fsck` | Objekt ansehen, Ereignisse lesen, Unversehrtheit prüfen |
-| `beobachtungen`, `attach @n #m` | vom Hook gesehene Befehle auflisten und als Beleg anheften |
+| `beobachtungen`, `attach @n #m [--ausgabe-…]` | vom Hook gesehene Befehle auflisten und als Beleg anheften |
 | `serve [--port N]` | lesende Web-Oberfläche auf 127.0.0.1 |
 | `graph --dot\|--html`, `mcp`, `hook` | Graph, MCP-Server, Claude-Code-Hook |
 
@@ -168,19 +178,50 @@ Alle Befehle kennen `--json`.
 
 ## Mit Claude Code
 
-1. Im Projekt `quipu init` ausführen.
-2. MCP-Server eintragen: Inhalt von `docs/vorlagen/mcp.json` in `.mcp.json` übernehmen.
-3. Hooks eintragen: Inhalt von `docs/vorlagen/claude-settings.json` in `.claude/settings.json` übernehmen.
+Im Projekt:
+
+```
+quipu init --claude          # zeigt, was in .mcp.json und .claude/settings.json dazukäme; schreibt nichts
+quipu init --claude --ja     # legt das Buch an und führt beide Dateien zusammen
+```
+
+Vorhandene Einträge bleiben erhalten, ein zweiter Lauf ändert nichts. quipu schreibt nur in die projektlokalen Dateien.
+Die globale Konfiguration (`~/.claude`, `$CLAUDE_CONFIG_DIR`) fasst es nie an. Liegt das Projekt direkt in `$HOME`, weist es ab.
+Von Hand geht es auch, mit den Vorlagen in `docs/vorlagen/`.
 
 Danach gilt:
+- **Sitzungsstart:** Der Agent bekommt eine kurze Übersicht der roten, fälligen und gefährdeten Aussagen, höchstens 15 Zeilen.
+  Ist alles grün, kommt nichts.
 - Der **Hook** protokolliert jeden Bash-Befehl des Agenten mit Exit-Code als Beobachtung `@n`. Er bucht dabei **keine** Aussagen.
 - Der Agent bucht über **MCP** Aussagen (`claim`, `cite`, `derive`) und heftet Beobachtungen als Beleg an (`beobachtungen`, `attach`).
-- Am Ende der Sitzung erinnert der `Stop`-Hook an nicht-grüne Aussagen dieser Sitzung. Dieser Teil ist noch **nicht live geprüft**.
-- Getestet am 24.10.2026 mit Claude Code 2.1.310 in einer isolierten Konfiguration, Protokoll in `docs/SPIKE-hooks.md`.
+- **Warnung:** Baut `claim --auf` oder `derive` auf einer Grundlage auf, die nicht grün ist, beginnt die Antwort mit `WARNUNG`,
+  dem Warum und dem Vorschlag, erst neu zu prüfen. Gebucht wird trotzdem. Mit `--streng` (MCP: `streng`) wird abgewiesen.
+- Am Ende der Sitzung erinnert der `Stop`-Hook an nicht-grüne Aussagen dieser Sitzung.
+- SessionStart und Stop-Hook sind nur mit nachgebauten Eingaben getestet, **nicht live** mit Claude Code.
+  Hook und MCP wurden am 24.10.2026 live mit Claude Code 2.1.310 getestet, in einer isolierten Konfiguration. Protokoll: `docs/SPIKE-hooks.md`.
+
+**Ausgabe-Abgleich mit `attach`:** Das Log speichert von einer Beobachtung nur den Hash der Ausgabe. Für `--ausgabe-enthaelt` und
+`--ausgabe-regex` muss der Hook die Ausgabe selbst ablegen. Das geschieht nur mit `quipu init --claude --ausgaben-merken`.
+**Risiko:** Befehlsausgaben können Geheimnisse enthalten, etwa Umgebungsvariablen, Tokens oder Logs. Sie liegen dann unverschlüsselt in
+`.quipu/cache/ausgaben/`, mit den Rechten 600 und per `.gitignore` ausgenommen. Nur der Abgleich liest sie, nie `serve`, MCP oder `graph`.
+`quipu cache leeren` löscht sie. Ohne Zustimmung geht der Abgleich mit `quipu run` oder mit `attach --ausgabe-gleich`.
 
 **Sicherheit:** Der MCP-Server führt **keine** Befehle aus. Belege, die über MCP oder den Hook gebucht wurden, prüft `audit` nur,
 wenn ihr Befehl in `.quipu/erlaubt` steht: eine Regel je Zeile, z. B. `cargo test *`.
 `--ja` gilt nur für Belege, die über die CLI gebucht wurden. `audit --trocken` zeigt vorher, was laufen würde.
+
+### Automatisch prüfen: Git-Hook und `watch`
+
+```
+quipu hooks install-git              # vor jedem Commit: fällige Belege prüfen und melden
+quipu hooks install-git --blockieren # ... und den Commit abbrechen, wenn eine Prüfung fehlschlägt
+quipu watch                          # bei Dateiänderungen (nach 2 s Ruhe) fällige Belege prüfen
+```
+
+Beide führen nur Befehle aus `.quipu/erlaubt` aus und fragen nie nach. Der Git-Hook prüft den Arbeitsbaum, nicht den Index:
+Wer mit `git add -p` nur einen Teil committet, bekommt das Ergebnis für alle Änderungen. Einen vorhandenen fremden `pre-commit`
+überschreibt quipu nicht. `watch` fragt alle 500 ms Länge und Änderungszeit der Dateien hinter Datei-Belegen ab. Abgelaufene
+Zeitspannen (`ttl`) lösen kein `watch` aus, nur Dateiänderungen.
 
 ### Warum der MCP-Server von Hand geschrieben ist
 
@@ -242,6 +283,14 @@ Eine Fallstudie mit einer Sitzung, keine Statistik.
 
 Bericht: `demo2/ERGEBNIS.md`.
 
+**Demo 2b (v0.2b, per Skript, ohne Agent):** dasselbe Buch, derselbe Bruch.
+- Der Sitzungsstart zeigt 10 fällige und 2 gefährdete Aussagen.
+- `derive` auf einer davon warnt.
+- Der blockierende pre-commit-Hook prüft und bricht den Commit ab: 4 Prüfungen schlagen fehl, wie in Demo 2.
+- Zu Fall #6: Der Ausgabe-Abgleich allein fängt ihn **nicht**, `kasse 19.99 30` gibt weiter 13.99 aus. Wird der Teil
+  „Obergrenze 30 %“ eigens belegt, mit einem Befehl, der die Grenze ausgibt, wird er nur durch den Abgleich rot. Der Exit bleibt 0.
+- Bericht: `demo2b/ERGEBNIS.md`.
+
 ## FAQ
 
 **Ist das nicht make oder DVC für Aussagen?**
@@ -263,13 +312,14 @@ Gröbere Fakten, etwa „Commit-Alter ≤ 30 Tage“ statt des Datums, oder Folg
 Die Regeln sind rekursiv (Gefährdung über Ketten) mit geschichteter Negation. Ausgewertet wird von Hand in einem Durchgang.
 Die Datalog-Bibliothek `ascent` dient nur in den Tests als Orakel: Ein Property-Test vergleicht beide an 1.000 Fällen.
 
-## Grenzen von v0.1
+## Grenzen (Stand v0.2b)
 
 - Ein Benutzer, ein Rechner. Kein Sync, kein Merge.
 - Keine Extraktion von Aussagen aus Fließtext. Gebucht wird ausdrücklich.
 - Der Hook sieht nur Bash-Befehle. Hintergrundbefehle haben keinen Exit-Code.
 - `cmd || true` meldet Exit 0.
-- Bei Befehlsbelegen prüft quipu nur den Exit-Code, nicht die Ausgabe.
+- Die Ausgabe prüft quipu nur, wenn der Beleg eine Erwartung trägt (`--ausgabe-…`). Eine Aussage, die mehr behauptet als ihr Beleg prüft, bleibt grün.
+- Ein neu ausgeführter Test ist nur so gut wie sein Lauf. In Demo 2b ließ ein veralteter Python-Bytecode-Cache den Bruch zunächst grün aussehen.
 - Ableitungen lassen sich nicht neu ausführen; sie werden nur gelb, wenn eine Grundlage wackelt.
 - Die HTML-Ansicht von `quipu graph --html` ist im Browser noch nicht geprüft. `quipu serve` ist headless geprüft, aber nur mit Software-Rendering.
 

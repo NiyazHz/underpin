@@ -1,6 +1,6 @@
 //! Mechanische Prüfungen: Befehle ausführen, Quellen abrufen und extrahieren, Dateien hashen.
 
-use crate::model::{Extraktor, Hash, hash_bytes, kanonisch};
+use crate::model::{AusgabeErwartung, Extraktor, Hash, hash_bytes, kanonisch};
 use crate::store::{Ergebnis, Fehler, fehler};
 use globset::{Glob, GlobSetBuilder};
 use std::collections::BTreeMap;
@@ -15,6 +15,132 @@ pub struct Lauf {
     pub ausgabe: Hash,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
+}
+
+impl Lauf {
+    /// Text für den Ausgabe-Abgleich: stdout, Zeilenumbruch, stderr.
+    pub fn text(&self) -> String {
+        ausgabe_text(&self.stdout, &self.stderr)
+    }
+}
+
+pub fn ausgabe_text(stdout: &[u8], stderr: &[u8]) -> String {
+    format!(
+        "{}\n{}",
+        String::from_utf8_lossy(stdout),
+        String::from_utf8_lossy(stderr)
+    )
+}
+
+fn regex(muster: &str) -> Ergebnis<regex_automata::meta::Regex> {
+    regex_automata::meta::Regex::builder()
+        .syntax(regex_automata::util::syntax::Config::new().multi_line(true))
+        .build(muster)
+        .map_err(|e| Fehler(format!("--ausgabe-regex {muster}: {e}")))
+}
+
+/// Prüft die Erwartung vorab (Regex übersetzbar), damit kein unprüfbarer Beleg entsteht.
+pub fn erwartung_pruefen(e: &AusgabeErwartung) -> Ergebnis<()> {
+    match e {
+        AusgabeErwartung::Regex { muster } => regex(muster).map(|_| ()),
+        AusgabeErwartung::Enthaelt { text } if text.trim().is_empty() => {
+            fehler("--ausgabe-enthaelt: leerer Text")
+        }
+        _ => Ok(()),
+    }
+}
+
+/// `text`: Ausgabe als Text (für enthaelt/regex), `hash`: Ausgabe-Hash (für gleich).
+pub fn ausgabe_passt(e: &AusgabeErwartung, text: Option<&str>, hash: &str) -> bool {
+    match e {
+        AusgabeErwartung::Gleich { hash: h } => h == hash,
+        AusgabeErwartung::Enthaelt { text: t } => {
+            text.is_some_and(|x| leerraum(x).contains(&leerraum(t)))
+        }
+        AusgabeErwartung::Regex { muster } => {
+            text.is_some_and(|x| regex(muster).is_ok_and(|r| r.is_match(x)))
+        }
+    }
+}
+
+// ---------- Zwischenspeicher für Ausgaben (nur nach Zustimmung, nur der Abgleich liest ihn) ----------
+
+pub const CACHE_MAX_BYTES: usize = 64 * 1024;
+pub const CACHE_MAX_DATEIEN: usize = 200;
+
+fn cache_verz(wurzel: &Path) -> std::path::PathBuf {
+    wurzel.join(crate::store::VERZ).join("cache").join("ausgaben")
+}
+
+fn hash_ok(h: &str) -> bool {
+    h.len() == 64 && h.bytes().all(|c| c.is_ascii_hexdigit())
+}
+
+/// Legt eine Ausgabe ab (Rechte 600, Verzeichnisse 700) und verdrängt die ältesten über 200.
+pub fn ausgabe_merken(wurzel: &Path, hash: &str, text: &str) -> Ergebnis<()> {
+    use std::io::Write;
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+    if text.len() > CACHE_MAX_BYTES || !hash_ok(hash) {
+        return Ok(());
+    }
+    let verz = cache_verz(wurzel);
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&verz)?;
+    let oben = verz.parent().expect("cache");
+    for d in [oben, verz.as_path()] {
+        std::fs::set_permissions(d, std::fs::Permissions::from_mode(0o700))?;
+    }
+    let gi = oben.join(".gitignore");
+    if !gi.exists() {
+        std::fs::write(&gi, "*\n")?;
+    }
+    let ziel = verz.join(hash);
+    let tmp = verz.join(format!(".{hash}.tmp"));
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&tmp)?;
+    f.write_all(text.as_bytes())?;
+    drop(f);
+    std::fs::rename(&tmp, &ziel)?;
+    let mut alle: Vec<(std::time::SystemTime, std::path::PathBuf)> = std::fs::read_dir(&verz)?
+        .filter_map(|e| e.ok())
+        .filter(|e| hash_ok(&e.file_name().to_string_lossy()))
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    if alle.len() > CACHE_MAX_DATEIEN {
+        alle.sort();
+        for (_, p) in &alle[..alle.len() - CACHE_MAX_DATEIEN] {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+    Ok(())
+}
+
+pub fn ausgabe_lesen(wurzel: &Path, hash: &str) -> Option<String> {
+    if !hash_ok(hash) {
+        return None;
+    }
+    std::fs::read_to_string(cache_verz(wurzel).join(hash)).ok()
+}
+
+/// Löscht alle abgelegten Ausgaben; liefert ihre Anzahl.
+pub fn cache_leeren(wurzel: &Path) -> Ergebnis<usize> {
+    let verz = cache_verz(wurzel);
+    let Ok(rd) = std::fs::read_dir(&verz) else {
+        return Ok(0);
+    };
+    let mut n = 0;
+    for e in rd {
+        let e = e?;
+        std::fs::remove_file(e.path())?;
+        n += 1;
+    }
+    Ok(n)
 }
 
 /// Führt argv direkt aus (keine Shell). Wer eine Shell braucht, schreibt `sh -c '…'`.
@@ -54,8 +180,34 @@ pub fn datei_hashes_buchen(wurzel: &Path, muster: &[String]) -> Ergebnis<BTreeMa
 
 pub fn datei_hashes(wurzel: &Path, muster: &[String]) -> Ergebnis<BTreeMap<String, Hash>> {
     let mut m = BTreeMap::new();
+    dateien_durchlaufen(wurzel, muster, |rel, p| {
+        m.insert(rel, hash_bytes(&std::fs::read(p)?));
+        Ok(())
+    })?;
+    Ok(m)
+}
+
+/// Länge und Änderungszeit der passenden Dateien (watch: billiger als Hashes).
+pub fn datei_stempel(
+    wurzel: &Path,
+    muster: &[String],
+) -> Ergebnis<BTreeMap<String, (u64, Option<std::time::SystemTime>)>> {
+    let mut m = BTreeMap::new();
+    dateien_durchlaufen(wurzel, muster, |rel, p| {
+        let md = std::fs::metadata(p)?;
+        m.insert(rel, (md.len(), md.modified().ok()));
+        Ok(())
+    })?;
+    Ok(m)
+}
+
+fn dateien_durchlaufen(
+    wurzel: &Path,
+    muster: &[String],
+    mut f: impl FnMut(String, &Path) -> Ergebnis<()>,
+) -> Ergebnis<()> {
     if muster.is_empty() {
-        return Ok(m);
+        return Ok(());
     }
     let mut b = GlobSetBuilder::new();
     for g in muster {
@@ -80,11 +232,11 @@ pub fn datei_hashes(wurzel: &Path, muster: &[String]) -> Ergebnis<BTreeMap<Strin
                 .to_string_lossy()
                 .replace('\\', "/");
             if set.is_match(&rel) {
-                m.insert(rel, hash_bytes(&std::fs::read(&p)?));
+                f(rel, &p)?;
             }
         }
     }
-    Ok(m)
+    Ok(())
 }
 
 /// Woher Quellen kommen: Netz, oder im Rückspielbuch ein Archiv (URL × Zeitpunkt → Antwort).

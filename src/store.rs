@@ -14,6 +14,9 @@ pub struct Konfig {
     pub version: u32,
     #[serde(default)]
     pub rueckspiel: bool,
+    /// Hook legt Befehlsausgaben in `.quipu/cache/ausgaben/` ab (nur nach Zustimmung, v0.2b)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ausgaben_merken: bool,
 }
 
 pub struct Buch {
@@ -74,6 +77,7 @@ pub fn init(wurzel: &Path, rueckspiel: bool) -> Ergebnis<bool> {
     let k = Konfig {
         version: 1,
         rueckspiel,
+        ausgaben_merken: false,
     };
     fs::write(q.join("konfig.json"), kanonisch(&k) + "\n")?;
     OpenOptions::new()

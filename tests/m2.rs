@@ -227,6 +227,7 @@ fn hook_belege_nur_mit_allowlist() {
         pruefmittel: Herkunft::Unbekannt,
         cwd: ".".into(),
         argv: vec!["true".into()],
+        ausgabe: None,
     };
     ops::run(&ctx, args).unwrap();
     std::fs::write(b.pfad().join("a.txt"), "zwei").unwrap();

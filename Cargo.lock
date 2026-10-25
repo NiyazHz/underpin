@@ -982,6 +982,7 @@ dependencies = [
  "futures-util",
  "globset",
  "proptest",
+ "regex-automata",
  "rust-embed",
  "serde",
  "serde_json",

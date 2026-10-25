@@ -137,6 +137,7 @@ pub fn erzeugen(verz: &Path, knoten: usize) -> Ergebnis<(usize, usize)> {
                 cwd: ".".into(),
                 erwarteter_exit: Exit::Code(0),
                 dateien: vec![],
+                ausgabe: None,
             }
         } else {
             Nutzlast::Quelle {

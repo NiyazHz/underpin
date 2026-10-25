@@ -1,5 +1,8 @@
 {
   "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "quipu hook" }] }
+    ],
     "PostToolUse": [
       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "quipu hook" }] }
     ],

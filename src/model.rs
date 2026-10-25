@@ -49,6 +49,9 @@ pub enum Nutzlast {
         erwarteter_exit: Exit,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         dateien: Vec<String>,
+        /// Erwartung an die Ausgabe (v0.2b). Fehlt sie, bleibt das Objekt wie bisher (gleicher Hash).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ausgabe: Option<AusgabeErwartung>,
     },
     Quelle {
         url: String,
@@ -73,6 +76,27 @@ impl Exit {
             (Exit::Code(e), Some(c)) => *e == c,
             (Exit::Ungleich0, Some(c)) => c != 0,
             (_, None) => false,
+        }
+    }
+}
+
+/// Geprüft gegen stdout + Zeilenumbruch + stderr (enthaelt, regex) bzw. den Ausgabe-Hash (gleich).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "art", rename_all = "snake_case")]
+pub enum AusgabeErwartung {
+    Enthaelt { text: String },
+    Regex { muster: String },
+    Gleich { hash: Hash },
+}
+
+impl std::fmt::Display for AusgabeErwartung {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AusgabeErwartung::Enthaelt { text } => write!(f, "Ausgabe enthält {text:?}"),
+            AusgabeErwartung::Regex { muster } => write!(f, "Ausgabe passt auf /{muster}/"),
+            AusgabeErwartung::Gleich { hash } => {
+                write!(f, "Ausgabe gleich {}", &hash[..8.min(hash.len())])
+            }
         }
     }
 }

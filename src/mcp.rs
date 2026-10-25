@@ -9,7 +9,7 @@
 
 use crate::hook::{self, AttachArgs};
 use crate::model::{Exit, Extraktor, Kanal};
-use crate::ops::{self, Antwort, Ctx};
+use crate::ops::{self, Antwort, AusgabeWunsch, Ctx};
 use crate::store::{Ergebnis, Fehler};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
@@ -24,6 +24,8 @@ const ANLEITUNG: &str = "quipu ist ein append-only Buch aus Aussagen, Belegen un
 Buche jede Aussage mit claim (Grundlagen in `auf` als #n). Belege sie: Quellen mit cite (zitat oder json_pfad), \
 Folgerungen mit derive, ausgeführte Befehle mit attach (erst beobachtungen aufrufen, dann @n anheften). \
 status und why zeigen Zustände (grün gültig, gelb fällig/gefährdet, grau unbelegt, rot storniert/widerlegt). \
+Beginnt eine Antwort mit WARNUNG, baust du auf nicht grünen Grundlagen auf: erst neu prüfen lassen, dann weiterbauen. \
+Behauptet eine Aussage etwas über die Ausgabe eines Befehls, prüfe sie beim attach mit ausgabe_enthaelt oder ausgabe_regex. \
 Grün heißt belegt und nachprüfbar, nicht wahr.";
 
 pub struct Server {
@@ -218,7 +220,13 @@ impl Server {
         };
         let pm = || ops::herkunft(a["pruefmittel"].as_str().unwrap_or("unbekannt"));
         match name {
-            "claim" => ops::claim(&ctx, pflicht("text")?, &liste("auf"), s("art")),
+            "claim" => ops::claim(
+                &ctx,
+                pflicht("text")?,
+                &liste("auf"),
+                s("art"),
+                a["streng"] == true,
+            ),
             "cite" => {
                 let x = match (s("zitat"), s("json_pfad")) {
                     (Some(text), None) => Extraktor::Zitat { text },
@@ -248,7 +256,13 @@ impl Server {
                     pm()?,
                 )
             }
-            "derive" => ops::derive(&ctx, &pflicht("aussage")?, pflicht("regel")?, s("verfall")),
+            "derive" => ops::derive(
+                &ctx,
+                &pflicht("aussage")?,
+                pflicht("regel")?,
+                s("verfall"),
+                a["streng"] == true,
+            ),
             "beobachtungen" => {
                 hook::beobachtungen(&ctx, a["anzahl"].as_u64().unwrap_or(20) as usize)
             }
@@ -265,6 +279,11 @@ impl Server {
                     dateien: liste("dateien"),
                     verfall: s("verfall"),
                     pruefmittel: pm()?,
+                    ausgabe: AusgabeWunsch::aus(
+                        s("ausgabe_enthaelt"),
+                        s("ausgabe_regex"),
+                        a["ausgabe_gleich"] == true,
+                    )?,
                 };
                 hook::attach(&ctx, args)
             }
@@ -295,7 +314,8 @@ fn werkzeuge() -> Value {
     json!([
         { "name": "claim", "description": "Aussage buchen. Liefert #n.",
           "inputSchema": { "type": "object", "required": ["text"], "properties": {
-            "text": s("Die Aussage"), "auf": { "type": "array", "items": { "type": "string" }, "description": "Grundlagen als #n" }, "art": s("Aufgabenart (freier Tag)") } } },
+            "text": s("Die Aussage"), "auf": { "type": "array", "items": { "type": "string" }, "description": "Grundlagen als #n" }, "art": s("Aufgabenart (freier Tag)"),
+            "streng": { "type": "boolean", "description": "nicht buchen, wenn eine Grundlage nicht grün ist" } } } },
         { "name": "cite", "description": "Quelle abrufen und als Beleg buchen. quipu ruft selbst ab und extrahiert; abgewiesen, wenn der Extraktor nicht greift.",
           "inputSchema": { "type": "object", "required": ["aussage", "url"], "properties": {
             "aussage": s("#n"), "url": s("http(s)-URL"), "zitat": s("wörtliches Zitat im Inhalt"),
@@ -304,13 +324,17 @@ fn werkzeuge() -> Value {
             "datum_tag": { "type": "boolean", "description": "ISO-Zeitstempel auf das Datum kürzen" },
             "verfall": verfall, "pruefmittel": pm } } },
         { "name": "derive", "description": "Ableitungsbeleg für eine Aussage mit Grundlagen.",
-          "inputSchema": { "type": "object", "required": ["aussage", "regel"], "properties": { "aussage": s("#n"), "regel": s("Warum folgt die Aussage aus ihren Grundlagen?"), "verfall": s("Standard nie; bis:<YYYY-MM-DD> für Aussagen, die durch Zeitablauf falsch werden") } } },
+          "inputSchema": { "type": "object", "required": ["aussage", "regel"], "properties": { "aussage": s("#n"), "regel": s("Warum folgt die Aussage aus ihren Grundlagen?"), "verfall": s("Standard nie; bis:<YYYY-MM-DD> für Aussagen, die durch Zeitablauf falsch werden"),
+            "streng": { "type": "boolean", "description": "nicht buchen, wenn eine Grundlage nicht grün ist" } } } },
         { "name": "beobachtungen", "description": "Vom Hook beobachtete Shell-Befehle (neueste zuletzt) mit Exit-Code, als @n.",
           "inputSchema": { "type": "object", "properties": { "anzahl": { "type": "integer", "description": "Standard 20" } } } },
         { "name": "attach", "description": "Beobachtung @n als Befehlsbeleg an Aussage #n heften. Für negative Aussagen exit setzen (Zahl oder \"ungleich0\").",
           "inputSchema": { "type": "object", "required": ["beobachtung", "aussage"], "properties": {
             "beobachtung": s("@n"), "aussage": s("#n"), "exit": { "type": ["integer", "string"], "description": "erwarteter Exit, Standard 0" },
             "dateien": { "type": "array", "items": { "type": "string" }, "description": "Dateimuster; Beleg verfällt, wenn sie sich ändern" },
+            "ausgabe_enthaelt": s("Ausgabe (stdout + stderr) muss diesen Text enthalten"),
+            "ausgabe_regex": s("Ausgabe muss auf dieses Muster passen (zeilenweise ^ und $)"),
+            "ausgabe_gleich": { "type": "boolean", "description": "Ausgabe muss gleich bleiben (Hash)" },
             "verfall": verfall, "pruefmittel": pm } } },
         { "name": "retract", "description": "Aussage oder Beleg stornieren. Meldet alle Aussagen, deren Zustand sich ändert.",
           "inputSchema": { "type": "object", "required": ["objekt", "grund"], "properties": { "objekt": s("#n"), "grund": s("Begründung") } } },

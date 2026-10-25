@@ -1,6 +1,6 @@
 use clap::{Parser, Subcommand};
 use quipu_ledger::model::{Extraktor, Kanal};
-use quipu_ledger::ops::{self, Antwort, AuditArgs, Ctx, RunArgs};
+use quipu_ledger::ops::{self, Antwort, AuditArgs, AusgabeWunsch, Ctx, RunArgs};
 use quipu_ledger::store::{self, Ergebnis, Fehler};
 use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
@@ -36,6 +36,18 @@ enum Befehl {
         /// Rückspielbuch: erlaubt --jetzt und --archiv
         #[arg(long)]
         rueckspiel: bool,
+        /// projektlokale .mcp.json und .claude/settings.json (Hooks) zusammenführen; zeigt erst einen Diff
+        #[arg(long)]
+        claude: bool,
+        /// mit --claude: wirklich schreiben
+        #[arg(long, requires = "claude")]
+        ja: bool,
+        /// mit --claude: Pfad dieser Binary statt `quipu` eintragen (wenn der PATH fehlt, z. B. fish)
+        #[arg(long, requires = "claude")]
+        absolut: bool,
+        /// mit --claude: Hook legt Befehlsausgaben ab (für attach mit Ausgabe-Abgleich). Risiko: Ausgaben können Geheimnisse enthalten
+        #[arg(long, requires = "claude")]
+        ausgaben_merken: bool,
     },
     /// Aussage buchen
     Claim {
@@ -45,6 +57,9 @@ enum Befehl {
         auf: Vec<String>,
         #[arg(long)]
         art: Option<String>,
+        /// nicht buchen, wenn eine Grundlage nicht grün ist (Exit 2)
+        #[arg(long)]
+        streng: bool,
     },
     /// Befehl ausführen und als Beleg buchen
     Run {
@@ -59,6 +74,8 @@ enum Befehl {
         verfall: Option<String>,
         #[arg(long, default_value = "unbekannt")]
         pruefmittel: String,
+        #[command(flatten)]
+        ausgabe: AusgabeOpt,
         #[arg(last = true, required = true)]
         argv: Vec<String>,
     },
@@ -91,6 +108,9 @@ enum Befehl {
         /// Standard nie; bis:<datum> für zeitgebundene Folgerungen
         #[arg(long)]
         verfall: Option<String>,
+        /// nicht buchen, wenn eine Grundlage nicht grün ist (Exit 2)
+        #[arg(long)]
+        streng: bool,
     },
     /// Aussage oder einzelnen Beleg stornieren
     Retract {
@@ -110,8 +130,17 @@ enum Befehl {
         #[arg(long)]
         trocken: bool,
         /// Befehle aus CLI-Belegen ohne Rückfrage ausführen (nie für mcp/hook-Belege)
-        #[arg(long)]
+        #[arg(long, conflicts_with = "nur_erlaubt")]
         ja: bool,
+        /// nur Befehle aus .quipu/erlaubt ausführen, nie nachfragen (Git-Hook, watch)
+        #[arg(long)]
+        nur_erlaubt: bool,
+        /// Quellen nicht abrufen
+        #[arg(long)]
+        ohne_netz: bool,
+        /// Exit 1, wenn eine Prüfung fehlschlägt
+        #[arg(long)]
+        streng: bool,
     },
     /// Begründung eines Zustands
     Why { aussage: String },
@@ -133,6 +162,8 @@ enum Befehl {
         verfall: Option<String>,
         #[arg(long, default_value = "unbekannt")]
         pruefmittel: String,
+        #[command(flatten)]
+        ausgabe: AusgabeOpt,
     },
     /// Graph als DOT oder eigenständige HTML-Datei
     Graph {
@@ -152,8 +183,27 @@ enum Befehl {
         #[arg(long, default_value = "7878")]
         port: u16,
     },
-    /// Claude-Code-Hook: liest die Hook-Eingabe von stdin (PostToolUse, PostToolUseFailure, Stop)
+    /// Claude-Code-Hook: liest die Hook-Eingabe von stdin (SessionStart, PostToolUse, PostToolUseFailure, Stop)
     Hook,
+    /// Hooks außerhalb von Claude Code einrichten
+    Hooks {
+        #[command(subcommand)]
+        was: HooksBefehl,
+    },
+    /// Arbeitsbaum beobachten und fällige Belege neu prüfen (nur Allowlist)
+    Watch {
+        /// so lange muss der Baum nach einer Änderung still sein
+        #[arg(long, default_value = "2s")]
+        ruhe: String,
+        /// Quellen nicht abrufen
+        #[arg(long)]
+        ohne_netz: bool,
+    },
+    /// Zwischenspeicher für Befehlsausgaben
+    Cache {
+        #[command(subcommand)]
+        was: CacheBefehl,
+    },
     /// Zustände aller oder einer Aussage
     Status { aussage: Option<String> },
     /// Objekt und seine Ereignisse
@@ -162,6 +212,46 @@ enum Befehl {
     Log,
     /// Unversehrtheit von Objekten und Log prüfen
     Fsck,
+}
+
+#[derive(Subcommand)]
+enum HooksBefehl {
+    /// pre-commit-Hook: `quipu audit --nur-erlaubt` vor jedem Commit
+    InstallGit {
+        /// Commit abbrechen, wenn eine Prüfung fehlschlägt (Standard: nur melden)
+        #[arg(long)]
+        blockieren: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum CacheBefehl {
+    /// alle abgelegten Ausgaben löschen
+    Leeren,
+}
+
+/// Höchstens eine Erwartung an die Ausgabe (run, attach)
+#[derive(clap::Args)]
+struct AusgabeOpt {
+    /// Ausgabe (stdout + stderr) muss den Text enthalten (Leerraum zusammengefasst)
+    #[arg(long, value_name = "TEXT")]
+    ausgabe_enthaelt: Option<String>,
+    /// Ausgabe muss auf das Muster passen (zeilenweise ^ und $)
+    #[arg(long, value_name = "MUSTER")]
+    ausgabe_regex: Option<String>,
+    /// Ausgabe muss gleich bleiben (Hash beim Buchen)
+    #[arg(long)]
+    ausgabe_gleich: bool,
+}
+
+impl AusgabeOpt {
+    fn wunsch(self) -> Result<Option<AusgabeWunsch>, Fehler> {
+        AusgabeWunsch::aus(
+            self.ausgabe_enthaelt,
+            self.ausgabe_regex,
+            self.ausgabe_gleich,
+        )
+    }
 }
 
 fn main() -> ExitCode {
@@ -194,7 +284,25 @@ fn main() -> ExitCode {
 
 fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
     let hier = std::env::current_dir()?;
-    if let Befehl::Init { rueckspiel } = cli.befehl {
+    if let Befehl::Init {
+        rueckspiel,
+        claude: true,
+        ja,
+        absolut,
+        ausgaben_merken,
+    } = cli.befehl
+    {
+        return quipu_ledger::einrichten::init_claude(
+            &hier,
+            quipu_ledger::einrichten::Optionen {
+                rueckspiel,
+                ja,
+                absolut,
+                ausgaben_merken,
+            },
+        );
+    }
+    if let Befehl::Init { rueckspiel, .. } = cli.befehl {
         let neu = store::init(&hier, rueckspiel)?;
         let t = if neu {
             "Buch angelegt"
@@ -237,13 +345,19 @@ fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
     let ctx = Ctx::oeffnen(&hier, autor, Kanal::Cli, cli.jetzt, cli.archiv)?;
     match cli.befehl {
         Befehl::Init { .. } => unreachable!(),
-        Befehl::Claim { text, auf, art } => ops::claim(&ctx, text, &auf, art),
+        Befehl::Claim {
+            text,
+            auf,
+            art,
+            streng,
+        } => ops::claim(&ctx, text, &auf, art, streng),
         Befehl::Run {
             aussage,
             exit,
             dateien,
             verfall,
             pruefmittel,
+            ausgabe,
             argv,
         } => {
             let cwd = hier
@@ -259,6 +373,7 @@ fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
                 pruefmittel: ops::herkunft(&pruefmittel)?,
                 cwd,
                 argv,
+                ausgabe: ausgabe.wunsch()?,
             };
             let (a, ausgabe) = ops::run(&ctx, args)?;
             let _ = std::io::stderr().write_all(&ausgabe);
@@ -296,13 +411,17 @@ fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
             aussage,
             regel,
             verfall,
-        } => ops::derive(&ctx, &aussage, regel, verfall),
+            streng,
+        } => ops::derive(&ctx, &aussage, regel, verfall, streng),
         Befehl::Retract { objekt, grund } => ops::retract(&ctx, &objekt, grund),
         Befehl::Audit {
             alle,
             faellig: _,
             trocken,
             ja,
+            nur_erlaubt,
+            ohne_netz,
+            streng,
         } => {
             let mut frage = |befehl: &str| {
                 if !std::io::stdin().is_terminal() {
@@ -312,7 +431,18 @@ fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
                 let mut s = String::new();
                 std::io::stdin().read_line(&mut s).is_ok() && matches!(s.trim(), "j" | "J" | "ja")
             };
-            ops::audit(&ctx, AuditArgs { alle, trocken, ja }, &mut frage)
+            ops::audit(
+                &ctx,
+                AuditArgs {
+                    alle,
+                    trocken,
+                    ja,
+                    nur_erlaubt,
+                    ohne_netz,
+                    streng,
+                },
+                &mut frage,
+            )
         }
         Befehl::Why { aussage } => ops::why(&ctx, &aussage),
         Befehl::Beobachtungen { anzahl } => quipu_ledger::hook::beobachtungen(&ctx, anzahl),
@@ -323,6 +453,7 @@ fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
             dateien,
             verfall,
             pruefmittel,
+            ausgabe,
         } => {
             let args = quipu_ledger::hook::AttachArgs {
                 beobachtung,
@@ -331,6 +462,7 @@ fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
                 dateien,
                 verfall,
                 pruefmittel: ops::herkunft(&pruefmittel)?,
+                ausgabe: ausgabe.wunsch()?,
             };
             quipu_ledger::hook::attach(&ctx, args)
         }
@@ -362,6 +494,22 @@ fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
                 code: 0,
                 text: String::new(),
                 json: serde_json::Value::Null,
+            })
+        }
+        Befehl::Hooks {
+            was: HooksBefehl::InstallGit { blockieren },
+        } => quipu_ledger::wache::install_git(&ctx.wurzel, blockieren),
+        Befehl::Watch { ruhe, ohne_netz } => {
+            match quipu_ledger::wache::watch(&ctx, &ruhe, ohne_netz)? {}
+        }
+        Befehl::Cache {
+            was: CacheBefehl::Leeren,
+        } => {
+            let n = quipu_ledger::pruefen::cache_leeren(&ctx.wurzel)?;
+            Ok(Antwort {
+                code: 0,
+                text: format!("{n} abgelegte Ausgabe(n) gelöscht"),
+                json: serde_json::json!({ "geloescht": n }),
             })
         }
         Befehl::Mcp | Befehl::Hook => unreachable!(),

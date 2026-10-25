@@ -7,10 +7,10 @@ dann Review und Veröffentlichung.
 ## 1 Ziel
 
 Der Mensch benutzt quipu auf seinem Notebook selbst. `quipu serve` zeigt das Buch im Browser:
-3D-Überblick, 2D-Arbeitsansicht, Seitenleiste, Suche/Filter, Zeitleiste. Vorbild ist das **Prinzip** von
-codebase-memory-mcp (Layout serverseitig, Browser zeichnet nur, Assets in der Binary). Dessen Lizenz ist MIT
-(geprüft über die GitHub-API am 25.10.2026). Wir übernehmen **keinen Code**. ForceAtlas2 und Barnes-Hut bauen wir
-nach den Veröffentlichungen nach (Jacomy et al. 2014; Barnes & Hut 1986).
+3D-Überblick, 2D-Arbeitsansicht, Seitenleiste, Suche/Filter, Zeitleiste. Die Architektur ist gängige Praxis:
+Layout im Rust-Server, der Browser zeichnet nur, Assets in der Binary. Gestaltung und Bedienung sind eigenständig
+für quipu entworfen (Belege, Kaskade, Zeitleiste). ForceAtlas2 und Barnes-Hut sind nach den Veröffentlichungen
+umgesetzt (Jacomy et al. 2014; Barnes & Hut 1986).
 
 **Nicht-Ziele:** Schreiben aus der Oberfläche, `audit` oder Befehle auslösen, Mehrbenutzerbetrieb, Zugriff
 von anderen Rechnern, WASM-Layout.

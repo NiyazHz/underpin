@@ -440,7 +440,7 @@ pub fn status(ctx: &Ctx, aussage: Option<&str>) -> Ergebnis<Antwort> {
     )
 }
 
-fn betrifft(z: &Zeile, h: &str) -> bool {
+pub(crate) fn betrifft(z: &Zeile, h: &str) -> bool {
     match &z.ereignis {
         Ereignis::Buchung { objekt, .. } | Ereignis::Storno { objekt, .. } => objekt == h,
         Ereignis::Pruefung { beleg, .. } | Ereignis::Anheften { beleg, .. } => beleg == h,
@@ -725,6 +725,11 @@ pub fn why(ctx: &Ctx, aussage: &str) -> Ergebnis<Antwort> {
     let mut text = vec![];
     let j = why_knoten(&b, &z, &vf, &h, 0, &mut besucht, &mut text);
     ok(text.join("\n"), j)
+}
+
+/// why-Baum als JSON für eine Aussage aus einem bereits geladenen Buch (serve).
+pub(crate) fn why_json(b: &Buch, z: &HashMap<Hash, Zustand>, vf: &Verfall, h: &Hash) -> Value {
+    why_knoten(b, z, vf, h, 0, &mut HashSet::new(), &mut vec![])
 }
 
 fn belege_von<'a>(b: &'a Buch, a: &str) -> Vec<&'a Hash> {

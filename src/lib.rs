@@ -8,6 +8,7 @@ pub mod mcp;
 pub mod model;
 pub mod ops;
 pub mod pruefen;
+pub mod serve;
 pub mod store;
 pub mod verfall;
 pub mod zeit;

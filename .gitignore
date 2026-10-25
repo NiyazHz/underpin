@@ -2,3 +2,6 @@ data/
 .venv/
 __pycache__/
 target/
+web/node_modules/
+web/messung/ergebnis/
+web/*.tsbuildinfo

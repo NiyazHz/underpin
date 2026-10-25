@@ -146,6 +146,12 @@ enum Befehl {
     },
     /// MCP-Server über stdio (für Claude Code u. a.)
     Mcp,
+    /// Web-Oberfläche auf 127.0.0.1 (nur lesend)
+    Serve {
+        /// Port (0: frei wählen)
+        #[arg(long, default_value = "7878")]
+        port: u16,
+    },
     /// Claude-Code-Hook: liest die Hook-Eingabe von stdin (PostToolUse, PostToolUseFailure, Stop)
     Hook,
     /// Zustände aller oder einer Aussage
@@ -345,6 +351,18 @@ fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
                 }
                 None => Ok(a),
             }
+        }
+        Befehl::Serve { port } => {
+            quipu_ledger::serve::starten(quipu_ledger::serve::Optionen {
+                wurzel: ctx.wurzel.clone(),
+                port,
+                jetzt_fest: ctx.zeit_gesetzt.then_some(ctx.jetzt),
+            })?;
+            Ok(Antwort {
+                code: 0,
+                text: String::new(),
+                json: serde_json::Value::Null,
+            })
         }
         Befehl::Mcp | Befehl::Hook => unreachable!(),
         Befehl::Status { aussage } => ops::status(&ctx, aussage.as_deref()),

@@ -121,8 +121,13 @@ pub fn auswerten(e: &Eingabe) -> HashMap<Hash, Zustand> {
 
 /// Letzte Prüfung je Beleg: (Index der Log-Zeile, ok)
 pub fn letzte_pruefungen(buch: &Buch) -> HashMap<Hash, (usize, bool)> {
+    letzte_pruefungen_bis(buch, buch.zeilen.len())
+}
+
+/// Wie `letzte_pruefungen`, aber nur die ersten `n` Log-Zeilen (Zeitleiste).
+pub fn letzte_pruefungen_bis(buch: &Buch, n: usize) -> HashMap<Hash, (usize, bool)> {
     let mut m = HashMap::new();
-    for (i, z) in buch.zeilen.iter().enumerate() {
+    for (i, z) in buch.zeilen[..n].iter().enumerate() {
         if let Ereignis::Pruefung { beleg, ok, .. } = &z.ereignis {
             m.insert(beleg.clone(), (i, *ok));
         }
@@ -132,9 +137,14 @@ pub fn letzte_pruefungen(buch: &Buch) -> HashMap<Hash, (usize, bool)> {
 
 /// Eingabe aus dem Buch. `verfallen` entscheidet je Beleg (ab M2: Verfallsklassen).
 pub fn eingabe(buch: &Buch, verfallen: impl Fn(&Hash) -> bool) -> Eingabe {
+    eingabe_bis(buch, buch.zeilen.len(), verfallen)
+}
+
+/// Eingabe aus den ersten `n` Log-Zeilen (Zeitleiste).
+pub fn eingabe_bis(buch: &Buch, n: usize, verfallen: impl Fn(&Hash) -> bool) -> Eingabe {
     let mut e = Eingabe::default();
     let mut gesehen = HashSet::new();
-    for z in &buch.zeilen {
+    for z in &buch.zeilen[..n] {
         match &z.ereignis {
             Ereignis::Buchung { objekt, .. } if gesehen.insert(objekt.clone()) => {
                 match &buch.objekte[objekt] {
@@ -154,7 +164,7 @@ pub fn eingabe(buch: &Buch, verfallen: impl Fn(&Hash) -> bool) -> Eingabe {
             _ => {}
         }
     }
-    for (b, (_, ok)) in letzte_pruefungen(buch) {
+    for (b, (_, ok)) in letzte_pruefungen_bis(buch, n) {
         if !ok {
             e.fehl.insert(b);
         }

@@ -83,6 +83,63 @@ $ quipu why '#5'
 
 `quipu graph --html -o graph.html` schreibt den Graphen als eigenständige HTML-Datei, die offline funktioniert. `--dot` liefert ihn für Graphviz.
 
+## Oberfläche: `quipu serve`
+
+```
+cd mein-projekt          # dort, wo .quipu/ liegt
+quipu serve              # dann im Browser: http://127.0.0.1:7878
+quipu serve --port 8080  # anderer Port; --port 0 wählt einen freien
+```
+
+Was man sieht:
+- **3D-Überblick:**
+  - Belege liegen unten, Folgerungen darüber, die Höhe ist die Abhängigkeitstiefe.
+  - In der Ebene sind die Knoten nach Agent, Quelle oder Thema gruppiert.
+  - Kanten in gelbe oder rote Knoten sind eingefärbt, so sieht man die Kaskade.
+  - Klick wählt aus, Doppelklick fliegt hin, Ziehen dreht, das Rad zoomt.
+- **2D-Ansicht:** Grundlagen und Folgerungen der Auswahl als Schichtbild mit Beschriftung, Tiefe wählbar. Doppelklick zentriert neu.
+- **Seitenleiste:**
+  - Zustand und Gründe, der why-Pfad zu den Grundlagen mit Problem, Belege, Grundlagen und Folgerungen.
+  - Ein Klick springt zum jeweiligen Knoten.
+  - Dazu Historie und Rohobjekt.
+- **Kopfzeile:** Zähler je Zustand (Klick blendet aus), Suche nach Text, `#n` oder Hash (Taste `/`), Filter nach Agent.
+- **Zeitleiste:** spielt das Log von vorn ab, mit Pause, Einzelschritt, Schieberegler und Tempo.
+  - Neue Knoten erscheinen bei ihrer Buchung.
+  - Farbwechsel laufen als Welle von den Belegen nach oben, so sieht man einen Storno durchschlagen.
+  - Datei-Verfall fehlt in der Zeitleiste, weil frühere Dateistände nicht bekannt sind.
+  - Im Live-Modus filtert dieselbe Leiste nach dem Buchungszeitraum.
+- **Live-Updates:** Bucht ein Agent etwas, aktualisiert sich die Seite von selbst (Server-Sent Events). Der Graph bewegt sich dabei nur wenig.
+
+Der Server ist **strikt lesend**:
+- Er bindet nur an 127.0.0.1 und kennt nur GET.
+- Er führt keine Befehle aus, ruft nichts im Netz ab und schreibt nichts.
+- Gegen DNS-Rebinding prüft er den Host-Header.
+- Er setzt eine strenge Content-Security-Policy ohne Inline-Skripte.
+- Benutzertext wird nur als Text dargestellt.
+
+Andere Benutzer **desselben Rechners** könnten den Port aber lesen, ein Zugriffstoken gibt es nicht.
+
+**fps-Anzeige:** `http://127.0.0.1:7878/?fps=1` dreht die Szene ständig und zeigt die Bildrate.
+
+### Bauen auf einem anderen Rechner (z. B. Notebook)
+
+```
+git clone <ssh-adresse>/quipu.git && cd quipu
+cargo install --path .        # die gebaute Oberfläche (web/dist) liegt im Repo, Node ist nicht nötig
+```
+
+Nur wer die Oberfläche ändert, braucht Node.js (ab 22) zum Bauen:
+
+```
+web/bauen.sh                  # npm ci --ignore-scripts && npm run build → web/dist
+cargo install --path .        # bettet web/dist neu in die Binary ein
+```
+
+Zum Entwickeln: `quipu serve` im Buch starten, dann `cd web && npm run dev` (Vite leitet `/api` an Port 7878 weiter).
+
+Mit vielen Knoten ausprobieren: `cargo run --release --example synth_buch -- /tmp/synth 10000`, dann `cd /tmp/synth && quipu serve`.
+Das legt ein synthetisches Rückspielbuch an, mit Kaskaden und zeitlichem Verfall.
+
 ## Befehle
 
 | Befehl | Zweck |
@@ -97,6 +154,7 @@ $ quipu why '#5'
 | `status [#n]`, `why #n` | Zustände und ihre Begründung |
 | `show`, `log`, `fsck` | Objekt ansehen, Ereignisse lesen, Unversehrtheit prüfen |
 | `beobachtungen`, `attach @n #m` | vom Hook gesehene Befehle auflisten und als Beleg anheften |
+| `serve [--port N]` | lesende Web-Oberfläche auf 127.0.0.1 |
 | `graph --dot\|--html`, `mcp`, `hook` | Graph, MCP-Server, Claude-Code-Hook |
 
 Alle Befehle kennen `--json`.
@@ -120,7 +178,8 @@ wenn ihr Befehl in `.quipu/erlaubt` steht: eine Regel je Zeile, z. B. `cargo tes
 ### Warum der MCP-Server von Hand geschrieben ist
 
 Er spricht JSON-RPC über stdio mit wenigen Methoden: `server/discover` bzw. `initialize`, `tools/list`, `tools/call` und `ping`.
-Dafür das Rust-SDK `rmcp` einzubinden, hätte tokio und den ganzen async-Stapel mitgebracht, für ein Programm, das sonst synchron ist.
+Dafür das Rust-SDK `rmcp` einzubinden, hätte den async-Stapel in den MCP-Pfad gebracht. Der bleibt so synchron wie die CLI.
+tokio und axum nutzt nur `quipu serve`.
 Er unterstützt beide Generationen des Protokolls:
 - **modern:** 2026-07-28, mit `_meta`, `server/discover` und `resultType`. Diese Version spricht Claude Code 2.1.310.
 - **legacy:** `initialize` für 2025-11-25, 2025-06-18, 2025-03-26 und 2024-11-05.

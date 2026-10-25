@@ -20,9 +20,14 @@ pub struct Verfall<'a> {
 
 impl<'a> Verfall<'a> {
     pub fn neu(buch: &'a Buch, jetzt: i64) -> Verfall<'a> {
+        Self::bis(buch, buch.zeilen.len(), jetzt)
+    }
+
+    /// Verfall nach den ersten `n` Log-Zeilen (Zeitleiste).
+    pub fn bis(buch: &'a Buch, n: usize, jetzt: i64) -> Verfall<'a> {
         let mut letzte_ok = HashMap::new();
         let mut buchung = HashMap::new();
-        for z in &buch.zeilen {
+        for z in &buch.zeilen[..n] {
             match &z.ereignis {
                 Ereignis::Pruefung {
                     beleg, ok: true, ..
@@ -46,6 +51,14 @@ impl<'a> Verfall<'a> {
 
     pub fn jetzt(&self) -> i64 {
         self.jetzt
+    }
+
+    /// Nur zeitlicher Verfall: Datei-Hashes lassen sich für ein Log-Präfix nicht rekonstruieren (Zeitleiste).
+    pub fn grund_ohne_dateien(&self, beleg: &Hash) -> Option<String> {
+        match self.buch.objekte.get(beleg) {
+            Some(Objekt::Beleg { verfall, .. }) if verfall == "dateien" => None,
+            _ => self.grund(beleg),
+        }
     }
 
     /// `Some(grund)`, wenn der Beleg seit seiner letzten erfolgreichen Prüfung verfallen ist.

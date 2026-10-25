@@ -127,4 +127,26 @@ von anderen Rechnern, WASM-Layout.
 
 ## Abweichungen
 
-(noch keine)
+1. **Knoten als instanzierte Billboards statt instanzierter Kugel-Meshes:**
+   - 4 statt 60 Vertices je Knoten, die Kugel wird im Shader schattiert.
+   - Anklicken per Bildschirmprojektion statt Raycast.
+   - Grund: Mit SwiftShader waren die Knoten der größte Kostenblock.
+2. **Layout kalibriert:**
+   - 100 Iterationen kalt, 40 warm.
+   - θ = 1,5, Gruppenanker 0,05, Feder zur alten Position 2,0.
+   - Gruppenzentren auf einem Kreis mit Radius 4·√n, Stapelhöhe ein Drittel der Breite.
+3. **2D:** Belege sitzen direkt unter ihrer Aussage statt auf Ebene 0. Der Fokus-Teilgraph enthält die Belege aller enthaltenen Aussagen.
+4. **Zeitleiste inkrementell:**
+   - Die Regeln aus `eval::auswerten` sind dafür index-basiert nachgebaut.
+   - Ein Test sichert, dass beide nach jedem Schritt dieselben Farben liefern.
+5. **Generator als Bibliotheksmodul:** `serve::synth`, damit Tests ihn nutzen können.
+   - Ketten reichen bis Ebene 6.
+   - 85 % der Grundlagen stammen vom selben Agenten.
+   - 10 % der Quellen haben `ttl:2h`.
+6. **Playwright:**
+   - Chromium brauchte 21 fehlende Debian-Pakete inklusive Schrift. Sie wurden benutzerlokal entpackt, mit Freigabe (Option A); Liste und Entfernen in `web/messung/LIBS.md`.
+   - Der Browser-Download war mit 278 MB größer als die angesagten 150–200 MB.
+7. **fps-Ziel nicht nachgewiesen:** Gemessen wurde nur mit SwiftShader (Untergrenze). Die Diagnose-Parameter `?aa0`, `?k0` und `?n0` sind hinzugekommen.
+8. **Graph-JSON:** Hat zusätzlich je Knoten die Buchungszeit, für die Beschriftung des Zeitraum-Filters.
+
+Ergebnis: `docs/ERGEBNIS-v0.2a.md`.

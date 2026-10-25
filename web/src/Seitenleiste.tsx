@@ -9,6 +9,8 @@ interface Props {
   graph: Graph;
   farben: Uint8Array;
   auswahl: number;
+  /** Zeitleiste läuft: Farbe aus dem Abspielstand, Zustand und Gründe sind aber die aktuellen. */
+  abspielen: boolean;
   onWaehle: (i: number) => void;
   onFokus: (i: number) => void;
   onSchliessen: () => void;
@@ -94,7 +96,7 @@ function ereignisText(z: LogZeile) {
   }
 }
 
-export default function Seitenleiste({ graph, farben, auswahl, onWaehle, onFokus, onSchliessen }: Props) {
+export default function Seitenleiste({ graph, farben, auswahl, abspielen, onWaehle, onFokus, onSchliessen }: Props) {
   const [k, setK] = useState<Knoten | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const hash = graph.knoten.hash[auswahl];
@@ -117,8 +119,15 @@ export default function Seitenleiste({ graph, farben, auswahl, onWaehle, onFokus
           <div className="mb-1 flex flex-wrap items-center gap-1.5">
             <Badge>#{graph.knoten.nr[auswahl]}</Badge>
             <Badge>{graph.knoten.typ[auswahl]}</Badge>
-            <Badge style={{ borderColor: FARBEN[f === 255 ? 2 : f] }}>
-              <Punkt f={f} /> {k?.hash === hash ? k.zustand : "…"}
+            {abspielen && (
+              <Badge title="Farbe im abgespielten Stand">
+                <Punkt f={f} /> damals
+              </Badge>
+            )}
+            <Badge style={{ borderColor: k ? FARBEN[FARBE_AUS_NAME[k.farbe]] : undefined }}>
+              {k?.hash === hash && <Punkt f={FARBE_AUS_NAME[k.farbe]} />}
+              {abspielen && "heute: "}
+              {k?.hash === hash ? k.zustand : "…"}
             </Badge>
           </div>
           <p className="font-medium break-words">{k?.hash === hash ? k.text : graph.knoten.text[auswahl]}</p>
@@ -162,15 +171,17 @@ export default function Seitenleiste({ graph, farben, auswahl, onWaehle, onFokus
                 <Liste ids={k.belege} graph={graph} farben={farben} onWaehle={onWaehle} leer="kein Beleg" />
               </Abschnitt>
             )}
-            <Abschnitt titel={k.typ === "aussage" ? `Grundlagen (${k.grundlagen.length})` : "Belegt"}>
-              <div className="mb-1 flex items-center gap-1 text-xs text-muted">
-                <ArrowDown className="size-3" /> springe zu Grundlage
-              </div>
-              <Liste ids={k.grundlagen} graph={graph} farben={farben} onWaehle={onWaehle} leer="keine" />
-            </Abschnitt>
+            {k.typ === "aussage" && (
+              <Abschnitt titel={`Grundlagen (${k.grundlagen.length})`}>
+                <div className="mb-1 flex items-center gap-1 text-xs text-muted">
+                  <ArrowDown className="size-3" /> springe zu Grundlage
+                </div>
+                <Liste ids={k.grundlagen} graph={graph} farben={farben} onWaehle={onWaehle} leer="keine" />
+              </Abschnitt>
+            )}
             <Abschnitt titel={k.typ === "aussage" ? `Folgerungen (${k.folgerungen.length})` : "Belegt die Aussage"}>
               <div className="mb-1 flex items-center gap-1 text-xs text-muted">
-                <ArrowUp className="size-3" /> springe zu Folgerung
+                <ArrowUp className="size-3" /> {k.typ === "aussage" ? "springe zu Folgerung" : "springe zur Aussage"}
               </div>
               <Liste ids={k.folgerungen} graph={graph} farben={farben} onWaehle={onWaehle} leer="keine" />
             </Abschnitt>

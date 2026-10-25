@@ -7,6 +7,7 @@ import { mkdirSync } from "node:fs";
 
 const url = process.argv[2] ?? "http://127.0.0.1:7878";
 const sekunden = Number(process.argv[3] ?? 10);
+const extra = process.argv[4] ?? "";
 const aus = new URL("./ergebnis/", import.meta.url).pathname;
 mkdirSync(aus, { recursive: true });
 
@@ -17,7 +18,7 @@ page.on("console", (m) => m.type() === "error" && fehler.push(m.text()));
 page.on("pageerror", (e) => fehler.push(String(e)));
 
 const t0 = Date.now();
-await page.goto(`${url}/?fps=1`);
+await page.goto(`${url}/?fps=1${extra}`);
 await page.waitForSelector("canvas", { timeout: 60000 });
 await page.waitForFunction(() => (window.__quipuFps ?? []).length >= 1, null, { timeout: 60000 });
 const geladen = (Date.now() - t0) / 1000;

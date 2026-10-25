@@ -303,10 +303,14 @@ async fn fokus(State(z): State<Zustand>, Query(q): Query<IdQ>) -> Response {
         let st = z.stand().map_err(intern)?;
         let i = knoten_index(&st, &q.id)?;
         let (knoten, kanten) = daten::fokus(&st.modell, i as u32, q.tiefe.unwrap_or(3).min(12));
-        let ebene: Vec<u32> = knoten
-            .iter()
-            .map(|&k| st.modell.ebene[k as usize])
-            .collect();
+        // Belege direkt unter ihre Aussage (Schicht 2e-1), nicht alle in die unterste Schicht
+        let m = &st.modell;
+        let mut ebene: Vec<u32> = knoten.iter().map(|&k| 2 * m.ebene[k as usize]).collect();
+        for &(a, b) in &kanten {
+            if m.typ[knoten[a as usize] as usize] != "aussage" {
+                ebene[a as usize] = ebene[b as usize] - 1;
+            }
+        }
         let pos = layout::layout2d(&ebene, &kanten);
         Ok(json!({
             "mitte": i,

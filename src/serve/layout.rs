@@ -18,7 +18,7 @@ pub struct Graph<'a> {
 const DZ_SIM: f32 = 2.0;
 const THETA: f32 = 1.5;
 const KR: f32 = 1.0;
-const KA: f32 = 0.02;
+const KA: f32 = 0.05;
 const K_ALT: f32 = 2.0;
 
 fn zufall(saat: u64, k: u64) -> f32 {
@@ -33,7 +33,8 @@ fn zufall(saat: u64, k: u64) -> f32 {
 fn gruppen_zentren(g: &Graph) -> Vec<[f32; 2]> {
     let anzahl = g.gruppe.iter().copied().max().map_or(0, |m| m + 1) as usize;
     let n = g.ebene.len().max(1) as f32;
-    let r = if anzahl > 1 { 1.5 * n.sqrt() } else { 0.0 };
+    // Gruppen weit genug auseinander, dass sich ihre Wolken kaum überlappen
+    let r = if anzahl > 1 { 4.0 * n.sqrt() } else { 0.0 };
     (0..anzahl)
         .map(|i| {
             let w = std::f32::consts::TAU * i as f32 / anzahl as f32;
@@ -43,7 +44,7 @@ fn gruppen_zentren(g: &Graph) -> Vec<[f32; 2]> {
 }
 
 /// 3D-Positionen. `alt`: bekannte x/y-Positionen aus einem früheren Lauf (warmer Start, wenig Bewegung).
-/// z ist `ebene × dz`, dz so gewählt, dass der Stapel etwa halb so hoch wie breit ist.
+/// z ist `ebene × dz`, dz so gewählt, dass der Stapel etwa ein Drittel so hoch wie breit ist.
 pub fn layout3d(g: &Graph, alt: &[Option<[f32; 2]>], iterationen: usize) -> Vec<[f32; 3]> {
     let n = g.ebene.len();
     if n == 0 {
@@ -172,7 +173,7 @@ pub fn layout3d(g: &Graph, alt: &[Option<[f32; 2]>], iterationen: usize) -> Vec<
         }
         std::mem::swap(&mut kraft, &mut kraft_vorher);
     }
-    // Anzeige-z: Stapelhöhe etwa die halbe Breite
+    // Anzeige-z: Stapelhöhe etwa ein Drittel der Breite
     let (mut min, mut max) = ([f32::MAX; 2], [f32::MIN; 2]);
     for p in &pos {
         for k in 0..2 {
@@ -182,7 +183,7 @@ pub fn layout3d(g: &Graph, alt: &[Option<[f32; 2]>], iterationen: usize) -> Vec<
     }
     let breite = (max[0] - min[0]).max(max[1] - min[1]).max(1.0);
     let ebenen = g.ebene.iter().copied().max().unwrap_or(0).max(1) as f32;
-    let dz = 0.5 * breite / ebenen;
+    let dz = 0.33 * breite / ebenen;
     for (i, p) in pos.iter_mut().enumerate() {
         p[2] = g.ebene[i] as f32 * dz;
     }

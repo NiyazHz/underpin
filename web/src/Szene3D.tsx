@@ -1,5 +1,5 @@
 // 3D-Überblick: Knoten per Instancing, Kanten als ein LineSegments-Objekt. Positionen kommen vom Server.
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -30,7 +30,15 @@ interface Props {
 }
 
 const FARB_OBJ = FARBEN.map((f) => new THREE.Color(f));
-const GEDIMMT = 0.18;
+// Der Knoten-Shader gibt Farben unverändert aus: dafür sRGB-Werte, nicht die linearen von THREE.Color
+const srgb = (hex: string) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
+const FARB_SRGB = FARBEN.map(srgb);
+/** Anteil der Hintergrundfarbe bei gedimmten Knoten (nicht hervorgehoben). */
+const DIMM = 0.82;
+function hintergrund() {
+  const v = getComputedStyle(document.documentElement).getPropertyValue("--szene").trim();
+  return /^#[0-9a-f]{6}$/i.test(v) ? srgb(v) : [0.5, 0.5, 0.5];
+}
 
 function masse(g: Graph) {
   const p = g.pos;
@@ -47,7 +55,7 @@ function masse(g: Graph) {
   return {
     mitte: new THREE.Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2),
     spanne,
-    radius: Math.max((0.12 * spanne) / Math.sqrt(Math.max(n, 4)), spanne / 400),
+    radius: Math.min(Math.max((0.2 * spanne) / Math.sqrt(Math.max(n, 4)), spanne / 400), spanne / 70),
   };
 }
 
@@ -68,7 +76,7 @@ function Steuerung({ graph, flug, fps, passung }: { graph: Graph; flug: Props["f
   useEffect(() => {
     camera.up.set(0, 0, 1);
     const d = m.spanne;
-    camera.position.set(m.mitte.x, m.mitte.y - 1.3 * d, m.mitte.z + 0.6 * d);
+    camera.position.set(m.mitte.x, m.mitte.y - 1.15 * d, m.mitte.z + 1.0 * d);
     (camera as THREE.PerspectiveCamera).far = 20 * d;
     (camera as THREE.PerspectiveCamera).near = d / 2000;
     camera.updateProjectionMatrix();
@@ -100,18 +108,51 @@ function Steuerung({ graph, flug, fps, passung }: { graph: Graph; flug: Props["f
   return null;
 }
 
-function Knoten(p: Props & { radius: number }) {
+// Knoten als instanzierte Billboards: 4 Vertices je Knoten, die Kugel wird im Fragment-Shader schattiert.
+// Günstig auch für schwache GPUs; Auswahl per Bildschirmprojektion (siehe Zeiger).
+const VS = `
+attribute vec3 versatz;
+attribute vec3 farbe;
+attribute float groesse;
+varying vec2 vUv;
+varying vec3 vFarbe;
+void main() {
+  vUv = position.xy;
+  vFarbe = farbe;
+  vec4 mv = modelViewMatrix * vec4(versatz, 1.0);
+  mv.xy += position.xy * groesse;
+  gl_Position = projectionMatrix * mv;
+}`;
+const FS = `
+varying vec2 vUv;
+varying vec3 vFarbe;
+void main() {
+  float r2 = dot(vUv, vUv);
+  if (r2 > 1.0) discard;
+  vec3 n = vec3(vUv, sqrt(1.0 - r2));
+  float licht = 0.75 + 0.35 * max(dot(n, normalize(vec3(-0.4, 0.5, 0.8))), 0.0) - 0.15 * (1.0 - n.z);
+  float rand = smoothstep(0.78, 1.0, r2);
+  gl_FragColor = vec4(mix(vFarbe * licht, vFarbe * 0.55, rand), 1.0);
+}`;
+
+function Knoten(p: Props & { radius: number; groessen: RefObject<Float32Array | null> }) {
   const { graph, farben, sichtbar, auswahl, hervor, puls, radius } = p;
   const n = graph.knoten.nr.length;
-  const ref = useRef<THREE.InstancedMesh>(null);
   const { invalidate } = useThree();
-  const geo = useMemo(() => new THREE.IcosahedronGeometry(1, 1), []);
-  const mat = useMemo(() => new THREE.MeshLambertMaterial(), []);
+  const geo = useMemo(() => {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    g.setAttribute("versatz", new THREE.InstancedBufferAttribute(Float32Array.from(graph.pos), 3));
+    g.setAttribute("farbe", new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3));
+    g.setAttribute("groesse", new THREE.InstancedBufferAttribute(new Float32Array(n), 1));
+    g.instanceCount = n;
+    return g;
+  }, [graph, n]);
+  const mat = useMemo(() => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS }), []);
+  const bg = useMemo(hintergrund, []);
 
-  const setze = (i: number, jetzt: number) => {
-    const mesh = ref.current!;
-    const a = mesh.instanceMatrix.array as Float32Array;
-    const c = mesh.instanceColor!.array as Float32Array;
+  const setze = (i: number, jetzt: number, gr: Float32Array, c: Float32Array) => {
     let s = sichtbar[i] ? radius * (graph.knoten.typ[i] === "aussage" ? 1 : 0.6) : 0;
     let f = farben[i];
     const st = puls?.start.get(i);
@@ -122,57 +163,108 @@ function Knoten(p: Props & { radius: number }) {
     }
     if (i === auswahl) s *= 1.9;
     else if (hervor?.has(i)) s *= 1.4;
-    const o = 16 * i;
-    a[o] = s; a[o + 5] = s; a[o + 10] = s; // prettier-ignore
-    a[o + 12] = graph.pos[3 * i]; a[o + 13] = graph.pos[3 * i + 1]; a[o + 14] = graph.pos[3 * i + 2]; // prettier-ignore
-    const col = FARB_OBJ[f === 255 ? 2 : f];
-    const d = hervor && !hervor.has(i) && i !== auswahl ? GEDIMMT : 1;
-    c[3 * i] = col.r * d; c[3 * i + 1] = col.g * d; c[3 * i + 2] = col.b * d; // prettier-ignore
+    gr[i] = s;
+    const col = FARB_SRGB[f === 255 ? 2 : f];
+    const d = hervor && !hervor.has(i) && i !== auswahl ? DIMM : 0;
+    for (let k = 0; k < 3; k++) c[3 * i + k] = col[k] * (1 - d) + bg[k] * d;
+  };
+  const alle = (nur?: number[]) => {
+    const ga = geo.getAttribute("groesse") as THREE.InstancedBufferAttribute;
+    const fa = geo.getAttribute("farbe") as THREE.InstancedBufferAttribute;
+    const gr = ga.array as Float32Array;
+    const c = fa.array as Float32Array;
+    const t = performance.now();
+    if (nur) for (const i of nur) setze(i, t, gr, c);
+    else for (let i = 0; i < n; i++) setze(i, t, gr, c);
+    ga.needsUpdate = true;
+    fa.needsUpdate = true;
+    p.groessen.current = gr;
+    invalidate();
   };
 
-  useLayoutEffect(() => {
-    const mesh = ref.current!;
-    if (!mesh.instanceColor) mesh.setColorAt(0, FARB_OBJ[0]);
-    const a = mesh.instanceMatrix.array as Float32Array;
-    for (let i = 0; i < n; i++) a[16 * i + 15] = 1;
-    const t = performance.now();
-    for (let i = 0; i < n; i++) setze(i, t);
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor!.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    invalidate();
-  });
+  useLayoutEffect(() => alle());
 
   useFrame(() => {
-    if (!puls || !ref.current) return;
-    const t = performance.now();
-    if (t > puls.ende + 50) return;
-    for (const i of puls.knoten) setze(i, t);
-    ref.current.instanceMatrix.needsUpdate = true;
-    ref.current.instanceColor!.needsUpdate = true;
-    invalidate();
+    if (!puls || performance.now() > puls.ende + 50) return;
+    alle(puls.knoten);
   });
 
-  return (
-    <instancedMesh
-      key={n}
-      ref={ref}
-      args={[geo, mat, n]}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (e.instanceId !== undefined) p.onWaehle(e.instanceId);
-      }}
-      onDoubleClick={(e) => {
-        e.stopPropagation();
-        if (e.instanceId !== undefined) p.onFokus(e.instanceId);
-      }}
-      onPointerMove={(e) => {
-        e.stopPropagation();
-        if (e.instanceId !== undefined) p.onHover({ i: e.instanceId, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY });
-      }}
-      onPointerOut={() => p.onHover(null)}
-    />
-  );
+  return <mesh geometry={geo} material={mat} frustumCulled={false} raycast={() => null} />;
+}
+
+/** Klick, Doppelklick und Hover: nächster sichtbarer Knoten unter dem Zeiger (Projektion aller Knoten). */
+function Zeiger(p: Props & { groessen: RefObject<Float32Array | null> }) {
+  const { camera, gl } = useThree();
+  const aktuell = useRef(p);
+  aktuell.current = p;
+  useEffect(() => {
+    const el = gl.domElement;
+    const v = new THREE.Vector3();
+    const finde = (x: number, y: number): number | null => {
+      const { graph, sichtbar } = aktuell.current;
+      const gr = aktuell.current.groessen.current;
+      const r = el.getBoundingClientRect();
+      const m = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      const e = m.elements;
+      const pos = graph.pos;
+      const fy = (camera as THREE.PerspectiveCamera).projectionMatrix.elements[5] * (r.height / 2);
+      let best: number | null = null;
+      let bestTiefe = Infinity;
+      for (let i = 0; i < sichtbar.length; i++) {
+        if (!sichtbar[i]) continue;
+        v.set(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]);
+        const w = e[3] * v.x + e[7] * v.y + e[11] * v.z + e[15];
+        if (w <= 0) continue;
+        const sx = r.left + ((e[0] * v.x + e[4] * v.y + e[8] * v.z + e[12]) / w + 1) * (r.width / 2);
+        const sy = r.top + (1 - (e[1] * v.x + e[5] * v.y + e[9] * v.z + e[13]) / w) * (r.height / 2);
+        const rad = Math.max(((gr ? gr[i] : 1) * fy) / w, 5);
+        const d2 = (sx - x) ** 2 + (sy - y) ** 2;
+        if (d2 <= rad * rad && w < bestTiefe) {
+          best = i;
+          bestTiefe = w;
+        }
+      }
+      return best;
+    };
+    let unten: { x: number; y: number } | null = null;
+    let warte = false;
+    const runter = (ev: PointerEvent) => (unten = { x: ev.clientX, y: ev.clientY });
+    const hoch = (ev: PointerEvent) => {
+      if (unten && Math.hypot(ev.clientX - unten.x, ev.clientY - unten.y) < 5) {
+        const i = finde(ev.clientX, ev.clientY);
+        if (i !== null) aktuell.current.onWaehle(i);
+      }
+      unten = null;
+    };
+    const doppel = (ev: MouseEvent) => {
+      const i = finde(ev.clientX, ev.clientY);
+      if (i !== null) aktuell.current.onFokus(i);
+    };
+    const bewegt = (ev: PointerEvent) => {
+      if (warte || ev.buttons) return;
+      warte = true;
+      requestAnimationFrame(() => {
+        warte = false;
+        const i = finde(ev.clientX, ev.clientY);
+        aktuell.current.onHover(i === null ? null : { i, x: ev.clientX, y: ev.clientY });
+        el.style.cursor = i === null ? "" : "pointer";
+      });
+    };
+    const raus = () => aktuell.current.onHover(null);
+    el.addEventListener("pointerdown", runter);
+    el.addEventListener("pointerup", hoch);
+    el.addEventListener("dblclick", doppel);
+    el.addEventListener("pointermove", bewegt);
+    el.addEventListener("pointerleave", raus);
+    return () => {
+      el.removeEventListener("pointerdown", runter);
+      el.removeEventListener("pointerup", hoch);
+      el.removeEventListener("dblclick", doppel);
+      el.removeEventListener("pointermove", bewegt);
+      el.removeEventListener("pointerleave", raus);
+    };
+  }, [camera, gl]);
+  return null;
 }
 
 function Kanten({ graph, farben, sichtbar, hervor }: Props) {
@@ -182,7 +274,7 @@ function Kanten({ graph, farben, sichtbar, hervor }: Props) {
     const pos = new Float32Array(k.length * 3);
     for (let e = 0; e < k.length; e++) for (let d = 0; d < 3; d++) pos[3 * e + d] = graph.pos[3 * k[e] + d];
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(k.length * 3), 3));
+    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(k.length * 4), 4));
     return g;
   }, [graph]);
   const { invalidate } = useThree();
@@ -191,7 +283,7 @@ function Kanten({ graph, farben, sichtbar, hervor }: Props) {
     const col = geo.getAttribute("color") as THREE.BufferAttribute;
     const c = col.array as Float32Array;
     const index: number[] = [];
-    const grau = new THREE.Color("#7a7a74");
+    const grau = new THREE.Color("#8a8a84");
     for (let e = 0; e < k.length; e += 2) {
       const a = k[e];
       const b = k[e + 1];
@@ -199,12 +291,14 @@ function Kanten({ graph, farben, sichtbar, hervor }: Props) {
       index.push(e, e + 1);
       const fb = farben[b];
       // Kaskade: Kanten in gelbe oder rote Knoten tragen deren Farbe
-      const f = fb === 1 || fb === 3 ? FARB_OBJ[fb] : grau;
-      const d = hervor && !(hervor.has(a) && hervor.has(b)) ? GEDIMMT * 0.6 : fb === 1 || fb === 3 ? 0.9 : 0.45;
+      const kaskade = fb === 1 || fb === 3;
+      const f = kaskade ? FARB_OBJ[fb] : grau;
+      const alpha = hervor ? (hervor.has(a) && hervor.has(b) ? 0.9 : 0.012) : kaskade ? 0.3 : 0.12;
       for (const v of [e, e + 1]) {
-        c[3 * v] = f.r * d;
-        c[3 * v + 1] = f.g * d;
-        c[3 * v + 2] = f.b * d;
+        c[4 * v] = f.r;
+        c[4 * v + 1] = f.g;
+        c[4 * v + 2] = f.b;
+        c[4 * v + 3] = alpha;
       }
     }
     geo.setIndex(index);
@@ -213,7 +307,7 @@ function Kanten({ graph, farben, sichtbar, hervor }: Props) {
   }, [geo, graph, farben, sichtbar, hervor, invalidate]);
   return (
     <lineSegments geometry={geo} raycast={() => null}>
-      <lineBasicMaterial vertexColors />
+      <lineBasicMaterial vertexColors transparent depthWrite={false} />
     </lineSegments>
   );
 }
@@ -239,14 +333,14 @@ function FpsZaehler() {
 
 export default function Szene3D(p: Props) {
   const m = useMemo(() => masse(p.graph), [p.passung]);
+  const groessen = useRef<Float32Array | null>(null);
   return (
     <div className="relative h-full w-full bg-szene">
-      <Canvas frameloop={p.fps ? "always" : "demand"} camera={{ fov: 45 }} dpr={[1, 2]} gl={{ antialias: true }}>
-        <ambientLight intensity={1.6} />
-        <directionalLight position={[1, -1, 2]} intensity={1.6} />
+      <Canvas frameloop={p.fps ? "always" : "demand"} camera={{ fov: 45 }} dpr={[1, 2]} gl={{ antialias: !location.search.includes("aa0") }}>
         <Steuerung graph={p.graph} flug={p.flug} fps={p.fps} passung={p.passung} />
-        <Kanten {...p} />
-        <Knoten {...p} radius={m.radius} />
+        {!location.search.includes("k0") && <Kanten {...p} />}
+        {!location.search.includes("n0") && <Knoten {...p} radius={m.radius} groessen={groessen} />}
+        <Zeiger {...p} groessen={groessen} />
         {p.fps && <FpsZaehler />}
       </Canvas>
       {p.fps && <div id="fps" className="absolute top-2 left-2 rounded bg-black/70 px-2 py-0.5 font-mono text-xs text-white" />}

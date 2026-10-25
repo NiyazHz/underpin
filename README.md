@@ -119,7 +119,14 @@ Der Server ist **strikt lesend**:
 
 Andere Benutzer **desselben Rechners** könnten den Port aber lesen, ein Zugriffstoken gibt es nicht.
 
-**fps-Anzeige:** `http://127.0.0.1:7878/?fps=1` dreht die Szene ständig und zeigt die Bildrate.
+![3D-Überblick über Demo 1: Kaskaden als orange Fächer, Stornos rot](docs/bilder/serve-demo1-3d-dark.png)
+
+![2D-Ansicht in Demo 2: why-Pfad einer gefährdeten Aussage bis zum fehlgeschlagenen Test](docs/bilder/serve-demo2-2d-dark.png)
+
+**fps-Anzeige:**
+- `http://127.0.0.1:7878/?fps=1` dreht die Szene ständig und zeigt die Bildrate.
+- Zur Diagnose schalten `&aa0`, `&k0` und `&n0` Kantenglättung, Kanten und Knoten ab.
+- Auf dem Server ohne GPU wurden mit Software-Rendering 21 fps bei 1.000 Knoten und 3 fps bei 10.000 Knoten gemessen. Das ist nur eine Untergrenze, siehe `docs/ERGEBNIS-v0.2a.md`.
 
 ### Bauen auf einem anderen Rechner (z. B. Notebook)
 
@@ -264,7 +271,7 @@ Die Datalog-Bibliothek `ascent` dient nur in den Tests als Orakel: Ein Property-
 - `cmd || true` meldet Exit 0.
 - Bei Befehlsbelegen prüft quipu nur den Exit-Code, nicht die Ausgabe.
 - Ableitungen lassen sich nicht neu ausführen; sie werden nur gelb, wenn eine Grundlage wackelt.
-- Die HTML-Ansicht ist im Browser noch nicht geprüft.
+- Die HTML-Ansicht von `quipu graph --html` ist im Browser noch nicht geprüft. `quipu serve` ist headless geprüft, aber nur mit Software-Rendering.
 
 ## Lizenz
 

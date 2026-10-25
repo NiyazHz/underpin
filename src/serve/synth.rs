@@ -83,10 +83,11 @@ pub fn erzeugen(verz: &Path, knoten: usize) -> Ergebnis<(usize, usize)> {
     let fakten = aussagen * 2 / 5;
     // (hash, ebene, agent, beleg)
     let mut liste: Vec<(String, u32, usize, String)> = vec![];
+    let mut agent = 0;
     for i in 0..aussagen {
-        let agent = r.n(AGENTEN.len());
         if i % 20 == 0 {
             s.fertig()?;
+            agent = r.n(AGENTEN.len());
             s.autor = AGENTEN[agent];
         }
         let thema = THEMEN[r.n(THEMEN.len())];
@@ -97,8 +98,19 @@ pub fn erzeugen(verz: &Path, knoten: usize) -> Ergebnis<(usize, usize)> {
             let mut g: Vec<String> = vec![];
             let mut e = 1;
             for _ in 0..k {
-                // bevorzugt jüngere Aussagen, damit Ketten entstehen
-                let j = liste.len() - 1 - r.n(liste.len().min(400));
+                // Jüngere Aussagen, meist vom selben Agenten, Ketten bis Ebene 6 (wie in echten Büchern flach)
+                let fremd = r.n(100) < 15;
+                let mut j = liste.len() - 1 - r.n(liste.len().min(800));
+                for versuch in 0..=30 {
+                    if liste[j].1 < 6 && (fremd || liste[j].2 == agent) {
+                        break;
+                    }
+                    j = if versuch < 30 {
+                        liste.len() - 1 - r.n(liste.len().min(800))
+                    } else {
+                        r.n(fakten) // kein passender Kandidat: ein Fakt
+                    };
+                }
                 g.push(liste[j].0.clone());
                 e = e.max(liste[j].1 + 1);
             }

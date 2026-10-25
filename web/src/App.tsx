@@ -246,7 +246,7 @@ export default function App() {
         </div>
         {auswahl !== null && (
           <div className="h-[45%] border-t md:h-auto md:w-[400px] md:border-t-0 md:border-l">
-            <Seitenleiste graph={graph} farben={farben} auswahl={auswahl} onWaehle={fokus} onFokus={fokus} onSchliessen={() => setAuswahl(null)} />
+            <Seitenleiste graph={graph} farben={farben} auswahl={auswahl} abspielen={abspiel !== null} onWaehle={fokus} onFokus={fokus} onSchliessen={() => setAuswahl(null)} />
           </div>
         )}
       </main>

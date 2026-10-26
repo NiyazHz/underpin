@@ -96,6 +96,10 @@ body {
   text-overflow: ellipsis;
   pointer-events: none;
   will-change: transform;
+  transition: opacity 150ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marke { transition: none; }
 }
 .marke-haupt { white-space: normal; max-width: 320px; font-weight: 500; }
 
@@ -104,4 +108,23 @@ body {
 @keyframes fluss { to { stroke-dashoffset: -16; } }
 @media (prefers-reduced-motion: reduce) {
   .fluss { animation: none; stroke-dasharray: none; }
+}
+
+/* 2D: Punktraster über die ganze Fläche (Weite und Lage setzt die Szene), zum Rand hin weich ausgeblendet */
+.raster2d {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--raster) 1.15px, transparent 1.7px);
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, #000 55%, rgb(0 0 0 / 0.3) 100%);
+}
+/* 2D: weiche Übergänge bei Hover und Auswahl */
+.weich { transition: stroke 150ms ease, stroke-opacity 150ms ease, stroke-width 150ms ease; }
+.fokus-knopf { cursor: pointer; }
+.fokus-knopf > circle:first-of-type { fill: var(--panel); stroke: var(--border); }
+.fokus-knopf > circle + circle, .fokus-knopf > path { stroke: var(--muted); }
+.fokus-knopf:hover > circle:first-of-type { fill: var(--accent); stroke: var(--ring); }
+.fokus-knopf:hover > circle + circle, .fokus-knopf:hover > path { stroke: var(--foreground); }
+@media (prefers-reduced-motion: reduce) {
+  .weich { transition: none; }
 }

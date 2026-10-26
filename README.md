@@ -97,15 +97,22 @@ Was man sieht:
   - Belege liegen unten, Folgerungen darüber, die Höhe ist die Abhängigkeitstiefe.
   - In der Ebene sind die Knoten nach Agent, Quelle oder Thema gruppiert.
   - Aussagen sind Kugeln, Belege Rauten. Je mehr Folgerungen eine Aussage hat, desto größer ist sie.
+    Klare Zustandsfarben mit feiner Kontur, nach hinten verblassen die Knoten leicht (Nebel).
+    Der Stil ist vorläufig wählbar: `?stil=matt`, `satin` (Standard) oder `flach`.
   - Kanten der Kaskade (nicht grüne Grundlage → gelbe oder rote Folgerung) sind eingefärbt.
   - Beim Laden fliegt die Kamera kurz ein und steht dann still. Danach bewegt sie sich nur durch den Nutzer.
   - Klick wählt aus, Doppelklick fliegt hin, Ziehen dreht, das Rad zoomt. `Pos1` oder der Knopf unten rechts zeigt wieder die Übersicht.
   - `R` oder der Knopf daneben schaltet eine langsame Rotation ein und aus, standardmäßig ist sie aus.
-  - Zeiger und Auswahl heben die Nachbarschaft hervor und beschriften sie, der Rest wird abgedunkelt.
-    Entlang des why-Pfads der Auswahl laufen helle Pulse nach oben.
+  - Der Zeiger hebt den Knoten und seine direkten Nachbarn hervor (größer, heller, Ring; ihre Kanten hell), ohne etwas abzudunkeln.
+    Übergänge gleiten in 150 ms, ein Wechsel des Ziels wird erst nach kurzer Ruhe übernommen.
+  - Eine Auswahl (Klick) dunkelt alles außerhalb ihres Umfelds ab und beschriftet die Nachbarn.
+    Entlang des why-Pfads der Auswahl laufen Pulse in der Zustandsfarbe nach oben.
   - Bei `prefers-reduced-motion` entfallen Einflug, Kameraflüge und Pulse.
-- **2D-Ansicht:** Grundlagen und Folgerungen der Auswahl als Schichtbild mit Karten, Tiefe wählbar. Doppelklick zentriert neu.
-  Der why-Pfad fließt, der Zeiger hebt die direkten Nachbarn hervor.
+- **2D-Ansicht:** Grundlagen und Folgerungen um ein Zentrum als Schichtbild mit Karten, Tiefe wählbar.
+  - Klick wählt nur aus und zeigt die Details in der Seitenleiste.
+  - Doppelklick oder der Fokus-Knopf an der Karte zentriert neu. `Zurück` oder die Rücktaste gehen im Verlauf zurück.
+  - Ziehen verschiebt, das Rad zoomt um den Zeiger. Das Punktraster füllt die ganze Fläche.
+  - Der why-Pfad fließt, der Zeiger hebt die direkten Nachbarn hervor.
 - **Seitenleiste:**
   - Zustand und Gründe, der why-Pfad zu den Grundlagen mit Problem, Belege, Grundlagen und Folgerungen.
   - Ein Klick springt zum jeweiligen Knoten.
@@ -133,7 +140,7 @@ Andere Benutzer **desselben Rechners** könnten den Port aber lesen, ein Zugriff
 
 **fps-Anzeige:**
 - `http://127.0.0.1:7878/?fps=1&drehen=1` dreht die Szene ständig und zeigt die Bildrate.
-- Zur Diagnose schalten `&aa0`, `&k0`, `&n0` und `&s0` Kantenglättung, Kanten, Knoten und Schein ab.
+- Zur Diagnose schalten `&aa0`, `&k0` und `&n0` Kantenglättung, Kanten und Knoten ab.
 - Auf dem Server ohne GPU wurden mit Software-Rendering 21 fps bei 1.000 Knoten und 3 fps bei 10.000 Knoten gemessen. Das ist nur eine Untergrenze, siehe `docs/ERGEBNIS-v0.2a.md`.
 
 ### Bauen auf einem anderen Rechner (z. B. Notebook)

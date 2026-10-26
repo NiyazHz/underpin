@@ -130,17 +130,16 @@ export default function App() {
 
   const nb = useMemo(() => (graph ? nachbarn(graph) : null), [graph]);
   const hoverOk = hover !== null && hover < n && sichtbar[hover] === 1 && ansicht === "3d" ? hover : null;
-  // Hervorheben: Suchtreffer, sonst Umfeld des Knotens unter dem Zeiger, sonst der Auswahl; der Rest wird abgedunkelt
+  // Abdunkeln nur bei Suche (Treffer bleiben hell) oder Auswahl (ihr Umfeld bleibt hell), nie beim Hover:
+  // der Knoten unter dem Zeiger und seine Nachbarn werden in der Szene nur hervorgehoben.
   const hervor = useMemo(() => {
     if (suche.trim()) return new Set(treffer);
-    if (!graph || !nb) return null;
-    if (hoverOk !== null) return umfeld(graph, nb, hoverOk);
-    if (auswahl !== null) return umfeld(graph, nb, auswahl);
-    return null;
-  }, [suche, treffer, auswahl, hoverOk, graph, nb]);
+    if (!graph || !nb || auswahl === null) return null;
+    return umfeld(graph, nb, auswahl);
+  }, [suche, treffer, auswahl, graph, nb]);
   const fluss = useMemo(
-    () => (graph && nb && auswahl !== null && !suche.trim() && hoverOk === null ? whyKanten(graph, nb, farben, auswahl) : null),
-    [graph, nb, farben, auswahl, suche, hoverOk],
+    () => (graph && nb && auswahl !== null && !suche.trim() ? whyKanten(graph, nb, farben, auswahl) : null),
+    [graph, nb, farben, auswahl, suche],
   );
   // Beschriftung: Knoten unter dem Zeiger und Auswahl ausführlich, direkte Nachbarn der Auswahl kurz
   const marken = useMemo(() => {
@@ -266,6 +265,7 @@ export default function App() {
               sichtbar={sichtbar}
               auswahl={auswahl}
               hervor={hervor}
+              hover={hoverOk}
               fluss={fluss}
               marken={marken}
               puls={puls}
@@ -279,7 +279,7 @@ export default function App() {
               onHover={setHover}
             />
           ) : (
-            <Szene2D graph={graph} farben={farben} sichtbar={sichtbar} auswahl={auswahl} onWaehle={waehle} onFokus={fokus} />
+            <Szene2D graph={graph} farben={farben} sichtbar={sichtbar} auswahl={auswahl} flug={flug} onWaehle={waehle} onFokus={fokus} />
           )}
           {ansicht === "3d" && (
             <>

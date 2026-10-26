@@ -22,7 +22,10 @@ interface Props {
   farben: Uint8Array;
   sichtbar: Uint8Array;
   auswahl: number | null;
+  /** Abgedunkelt wird alles außerhalb dieser Menge (Auswahl-Umfeld oder Suchtreffer), sonst null. */
   hervor: Set<number> | null;
+  /** Knoten unter dem Zeiger: er und seine direkten Nachbarn werden hervorgehoben, nichts wird abgedunkelt. */
+  hover: number | null;
   /** Kanten des why-Pfads der Auswahl (Fluss), sonst null. */
   fluss: Set<number> | null;
   /** Knoten mit Beschriftung; haupt = ausführlich (Hover, Auswahl). */
@@ -41,16 +44,14 @@ interface Props {
 }
 
 export const REDUZIERT = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** Ab dieser Knotenzahl: Schein nur für hervorgehobene Knoten, Kanten mit weniger Stützpunkten. */
+/** Ab dieser Kantenzahl: Kanten mit weniger Stützpunkten. */
 const GROSS = 4000;
-/** Anteil der Hintergrundfarbe bei gedimmten Knoten (nicht hervorgehoben). */
-const DIMM = 0.86;
 /** Blickrichtung der Übersicht: von vorn, 24° über der Ebene. */
 const ERHEBUNG = (24 * Math.PI) / 180;
 const FOV = 42;
 
 function palette() {
-  return { zustand: FARBVARS.map((v) => cssFarbe(v)), szene: cssFarbe("--szene"), kante: cssFarbe("--kante") };
+  return { zustand: FARBVARS.map((v) => cssFarbe(v)), szene: cssFarbe("--szene"), kante: cssFarbe("--kante"), hell: cssFarbe("--foreground") };
 }
 
 function masse(g: Graph) {
@@ -214,70 +215,95 @@ function Steuerung(p: { graph: Graph; flug: Props["flug"]; uebersicht: number; d
 }
 
 // Knoten als instanzierte Billboards: 4 Vertices je Knoten, Form und Schattierung im Fragment-Shader.
-// Ein zweiter Durchgang mit größeren Quads zeichnet den weichen Schein (Größe 0 = kein Schein, keine Kosten).
+// Kein Schein: Zustandsfarbe mit feiner Kontur und Fresnel-Kante, nach hinten Nebel zur Hintergrundfarbe.
+// stufe = (hv, dm, ring): hervorgehoben (größer, heller), abgedunkelt (nur bei Auswahl/Suche), Ring um den Knoten.
+// Die Stufen gleiten in UEBERGANG ms zum Ziel. Ein Pixel in Radius-Einheiten (aa) rechnet der Vertex-Shader aus der Bildgröße
+// (billiger als fwidth ohne GPU); Kantenglättung per Alpha-to-Coverage.
 const VS = `
 attribute vec3 versatz;
-attribute vec4 farbe;
+attribute vec3 farbe;
 attribute float groesse;
 attribute float form;
-attribute float glanz;
-uniform float halo;
+attribute vec3 stufe;
+uniform vec2 nebel;
+uniform float pixel;
 varying vec2 vUv;
-varying vec4 vFarbe;
+varying vec3 vFarbe;
 varying float vForm;
-varying float vGlanz;
+varying vec3 vStufe;
+varying float vNebel;
+varying float vAa;
 void main() {
-  vUv = position.xy * halo;
+  float q = stufe.z > 0.004 ? 1.7 : 1.0; // Platz für den Ring nur, wenn einer da ist
+  vUv = position.xy * q;
   vFarbe = farbe;
   vForm = form;
-  vGlanz = glanz;
-  float s = groesse * halo * (halo > 1.0 ? step(0.001, glanz) : 1.0);
+  vStufe = stufe;
+  float s = groesse * (1.0 + 0.32 * stufe.x) * (1.0 - 0.3 * stufe.y);
   vec4 mv = modelViewMatrix * vec4(versatz, 1.0);
-  mv.xy += position.xy * s;
+  vNebel = smoothstep(nebel.x, nebel.y, -mv.z);
+  vAa = -mv.z / max(s * projectionMatrix[1][1] * pixel, 1e-6);
+  mv.xy += position.xy * s * q;
   gl_Position = projectionMatrix * mv;
 }`;
 const FS = `
+uniform float stil;
+uniform vec3 grund;
+uniform vec3 hell;
 varying vec2 vUv;
-varying vec4 vFarbe;
+varying vec3 vFarbe;
 varying float vForm;
+varying vec3 vStufe;
+varying float vNebel;
+varying float vAa;
 void main() {
   vec2 p = vUv;
+  bool raute = vForm > 0.5;
+  float d = raute ? abs(p.x) + abs(p.y) : length(p);
+  float aa = min(vAa, 1.0);
+  // Tiefenunschärfe (Stil flach): hinten weichere Ränder
+  float w = stil > 1.5 ? 1.0 + 4.0 * vNebel * (1.0 - vStufe.x) : 1.0;
+  float k = 1.0 - smoothstep(1.0 - aa * w, 1.0, d);
+  float r0 = min(1.0 + max(0.16, 2.2 * aa), 1.35);
+  float rw = min(max(0.12, 1.6 * aa), 0.25);
+  float ring = vStufe.z * (smoothstep(r0 - aa, r0, d) - smoothstep(r0 + rw, r0 + rw + aa, d));
+  float a = max(k, ring);
+  if (a < 0.01) discard;
   vec3 n;
-  float d;
-  if (vForm < 0.5) {
-    float r2 = dot(p, p);
-    if (r2 > 1.0) discard;
-    n = vec3(p, sqrt(1.0 - r2));
-    d = sqrt(r2);
-  } else {
-    // Raute mit abgeschrägten Facetten
-    d = abs(p.x) + abs(p.y);
-    if (d > 1.0) discard;
-    n = normalize(vec3(sign(p.x) * 0.6, sign(p.y) * 0.6, 1.0));
-    if (d < 0.45) n = vec3(0.0, 0.0, 1.0);
-  }
-  vec3 L = normalize(vec3(-0.45, 0.55, 0.75));
+  if (raute) {
+    n = normalize(vec3(sign(p.x) * 0.55, sign(p.y) * 0.55, 1.0));
+    if (d < 0.42) n = vec3(0.0, 0.0, 1.0);
+  } else n = vec3(p, sqrt(max(1.0 - dot(p, p), 0.0)));
+  vec3 L = normalize(vec3(-0.4, 0.55, 0.75));
   float diff = max(dot(n, L), 0.0);
-  float spec = max(dot(reflect(-L, n), vec3(0.0, 0.0, 1.0)), 0.0);
-  spec *= spec; spec *= spec; spec *= spec; spec *= spec; // ^16, billiger als pow
-  vec3 c = vFarbe.rgb * (0.52 + 0.58 * diff) + 0.22 * spec * vFarbe.a;
-  float rand = smoothstep(0.7, 0.97, d);
-  c = mix(c, min(vFarbe.rgb * 1.35 + 0.06, 1.0), 0.4 * rand * vFarbe.a); // heller Saum
-  c *= 1.0 - 0.35 * smoothstep(0.93, 1.0, d);                         // feine Kontur
-  gl_FragColor = vec4(c, 1.0);
+  float fres = 1.0 - n.z;
+  fres = fres * fres * fres;
+  vec3 c;
+  if (stil < 0.5) {
+    // matt: weiches Umlicht, kaum Glanz, feine helle Fresnel-Kante
+    c = vFarbe * (0.7 + 0.38 * diff);
+    c = mix(c, min(vFarbe * 1.3 + 0.06, 1.0), 0.45 * fres);
+  } else if (stil < 1.5) {
+    // satin: leichter, breiter Glanz und deutlichere Fresnel-Kante
+    float sp = max(dot(reflect(-L, n), vec3(0.0, 0.0, 1.0)), 0.0);
+    sp *= sp; sp *= sp; sp *= sp;
+    c = vFarbe * (0.55 + 0.52 * diff) + 0.14 * sp;
+    c = mix(c, min(vFarbe * 1.45 + 0.12, 1.0), 0.6 * fres);
+  } else {
+    // flach: klare Fläche mit leichtem Verlauf von oben
+    c = vFarbe * (0.95 + 0.1 * p.y);
+  }
+  // feine dunkle Kontur (etwa 1 px)
+  c = mix(c, c * 0.6, 0.8 * smoothstep(1.0 - 2.4 * aa * w, 1.0 - aa * w, d));
+  c = mix(c, min(c * 1.18 + 0.06, 1.0), vStufe.x);
+  c = mix(c, grund, 0.86 * vStufe.y);
+  c = mix(c, grund, 0.5 * vNebel * (1.0 - vStufe.x));
+  gl_FragColor = vec4(k >= ring ? c : hell, a);
 }`;
-const FS_SCHEIN = `
-uniform float halo;
-varying vec2 vUv;
-varying vec4 vFarbe;
-varying float vGlanz;
-void main() {
-  float r = length(vUv);
-  if (r < 0.95 || r > halo) discard;
-  float x = 1.0 - (r - 0.95) / (halo - 0.95);
-  gl_FragColor = vec4(vFarbe.rgb, vGlanz * 0.55 * x * x);
-}`;
-const HALO = 2.0;
+/** Dauer der weichen Übergänge (Hover, Auswahl) in ms. */
+const UEBERGANG = 150;
+const STILE = ["matt", "satin", "flach"];
+const STIL = Math.max(0, STILE.indexOf(new URLSearchParams(location.search).get("stil") ?? "satin"));
 
 /** Instanzierte Quads mit den Attributen der Knoten-Shader. */
 function quads(n: number, versatz: Float32Array, form: Float32Array) {
@@ -285,45 +311,73 @@ function quads(n: number, versatz: Float32Array, form: Float32Array) {
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   g.setAttribute("versatz", new THREE.InstancedBufferAttribute(versatz, 3));
-  g.setAttribute("farbe", new THREE.InstancedBufferAttribute(new Float32Array(4 * n), 4));
+  g.setAttribute("farbe", new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3));
   g.setAttribute("groesse", new THREE.InstancedBufferAttribute(new Float32Array(n), 1));
   g.setAttribute("form", new THREE.InstancedBufferAttribute(form, 1));
-  g.setAttribute("glanz", new THREE.InstancedBufferAttribute(new Float32Array(n), 1));
+  g.setAttribute("stufe", new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3));
   g.instanceCount = n;
   return g;
 }
 
-function Knoten(p: Props & { radius: number; groessen: RefObject<Float32Array | null> }) {
-  const { graph, nb, farben, sichtbar, auswahl, hervor, puls, radius } = p;
+/** Bewegt ist[k] linear zu soll[k] (für alle k in aktiv), Schrittweite schritt; liefert true, solange noch etwas läuft. */
+function gleite(ist: Float32Array, soll: Float32Array, aktiv: Set<number>, breite: number, schritt: number) {
+  for (const i of aktiv) {
+    let fertig = true;
+    for (let k = breite * i; k < breite * (i + 1); k++) {
+      const d = soll[k] - ist[k];
+      if (Math.abs(d) <= schritt) ist[k] = soll[k];
+      else (ist[k] += Math.sign(d) * schritt), (fertig = false);
+    }
+    if (fertig) aktiv.delete(i);
+  }
+  return aktiv.size > 0;
+}
+
+/** Nebel: von der Mitte des Graphen bis an sein hinteres Ende (Abstände entlang der Blickrichtung). */
+function nebelSetzen(u: { value: THREE.Vector2 }, camera: THREE.Camera, mitte: THREE.Vector3, spanne: number) {
+  const d = camera.position.distanceTo(mitte);
+  u.value.set(d - 0.1 * spanne, d + 0.7 * spanne);
+}
+
+type Masse = ReturnType<typeof masse>;
+type Extra = { m: Masse; groessen: RefObject<Float32Array | null>; stufen: RefObject<Float32Array | null> };
+
+function Knoten(p: Props & Extra) {
+  const { graph, nb, farben, sichtbar, auswahl, hervor, hover, puls, m } = p;
   const n = graph.knoten.nr.length;
-  const { invalidate } = useThree();
+  const { invalidate, camera, gl } = useThree();
   const pal = useMemo(palette, []);
+  const puffer = useMemo(() => new THREE.Vector2(), []);
   const geo = useMemo(() => quads(n, Float32Array.from(graph.pos), Float32Array.from(graph.knoten.typ, (t) => (t === "aussage" ? 0 : 1))), [graph, n]);
-  // Schein: eigene Geometrie nur mit den leuchtenden Knoten (leere Quads kosten ohne GPU spürbar)
-  const scheinGeo = useMemo(() => quads(n, new Float32Array(3 * n), new Float32Array(n)), [n]);
-  // Bedeutung: Aussagen wachsen mit der Zahl ihrer Folgerungen (logarithmisch, höchstens 2,4-fach)
+  // Bedeutung: Aussagen wachsen mit der Zahl ihrer Folgerungen (logarithmisch, höchstens 1,9-fach)
   const basis = useMemo(
     () => Float32Array.from({ length: n }, (_, i) => (graph.knoten.typ[i] === "aussage" ? Math.min(0.8 + 0.32 * Math.log2(1 + nb.raus[i].length), 1.9) : 0.62)),
     [graph, nb, n],
   );
-  const mat = useMemo(() => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { halo: { value: 1 } } }), []);
-  const schein = useMemo(
+  const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
         vertexShader: VS,
-        fragmentShader: FS_SCHEIN,
-        uniforms: { halo: { value: HALO } },
-        transparent: true,
-        depthWrite: false,
+        fragmentShader: FS,
+        uniforms: {
+          stil: { value: STIL },
+          grund: { value: new THREE.Vector3(...pal.szene) },
+          hell: { value: new THREE.Vector3(...pal.hell) },
+          nebel: { value: new THREE.Vector2(1e9, 2e9) },
+          pixel: { value: 400 },
+        },
+        alphaToCoverage: true,
       }),
-    [],
+    [pal],
   );
-  const gross = n > GROSS;
+  const soll = useMemo(() => new Float32Array(3 * n), [n]);
+  const aktiv = useRef(new Set<number>());
+  const zuletzt = useRef(0);
+  const geoZuletzt = useRef<THREE.BufferGeometry | null>(null);
 
-  const setze = (i: number, jetzt: number, gr: Float32Array, c: Float32Array, gl: Float32Array) => {
-    let s = sichtbar[i] ? radius * basis[i] : 0;
-    const gedimmt = hervor !== null && !hervor.has(i) && i !== auswahl;
-    if (gedimmt) s *= 0.7;
+  // Zustandsfarbe und Grundgröße (der Puls der Zeitleiste vergrößert kurz und wechselt die Farbe verzögert)
+  const setze = (i: number, jetzt: number, gr: Float32Array, c: Float32Array) => {
+    let s = sichtbar[i] ? m.radius * basis[i] : 0;
     let f = farben[i];
     const st = puls?.start.get(i);
     if (st !== undefined) {
@@ -331,71 +385,77 @@ function Knoten(p: Props & { radius: number; groessen: RefObject<Float32Array | 
       else s *= 1 + 1.2 * Math.exp(-(jetzt - st) / 220);
       if (f === 255) s = 0;
     }
-    let g = gedimmt ? 0 : gross ? 0 : f === 3 ? 0.4 : 0.25;
-    if (i === auswahl) (s *= 1.3, (g = 1));
-    else if (hervor?.has(i)) (s *= 1.1, (g = Math.max(g, 0.6)));
     gr[i] = s;
-    gl[i] = s > 0 ? g : 0;
     const col = pal.zustand[f === 255 ? 2 : f];
-    const d = gedimmt ? DIMM : 0;
-    for (let k = 0; k < 3; k++) c[4 * i + k] = col[k] * (1 - d) + pal.szene[k] * d;
-    c[4 * i + 3] = 1 - d;
+    for (let k = 0; k < 3; k++) c[3 * i + k] = col[k];
   };
-  const scheinFuellen = (gr: Float32Array, c: Float32Array, gl: Float32Array) => {
-    const a = (name: string) => scheinGeo.getAttribute(name) as THREE.InstancedBufferAttribute;
-    const [v, f, g, l] = ["versatz", "farbe", "groesse", "glanz"].map(a);
-    const [va, fa, ga, la] = [v, f, g, l].map((x) => x.array as Float32Array);
-    let k = 0;
-    for (let i = 0; i < n; i++) {
-      if (!(gl[i] > 0)) continue;
-      for (let d = 0; d < 3; d++) va[3 * k + d] = graph.pos[3 * i + d];
-      for (let d = 0; d < 4; d++) fa[4 * k + d] = c[4 * i + d];
-      ga[k] = gr[i];
-      la[k] = gl[i];
-      k++;
-    }
-    scheinGeo.instanceCount = k;
-    v.needsUpdate = f.needsUpdate = g.needsUpdate = l.needsUpdate = true;
-  };
-  const alle = (nur?: number[]) => {
+  const grundwerte = (nur?: number[]) => {
     const ga = geo.getAttribute("groesse") as THREE.InstancedBufferAttribute;
     const fa = geo.getAttribute("farbe") as THREE.InstancedBufferAttribute;
-    const la = geo.getAttribute("glanz") as THREE.InstancedBufferAttribute;
     const gr = ga.array as Float32Array;
     const c = fa.array as Float32Array;
-    const gl = la.array as Float32Array;
     const t = performance.now();
-    if (nur) for (const i of nur) setze(i, t, gr, c, gl);
-    else for (let i = 0; i < n; i++) setze(i, t, gr, c, gl);
-    ga.needsUpdate = fa.needsUpdate = la.needsUpdate = true;
-    if (!nur) scheinFuellen(gr, c, gl);
+    if (nur) for (const i of nur) setze(i, t, gr, c);
+    else for (let i = 0; i < n; i++) setze(i, t, gr, c);
+    ga.needsUpdate = fa.needsUpdate = true;
     p.groessen.current = gr;
     invalidate();
   };
+  useLayoutEffect(() => grundwerte(), [geo, farben, sichtbar, basis, puls, m]);
 
-  useLayoutEffect(() => alle());
+  // Ziele der Stufen: Hover hebt hervor (ohne Abdunkeln), Auswahl und Suche dunkeln den Rest ab
+  useLayoutEffect(() => {
+    const sa = geo.getAttribute("stufe") as THREE.InstancedBufferAttribute;
+    const ist = sa.array as Float32Array;
+    p.stufen.current = ist;
+    const nah = new Set<number>();
+    if (hover !== null) for (const e of [...nb.rein[hover], ...nb.raus[hover]]) nah.add(graph.kanten[2 * e]), nah.add(graph.kanten[2 * e + 1]);
+    for (let i = 0; i < n; i++) {
+      const kern = i === hover || i === auswahl;
+      const dm = hervor !== null && !hervor.has(i) && !kern && !nah.has(i) ? 1 : 0;
+      const hv = kern ? 1 : nah.has(i) ? 0.45 : 0;
+      const ring = i === auswahl ? 1 : i === hover ? 0.85 : nah.has(i) ? 0.4 : 0;
+      soll[3 * i] = hv;
+      soll[3 * i + 1] = dm;
+      soll[3 * i + 2] = ring;
+      if (ist[3 * i] !== hv || ist[3 * i + 1] !== dm || ist[3 * i + 2] !== ring) aktiv.current.add(i);
+    }
+    // ohne Übergang bei reduzierter Bewegung und bei neuer Geometrie (neuer Stand: nichts soll aufblitzen)
+    if (REDUZIERT || geoZuletzt.current !== geo) (ist.set(soll), aktiv.current.clear(), (sa.needsUpdate = true));
+    geoZuletzt.current = geo;
+    zuletzt.current = performance.now();
+    invalidate();
+  }, [geo, hover, auswahl, hervor, nb, n]);
 
   useFrame(() => {
-    if (!puls || performance.now() > puls.ende + 50) return;
-    alle(puls.knoten);
+    nebelSetzen(mat.uniforms.nebel, camera, m.mitte, m.spanne);
+    mat.uniforms.pixel.value = gl.getDrawingBufferSize(puffer).y / 2;
+    const jetzt = performance.now();
+    if (aktiv.current.size) {
+      const sa = geo.getAttribute("stufe") as THREE.InstancedBufferAttribute;
+      const schritt = Math.max(jetzt - zuletzt.current, 1) / UEBERGANG;
+      gleite(sa.array as Float32Array, soll, aktiv.current, 3, schritt);
+      sa.needsUpdate = true;
+      invalidate();
+    }
+    zuletzt.current = jetzt;
+    if (puls && jetzt <= puls.ende + 50) grundwerte(puls.knoten);
   });
 
-  return (
-    <>
-      <mesh geometry={geo} material={mat} frustumCulled={false} raycast={() => null} />
-      {!location.search.includes("s0") && <mesh geometry={scheinGeo} material={schein} frustumCulled={false} raycast={() => null} renderOrder={2} />}
-    </>
-  );
+  return <mesh geometry={geo} material={mat} frustumCulled={false} raycast={() => null} />;
 }
 
-/** Klick, Doppelklick und Hover: nächster sichtbarer Knoten unter dem Zeiger (Projektion aller Knoten). */
-function Zeiger(p: Props & { groessen: RefObject<Float32Array | null> }) {
+/** Klick, Doppelklick und Hover: nächster sichtbarer Knoten unter dem Zeiger (Projektion aller Knoten).
+ * Gegen Flackern: Trefferfläche nach Grundgröße (nicht nach der hervorgehobenen), der aktuelle Knoten hat einen
+ * größeren Fangradius (Hysterese), und Wechsel werden erst nach kurzer Ruhe gemeldet, das Verlassen noch später. */
+function Zeiger(p: Props & Extra) {
   const { camera, gl } = useThree();
   const aktuell = useRef(p);
   aktuell.current = p;
   useEffect(() => {
     const el = gl.domElement;
     const v = new THREE.Vector3();
+    let zuletzt: number | null = null;
     const finde = (x: number, y: number): number | null => {
       const { graph, sichtbar } = aktuell.current;
       const gr = aktuell.current.groessen.current;
@@ -413,18 +473,19 @@ function Zeiger(p: Props & { groessen: RefObject<Float32Array | null> }) {
         if (w <= 0) continue;
         const sx = r.left + ((e[0] * v.x + e[4] * v.y + e[8] * v.z + e[12]) / w + 1) * (r.width / 2);
         const sy = r.top + (1 - (e[1] * v.x + e[5] * v.y + e[9] * v.z + e[13]) / w) * (r.height / 2);
-        const rad = Math.max(((gr ? gr[i] : 1) * fy) / w, 5);
+        const rad = Math.max(((gr ? gr[i] : 1) * fy) / w, 5) * (i === zuletzt ? 1.5 : 1);
         const d2 = (sx - x) ** 2 + (sy - y) ** 2;
-        if (d2 <= rad * rad && w < bestTiefe) {
+        if (d2 <= rad * rad && (w < bestTiefe || (i === zuletzt && best !== zuletzt))) {
           best = i;
-          bestTiefe = w;
+          bestTiefe = i === zuletzt ? -Infinity : w; // der aktuelle Knoten behält Vorrang, solange er getroffen ist
         }
       }
       return best;
     };
     let unten: { x: number; y: number } | null = null;
     let warte = false;
-    let zuletzt: number | null = null;
+    let kandidat: number | null = null;
+    let uhr: ReturnType<typeof setTimeout> | undefined;
     const runter = (ev: PointerEvent) => (unten = { x: ev.clientX, y: ev.clientY });
     const hoch = (ev: PointerEvent) => {
       if (unten && Math.hypot(ev.clientX - unten.x, ev.clientY - unten.y) < 5) {
@@ -438,10 +499,22 @@ function Zeiger(p: Props & { groessen: RefObject<Float32Array | null> }) {
       if (i !== null) aktuell.current.onFokus(i);
     };
     const melde = (i: number | null) => {
-      if (i === zuletzt) return;
-      zuletzt = i;
-      aktuell.current.onHover(i);
       el.style.cursor = i === null ? "" : "pointer";
+      if (i === kandidat) return;
+      kandidat = i;
+      clearTimeout(uhr);
+      if (i === zuletzt) return;
+      // Verlassen: 250 ms, Wechsel zu einem anderen Knoten: 90 ms, erster Treffer: 40 ms
+      uhr = setTimeout(
+        () => {
+          zuletzt = i;
+          aktuell.current.onHover(i);
+          // für messung/bewegung.mjs: Zahl der gemeldeten Wechsel (Flackern)
+          const w = window as unknown as { __quipuHover?: { wechsel: number; i: number | null } };
+          w.__quipuHover = { wechsel: (w.__quipuHover?.wechsel ?? 0) + 1, i };
+        },
+        i === null ? 250 : zuletzt === null ? 40 : 90,
+      );
     };
     const bewegt = (ev: PointerEvent) => {
       if (warte || ev.buttons) return;
@@ -458,6 +531,7 @@ function Zeiger(p: Props & { groessen: RefObject<Float32Array | null> }) {
     el.addEventListener("pointermove", bewegt);
     el.addEventListener("pointerleave", raus);
     return () => {
+      clearTimeout(uhr);
       el.removeEventListener("pointerdown", runter);
       el.removeEventListener("pointerup", hoch);
       el.removeEventListener("dblclick", doppel);
@@ -469,28 +543,38 @@ function Zeiger(p: Props & { groessen: RefObject<Float32Array | null> }) {
 }
 
 // Kanten: kubische Kurven, die senkrecht aus der Grundlage steigen und senkrecht in die Folgerung münden.
-// Richtung: zur Folgerung hin kräftiger. Fluss: helle Pulse wandern entlang des why-Pfads nach oben.
+// Richtung: zur Folgerung hin kräftiger. Fluss: Pulse in der Zustandsfarbe wandern entlang des why-Pfads nach oben.
+// Hover: die Kanten zur Nachbarschaft werden ruhig und hell (hv), ohne Bewegung, damit sie sich vom Fluss unterscheiden.
 const KVS = `
 attribute vec4 farbe;
 attribute float t;
-attribute float fluss;
+attribute float art; // 2·fluss + hv
+uniform vec2 nebel;
 varying vec4 vFarbe;
 varying float vT;
 varying float vFluss;
+varying float vHv;
+varying float vNebel;
 void main() {
   vFarbe = farbe;
   vT = t;
-  vFluss = fluss;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vFluss = step(1.5, art);
+  vHv = art - 2.0 * vFluss;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vNebel = smoothstep(nebel.x, nebel.y, -mv.z);
+  gl_Position = projectionMatrix * mv;
 }`;
 const KFS = `
 uniform float zeit;
 uniform float bewegt;
+uniform vec3 hell;
 varying vec4 vFarbe;
 varying float vT;
 varying float vFluss;
+varying float vHv;
+varying float vNebel;
 void main() {
-  float a = vFarbe.a * (0.35 + 0.65 * vT);
+  float a = vFarbe.a * (0.35 + 0.65 * vT) * (1.0 - 0.5 * vNebel);
   vec3 c = vFarbe.rgb;
   if (vFluss > 0.5) {
     float w = fract(vT * 1.5 - zeit * 0.6);
@@ -498,10 +582,12 @@ void main() {
     c = mix(c, vec3(1.0), 0.5 * puls);
     a = max(a, 0.75) + 0.25 * puls;
   }
+  c = mix(c, hell, 0.8 * vHv);
+  a = mix(a, 0.6 + 0.35 * vT, vHv);
   gl_FragColor = vec4(c, min(a, 1.0));
 }`;
 
-function Kanten({ graph, farben, sichtbar, hervor, fluss }: Props) {
+function Kanten({ graph, nb, farben, sichtbar, hervor, fluss, hover, m }: Props & Extra) {
   const ne = graph.kanten.length / 2;
   const S = Number(new URLSearchParams(location.search).get("seg")) || (ne > GROSS ? 2 : 6); // Stützpunkte je Kante
   const pal = useMemo(palette, []);
@@ -535,7 +621,7 @@ function Kanten({ graph, farben, sichtbar, hervor, fluss }: Props) {
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     g.setAttribute("t", new THREE.BufferAttribute(ts, 1));
     g.setAttribute("farbe", new THREE.BufferAttribute(new Float32Array(ne * 2 * S * 4), 4));
-    g.setAttribute("fluss", new THREE.BufferAttribute(new Float32Array(ne * 2 * S), 1));
+    g.setAttribute("art", new THREE.BufferAttribute(new Float32Array(ne * 2 * S), 1));
     return g;
   }, [graph, ne, S]);
   const mat = useMemo(
@@ -543,18 +629,26 @@ function Kanten({ graph, farben, sichtbar, hervor, fluss }: Props) {
       new THREE.ShaderMaterial({
         vertexShader: KVS,
         fragmentShader: KFS,
-        uniforms: { zeit: { value: 0 }, bewegt: { value: REDUZIERT ? 0 : 1 } },
+        uniforms: {
+          zeit: { value: 0 },
+          bewegt: { value: REDUZIERT ? 0 : 1 },
+          hell: { value: new THREE.Vector3(...pal.hell) },
+          nebel: { value: new THREE.Vector2(1e9, 2e9) },
+        },
         transparent: true,
         depthWrite: false,
       }),
-    [],
+    [pal],
   );
-  const { invalidate } = useThree();
+  const { invalidate, camera } = useThree();
+  // Farbwechsel (Auswahl, Filter, Stand) gleiten von alt nach neu
+  const wechsel = useRef<{ geo: THREE.BufferGeometry; alt: Float32Array; neu: Float32Array; t0: number } | null>(null);
   useLayoutEffect(() => {
     const k = graph.kanten;
     const fa = geo.getAttribute("farbe") as THREE.BufferAttribute;
-    const fl = geo.getAttribute("fluss") as THREE.BufferAttribute;
-    const c = fa.array as Float32Array;
+    const fl = geo.getAttribute("art") as THREE.BufferAttribute;
+    const ist = fa.array as Float32Array;
+    const c = new Float32Array(ist.length);
     const fc = fl.array as Float32Array;
     const index: number[] = [];
     const ok = (f: number) => f !== 0 && f !== 255;
@@ -574,24 +668,75 @@ function Kanten({ graph, farben, sichtbar, hervor, fluss }: Props) {
         c[4 * v + 1] = f[1];
         c[4 * v + 2] = f[2];
         c[4 * v + 3] = alpha;
-        fc[v] = +im;
+        fc[v] = 2 * +im + hvIst[e];
       }
     }
     geo.setIndex(index);
+    if (REDUZIERT || wechsel.current?.geo !== geo) ist.set(c), (wechsel.current = { geo, alt: c, neu: c, t0: 0 });
+    else wechsel.current = { geo, alt: Float32Array.from(ist), neu: c, t0: performance.now() };
     fa.needsUpdate = fl.needsUpdate = true;
     invalidate();
   }, [geo, graph, farben, sichtbar, hervor, fluss, invalidate, ne, S, pal]);
+
+  // Hover: Kanten des Knotens unter dem Zeiger gleiten auf hv = 1, die vorigen zurück auf 0
+  const hvSoll = useMemo(() => new Float32Array(ne), [ne]);
+  const hvIst = useMemo(() => new Float32Array(ne), [ne]);
+  const hvAn = useRef<number[]>([]);
+  const hvAktiv = useRef(new Set<number>());
+  const zuletzt = useRef(0);
+  const schreibeHv = (liste: Iterable<number>) => {
+    const ha = geo.getAttribute("art") as THREE.BufferAttribute;
+    const h = ha.array as Float32Array;
+    for (const e of liste) for (let v = e * 2 * S; v < (e + 1) * 2 * S; v++) h[v] = (h[v] >= 1.5 ? 2 : 0) + hvIst[e];
+    ha.needsUpdate = true;
+  };
+  useLayoutEffect(() => {
+    for (const e of hvAn.current) if (e < ne) (hvSoll[e] = 0), hvAktiv.current.add(e);
+    hvAn.current = hover !== null ? [...nb.rein[hover], ...nb.raus[hover]] : [];
+    for (const e of hvAn.current) (hvSoll[e] = 1), hvAktiv.current.add(e);
+    if (REDUZIERT) {
+      for (const e of hvAktiv.current) hvIst[e] = hvSoll[e];
+      schreibeHv(hvAktiv.current);
+      hvAktiv.current.clear();
+    }
+    zuletzt.current = performance.now();
+    invalidate();
+  }, [hover, nb, ne]);
+  // neue Geometrie (neuer Stand): aktuelle Hover-Werte übernehmen
+  useLayoutEffect(() => schreibeHv(hvAn.current), [geo]);
+
   const laeuft = !REDUZIERT && fluss !== null && fluss.size > 0;
   useFrame(({ clock }) => {
-    if (!laeuft) return;
-    mat.uniforms.zeit.value = clock.elapsedTime;
-    invalidate();
+    nebelSetzen(mat.uniforms.nebel, camera, m.mitte, m.spanne);
+    const jetzt = performance.now();
+    const w = wechsel.current;
+    if (w && w.alt !== w.neu) {
+      const fa = geo.getAttribute("farbe") as THREE.BufferAttribute;
+      const ist = fa.array as Float32Array;
+      const e = Math.min(1, (jetzt - w.t0) / UEBERGANG);
+      for (let k = 0; k < ist.length; k++) ist[k] = w.alt[k] + (w.neu[k] - w.alt[k]) * e;
+      if (e >= 1) w.alt = w.neu;
+      fa.needsUpdate = true;
+      invalidate();
+    }
+    if (hvAktiv.current.size) {
+      const schritt = Math.max(jetzt - zuletzt.current, 1) / UEBERGANG;
+      const liste = [...hvAktiv.current];
+      gleite(hvIst, hvSoll, hvAktiv.current, 1, schritt);
+      schreibeHv(liste);
+      invalidate();
+    }
+    zuletzt.current = jetzt;
+    if (laeuft) {
+      mat.uniforms.zeit.value = clock.elapsedTime;
+      invalidate();
+    }
   });
   return <lineSegments geometry={geo} material={mat} raycast={() => null} renderOrder={1} frustumCulled={false} />;
 }
 
-/** Beschriftungen: projiziert die Knoten je Bild, verdeckte (überlappende) Marken werden ausgeblendet. */
-function Marken({ graph, marken, groessen, ziel }: Props & { groessen: RefObject<Float32Array | null>; ziel: RefObject<HTMLDivElement | null> }) {
+/** Beschriftungen: projiziert die Knoten je Bild, verdeckte (überlappende) Marken werden ausgeblendet (weich, per CSS). */
+function Marken({ graph, marken, groessen, stufen, ziel }: Props & Extra & { ziel: RefObject<HTMLDivElement | null> }) {
   const { camera, size } = useThree();
   const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
@@ -599,6 +744,7 @@ function Marken({ graph, marken, groessen, ziel }: Props & { groessen: RefObject
     if (!box) return;
     const els = box.children as HTMLCollectionOf<HTMLElement>;
     const fy = (camera as THREE.PerspectiveCamera).projectionMatrix.elements[5] * (size.height / 2);
+    const st = stufen.current;
     const belegt: [number, number, number, number][] = [];
     for (let k = 0; k < els.length && k < marken.length; k++) {
       const i = marken[k].i;
@@ -607,17 +753,18 @@ function Marken({ graph, marken, groessen, ziel }: Props & { groessen: RefObject
       const w = v.clone().applyMatrix4(camera.matrixWorldInverse).z;
       v.project(camera);
       if (w >= 0 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) {
-        el.style.visibility = "hidden";
+        el.style.opacity = "0";
         continue;
       }
-      const r = ((groessen.current?.[i] ?? 0) * fy) / -w;
+      const faktor = st ? (1 + 0.32 * st[3 * i]) * (1 - 0.3 * st[3 * i + 1]) : 1;
+      const r = ((groessen.current?.[i] ?? 0) * faktor * fy) / -w;
       const x = ((v.x + 1) / 2) * size.width;
-      const y = ((1 - v.y) / 2) * size.height - r - 6;
+      const y = ((1 - v.y) / 2) * size.height - r - 8;
       const bw = el.offsetWidth;
       const bh = el.offsetHeight;
       const rect: [number, number, number, number] = [x - bw / 2, y - bh, x + bw / 2, y];
       const frei = marken[k].haupt || !belegt.some((o) => rect[0] < o[2] && rect[2] > o[0] && rect[1] < o[3] && rect[3] > o[1]);
-      el.style.visibility = frei ? "visible" : "hidden";
+      el.style.opacity = frei ? "1" : "0";
       if (frei) belegt.push(rect);
       el.style.transform = `translate(${Math.round(rect[0])}px, ${Math.round(rect[1])}px)`;
     }
@@ -651,21 +798,23 @@ function kurz(t: string, n: number) {
 export default function Szene3D(p: Props) {
   const m = useMemo(() => masse(p.graph), [p.passung]);
   const groessen = useRef<Float32Array | null>(null);
+  const stufen = useRef<Float32Array | null>(null);
+  const x = { m, groessen, stufen };
   const markenBox = useRef<HTMLDivElement | null>(null);
   const k = p.graph.knoten;
   return (
     <div className="szene-grund relative h-full w-full overflow-hidden">
       <Canvas frameloop={p.fps ? "always" : "demand"} camera={{ fov: FOV }} dpr={[1, 2]} gl={{ antialias: !location.search.includes("aa0"), alpha: true }}>
         <Steuerung graph={p.graph} flug={p.flug} uebersicht={p.uebersicht} drehen={p.drehen} passung={p.passung} />
-        {!location.search.includes("k0") && <Kanten {...p} />}
-        {!location.search.includes("n0") && <Knoten {...p} radius={m.radius} groessen={groessen} />}
-        <Zeiger {...p} groessen={groessen} />
-        <Marken {...p} groessen={groessen} ziel={markenBox} />
+        {!location.search.includes("k0") && <Kanten {...p} {...x} />}
+        {!location.search.includes("n0") && <Knoten {...p} {...x} />}
+        <Zeiger {...p} {...x} />
+        <Marken {...p} {...x} ziel={markenBox} />
         {p.fps && <FpsZaehler />}
       </Canvas>
       <div ref={markenBox} className="pointer-events-none absolute inset-0">
         {p.marken.map(({ i, haupt }) => (
-          <div key={i} className={haupt ? "marke marke-haupt" : "marke"} style={{ visibility: "hidden" }}>
+          <div key={i} className={haupt ? "marke marke-haupt" : "marke"} style={{ opacity: 0 }}>
             <span className="text-muted">#{k.nr[i]}</span> {kurz(k.text[i], haupt ? 140 : 48)}
           </div>
         ))}

@@ -100,7 +100,15 @@ export const api = {
   zeitleiste: () => hole<Zeitleiste>("/api/zeitleiste"),
 };
 
-/** Farbcodes wie im Server: 0 grün, 1 gelb, 2 grau, 3 rot, 255 noch nicht gebucht. */
-export const FARBEN = ["#43a047", "#f9a825", "#9e9e9e", "#e53935"];
+/** Farbcodes wie im Server: 0 grün, 1 gelb, 2 grau, 3 rot, 255 noch nicht gebucht. Werte stehen in index.css. */
+export const FARBVARS = ["--z-gruen", "--z-gelb", "--z-grau", "--z-rot"];
+export const FARBEN = FARBVARS.map((v) => `var(${v})`);
+
+/** Wert einer CSS-Farbvariable als sRGB 0..1 (für WebGL); nur #rrggbb. */
+export function cssFarbe(name: string, ersatz = "#808080"): [number, number, number] {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const hex = /^#[0-9a-f]{6}$/i.test(v) ? v : ersatz;
+  return [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255) as [number, number, number];
+}
 export const FARBNAMEN = ["gültig", "fällig/gefährdet", "unbelegt", "storniert/widerlegt"];
 export const FARBE_AUS_NAME: Record<string, number> = { gruen: 0, gelb: 1, grau: 2, rot: 3 };

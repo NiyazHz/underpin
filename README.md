@@ -96,9 +96,16 @@ Was man sieht:
 - **3D-Überblick:**
   - Belege liegen unten, Folgerungen darüber, die Höhe ist die Abhängigkeitstiefe.
   - In der Ebene sind die Knoten nach Agent, Quelle oder Thema gruppiert.
-  - Kanten in gelbe oder rote Knoten sind eingefärbt, so sieht man die Kaskade.
-  - Klick wählt aus, Doppelklick fliegt hin, Ziehen dreht, das Rad zoomt.
-- **2D-Ansicht:** Grundlagen und Folgerungen der Auswahl als Schichtbild mit Beschriftung, Tiefe wählbar. Doppelklick zentriert neu.
+  - Aussagen sind Kugeln, Belege Rauten. Je mehr Folgerungen eine Aussage hat, desto größer ist sie.
+  - Kanten der Kaskade (nicht grüne Grundlage → gelbe oder rote Folgerung) sind eingefärbt.
+  - Beim Laden fliegt die Kamera kurz ein und steht dann still. Danach bewegt sie sich nur durch den Nutzer.
+  - Klick wählt aus, Doppelklick fliegt hin, Ziehen dreht, das Rad zoomt. `Pos1` oder der Knopf unten rechts zeigt wieder die Übersicht.
+  - `R` oder der Knopf daneben schaltet eine langsame Rotation ein und aus, standardmäßig ist sie aus.
+  - Zeiger und Auswahl heben die Nachbarschaft hervor und beschriften sie, der Rest wird abgedunkelt.
+    Entlang des why-Pfads der Auswahl laufen helle Pulse nach oben.
+  - Bei `prefers-reduced-motion` entfallen Einflug, Kameraflüge und Pulse.
+- **2D-Ansicht:** Grundlagen und Folgerungen der Auswahl als Schichtbild mit Karten, Tiefe wählbar. Doppelklick zentriert neu.
+  Der why-Pfad fließt, der Zeiger hebt die direkten Nachbarn hervor.
 - **Seitenleiste:**
   - Zustand und Gründe, der why-Pfad zu den Grundlagen mit Problem, Belege, Grundlagen und Folgerungen.
   - Ein Klick springt zum jeweiligen Knoten.
@@ -125,8 +132,8 @@ Andere Benutzer **desselben Rechners** könnten den Port aber lesen, ein Zugriff
 ![2D-Ansicht in Demo 2: why-Pfad einer gefährdeten Aussage bis zum fehlgeschlagenen Test](docs/bilder/serve-demo2-2d-dark.png)
 
 **fps-Anzeige:**
-- `http://127.0.0.1:7878/?fps=1` dreht die Szene ständig und zeigt die Bildrate.
-- Zur Diagnose schalten `&aa0`, `&k0` und `&n0` Kantenglättung, Kanten und Knoten ab.
+- `http://127.0.0.1:7878/?fps=1&drehen=1` dreht die Szene ständig und zeigt die Bildrate.
+- Zur Diagnose schalten `&aa0`, `&k0`, `&n0` und `&s0` Kantenglättung, Kanten, Knoten und Schein ab.
 - Auf dem Server ohne GPU wurden mit Software-Rendering 21 fps bei 1.000 Knoten und 3 fps bei 10.000 Knoten gemessen. Das ist nur eine Untergrenze, siehe `docs/ERGEBNIS-v0.2a.md`.
 
 ### Bauen auf einem anderen Rechner (z. B. Notebook)

@@ -17,13 +17,13 @@ interface Props {
 }
 
 function Punkt({ f }: { f: number }) {
-  return <span className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: FARBEN[f === 255 ? 2 : f] }} />;
+  return <span className="inline-block size-2 shrink-0 rounded-full" style={{ background: FARBEN[f === 255 ? 2 : f] }} />;
 }
 
 function Abschnitt({ titel, children }: { titel: string; children: ReactNode }) {
   return (
-    <section className="border-t px-4 py-3">
-      <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">{titel}</h3>
+    <section className="border-t px-5 py-3.5">
+      <h3 className="mb-2 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">{titel}</h3>
       {children}
     </section>
   );
@@ -35,7 +35,7 @@ function Liste({ ids, graph, farben, onWaehle, leer }: { ids: number[]; graph: G
     <ul className="space-y-0.5">
       {ids.slice(0, 200).map((i) => (
         <li key={i}>
-          <button className="flex w-full items-start gap-2 rounded px-1 py-0.5 text-left hover:bg-accent" onClick={() => onWaehle(i)}>
+          <button className="flex w-full items-start gap-2 rounded-md px-1.5 py-1 text-left hover:bg-accent" onClick={() => onWaehle(i)}>
             <span className="mt-1.5">
               <Punkt f={farben[i]} />
             </span>
@@ -114,7 +114,7 @@ export default function Seitenleiste({ graph, farben, auswahl, abspielen, onWaeh
   const f = farben[auswahl];
   return (
     <aside className="flex h-full flex-col overflow-hidden bg-panel">
-      <div className="flex items-start gap-2 px-4 pt-3 pb-2">
+      <div className="flex items-start gap-2 px-5 pt-4 pb-3">
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex flex-wrap items-center gap-1.5">
             <Badge>#{graph.knoten.nr[auswahl]}</Badge>
@@ -130,8 +130,8 @@ export default function Seitenleiste({ graph, farben, auswahl, abspielen, onWaeh
               {k?.hash === hash ? k.zustand : "…"}
             </Badge>
           </div>
-          <p className="font-medium break-words">{k?.hash === hash ? k.text : graph.knoten.text[auswahl]}</p>
-          <p className="mt-1 text-xs text-muted">
+          <p className="text-[15px] leading-snug font-medium break-words">{k?.hash === hash ? k.text : graph.knoten.text[auswahl]}</p>
+          <p className="mt-1.5 text-xs text-muted">
             von {graph.autoren[graph.knoten.autor[auswahl]]} · Ebene {graph.knoten.ebene[auswahl]}
           </p>
         </div>
@@ -143,7 +143,7 @@ export default function Seitenleiste({ graph, farben, auswahl, abspielen, onWaeh
         </Button>
       </div>
       <div className="flex-1 overflow-y-auto pb-4">
-        {fehler && <p className="px-4 text-red-600">Fehler: {fehler}</p>}
+        {fehler && <p className="px-5 text-[var(--z-rot)]">Fehler: {fehler}</p>}
         {k && k.hash === hash && (
           <>
             <Abschnitt titel="Gründe">
@@ -196,7 +196,7 @@ export default function Seitenleiste({ graph, farben, auswahl, abspielen, onWaeh
             </Abschnitt>
             <Abschnitt titel="Objekt">
               <p className="mb-1 font-mono text-xs break-all text-muted">{k.hash}</p>
-              <pre className="max-h-64 overflow-auto rounded bg-accent p-2 text-xs whitespace-pre-wrap">{JSON.stringify(k.objekt, null, 2)}</pre>
+              <pre className="max-h-64 overflow-auto rounded-lg border bg-background p-2.5 text-xs whitespace-pre-wrap">{JSON.stringify(k.objekt, null, 2)}</pre>
             </Abschnitt>
           </>
         )}

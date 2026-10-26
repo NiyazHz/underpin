@@ -10,12 +10,12 @@ function Slider({ className, ...props }: React.ComponentProps<typeof SliderPrimi
       {...props}
     >
       <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-accent">
-        <SliderPrimitive.Range className="absolute h-full bg-foreground/60" />
+        <SliderPrimitive.Range className="absolute h-full bg-ring/70" />
       </SliderPrimitive.Track>
       {werte.map((_, i) => (
         <SliderPrimitive.Thumb
           key={i}
-          className="block size-4 rounded-full border-2 border-foreground bg-panel shadow focus-visible:outline-2 focus-visible:outline-ring"
+          className="block size-4 rounded-full border-2 border-ring bg-panel shadow focus-visible:outline-2 focus-visible:outline-ring"
         />
       ))}
     </SliderPrimitive.Root>

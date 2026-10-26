@@ -1,6 +1,6 @@
 // Oberfläche von `quipu serve`: Kopfzeile (Zähler/Filter, Suche, Gruppierung, Ansicht), Szene, Seitenleiste, Zeitleiste.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Network } from "lucide-react";
+import { Box, Network, Rotate3d, Scan } from "lucide-react";
 import { api, FARBEN, FARBNAMEN, type Graph, type Gruppierung } from "./api";
 import Szene3D, { type Puls } from "./Szene3D";
 import Szene2D from "./Szene2D";
@@ -9,25 +9,12 @@ import Zeitleiste, { type Abspiel } from "./Zeitleiste";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { nachbarn, umfeld, whyKanten } from "./nachbarn";
 
-const FPS = new URLSearchParams(location.search).has("fps");
-
-/** Alle Grundlagen (abwärts) und Folgerungen (aufwärts) eines Knotens. */
-function umfeld(g: Graph, i: number): Set<number> {
-  const n = g.knoten.nr.length;
-  const unten: number[][] = Array.from({ length: n }, () => []);
-  const oben: number[][] = Array.from({ length: n }, () => []);
-  for (let e = 0; e < g.kanten.length; e += 2) {
-    unten[g.kanten[e + 1]].push(g.kanten[e]);
-    oben[g.kanten[e]].push(g.kanten[e + 1]);
-  }
-  const drin = new Set([i]);
-  for (const r of [unten, oben]) {
-    const stapel = [i];
-    while (stapel.length) for (const j of r[stapel.pop()!]) if (!drin.has(j)) (drin.add(j), stapel.push(j));
-  }
-  return drin;
-}
+const PARAM = new URLSearchParams(location.search);
+const FPS = PARAM.has("fps");
+/** Höchstens so viele Nachbarn der Auswahl werden in 3D beschriftet. */
+const MARKEN = 8;
 
 export default function App() {
   const [gruppe, setGruppe] = useState<Gruppierung>("autor");
@@ -37,7 +24,9 @@ export default function App() {
   const [ansicht, setAnsicht] = useState<"3d" | "2d">("3d");
   const [auswahl, setAuswahl] = useState<number | null>(null);
   const [flug, setFlug] = useState<{ i: number; n: number } | null>(null);
-  const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const [drehen, setDrehen] = useState(PARAM.has("drehen"));
+  const [uebersicht, setUebersicht] = useState(0);
   const [suche, setSuche] = useState("");
   const [farbFilter, setFarbFilter] = useState([true, true, true, true]);
   const [autor, setAutor] = useState(-1);
@@ -139,11 +128,34 @@ export default function App() {
     return aus;
   }, [graph, n, suche, sichtbar]);
 
+  const nb = useMemo(() => (graph ? nachbarn(graph) : null), [graph]);
+  const hoverOk = hover !== null && hover < n && sichtbar[hover] === 1 && ansicht === "3d" ? hover : null;
+  // Hervorheben: Suchtreffer, sonst Umfeld des Knotens unter dem Zeiger, sonst der Auswahl; der Rest wird abgedunkelt
   const hervor = useMemo(() => {
     if (suche.trim()) return new Set(treffer);
-    if (auswahl !== null && graph) return umfeld(graph, auswahl);
+    if (!graph || !nb) return null;
+    if (hoverOk !== null) return umfeld(graph, nb, hoverOk);
+    if (auswahl !== null) return umfeld(graph, nb, auswahl);
     return null;
-  }, [suche, treffer, auswahl, graph]);
+  }, [suche, treffer, auswahl, hoverOk, graph, nb]);
+  const fluss = useMemo(
+    () => (graph && nb && auswahl !== null && !suche.trim() && hoverOk === null ? whyKanten(graph, nb, farben, auswahl) : null),
+    [graph, nb, farben, auswahl, suche, hoverOk],
+  );
+  // Beschriftung: Knoten unter dem Zeiger und Auswahl ausführlich, direkte Nachbarn der Auswahl kurz
+  const marken = useMemo(() => {
+    const aus: { i: number; haupt: boolean }[] = [];
+    if (!graph || !nb) return aus;
+    if (hoverOk !== null) aus.push({ i: hoverOk, haupt: true });
+    if (auswahl !== null && auswahl < n && sichtbar[auswahl]) {
+      if (auswahl !== hoverOk) aus.push({ i: auswahl, haupt: true });
+      const nah = [...nb.rein[auswahl].map((e) => graph.kanten[2 * e]), ...nb.raus[auswahl].map((e) => graph.kanten[2 * e + 1])];
+      // nicht grüne zuerst: sie erklären den Zustand
+      nah.sort((a, b) => +(farben[a] === 0) - +(farben[b] === 0));
+      for (const j of nah.slice(0, MARKEN)) if (sichtbar[j] && j !== hoverOk) aus.push({ i: j, haupt: false });
+    }
+    return aus;
+  }, [graph, nb, auswahl, hoverOk, sichtbar, farben, n]);
 
   const waehle = useCallback((i: number) => setAuswahl(i), []);
   const fokus = useCallback((i: number) => (setAuswahl(i), setFlug((f) => ({ i, n: (f?.n ?? 0) + 1 }))), []);
@@ -154,6 +166,8 @@ export default function App() {
       if (e.key === "/" && !imFeld) (e.preventDefault(), sucheRef.current?.focus());
       else if (e.key === "Escape") (setSuche(""), setAuswahl(null), sucheRef.current?.blur());
       else if (e.key === " " && !imFeld && abspiel) (e.preventDefault(), setAbspiel((a) => ({ ...a, laeuft: !a.laeuft })));
+      else if ((e.key === "r" || e.key === "R") && !imFeld && !e.ctrlKey && !e.metaKey) setDrehen((d) => !d);
+      else if (e.key === "Home" && !imFeld) setUebersicht((u) => u + 1);
     };
     window.addEventListener("keydown", t);
     return () => window.removeEventListener("keydown", t);
@@ -167,40 +181,51 @@ export default function App() {
     }
   }, [graph]);
 
-  if (!graph)
-    return <div className="flex h-full items-center justify-center text-muted">{fehler ? `Fehler: ${fehler}` : "lädt Graph …"}</div>;
+  if (!graph || !nb)
+    return <div className="szene-grund flex h-full items-center justify-center text-muted">{fehler ? `Fehler: ${fehler}` : "lädt Graph …"}</div>;
 
   const zaehler = [0, 0, 0, 0];
   for (let i = 0; i < n; i++) if (farben[i] !== 255 && graph.knoten.typ[i] === "aussage") zaehler[farben[i]]++;
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-panel px-4 py-2">
-        <b className="text-base">quipu</b>
-        <span className={cn("size-2 rounded-full", live ? "bg-green-600" : "bg-neutral-400")} title={live ? "live verbunden" : "nicht verbunden"} />
+      <header className="relative z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-panel px-4 py-2.5">
+        <div className="mr-1 flex items-center gap-2">
+          <Logo />
+          <b className="text-[15px] font-semibold tracking-tight">quipu</b>
+          <span
+            className={cn("size-1.5 rounded-full", live ? "bg-[var(--z-gruen)]" : "bg-[var(--z-grau)]")}
+            title={live ? "live verbunden" : "nicht verbunden"}
+          />
+        </div>
         <div className="flex flex-wrap gap-1" title="Aussagen je Zustand; klicken blendet aus/ein">
           {FARBNAMEN.map((name, f) => (
             <button
               key={f}
               onClick={() => setFarbFilter((ff) => ff.map((x, k) => (k === f ? !x : x)))}
-              className={cn("flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs", !farbFilter[f] && "opacity-40 line-through")}
+              className={cn(
+                "flex h-7 items-center gap-1.5 rounded-full border bg-background px-2.5 text-xs transition-opacity hover:bg-accent",
+                !farbFilter[f] && "opacity-40 line-through",
+              )}
             >
-              <span className="size-2.5 rounded-full" style={{ background: FARBEN[f] }} />
-              {name} <span className="tabular-nums">{zaehler[f]}</span>
+              <span className="size-2 rounded-full" style={{ background: FARBEN[f] }} />
+              <span className="text-muted">{name}</span>
+              <span className="font-medium tabular-nums">{zaehler[f]}</span>
             </button>
           ))}
         </div>
         <div className="relative min-w-48 flex-1">
-          <Input ref={sucheRef} placeholder="Suche: Text, #n oder Hash  ( / )" value={suche} onChange={(e) => setSuche(e.target.value)} />
+          <Input ref={sucheRef} placeholder="Suche: Text, #n oder Hash" value={suche} onChange={(e) => setSuche(e.target.value)} />
+          {!suche && <kbd className="pointer-events-none absolute top-1.5 right-2 rounded border px-1.5 text-[11px] text-muted">/</kbd>}
           {suche.trim() && (
-            <ul className="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-md border bg-panel text-sm shadow-lg">
+            <ul className="absolute z-20 mt-1.5 max-h-80 w-full overflow-y-auto rounded-lg border bg-panel py-1 text-sm shadow-xl">
               {treffer.length === 0 && <li className="px-3 py-2 text-muted">kein Treffer</li>}
               {treffer.slice(0, 50).map((i) => (
                 <li key={i}>
                   <button className="flex w-full items-start gap-2 px-3 py-1.5 text-left hover:bg-accent" onClick={() => (fokus(i), setSuche(""))}>
-                    <span className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: FARBEN[farben[i]] }} />
+                    <span className="mt-1.5 size-2 shrink-0 rounded-full" style={{ background: FARBEN[farben[i]] }} />
                     <span>
-                      <span className="text-muted">#{graph.knoten.nr[i]}</span> {graph.knoten.text[i]}
+                      <span className="text-muted tabular-nums">#{graph.knoten.nr[i]}</span> {graph.knoten.text[i]}
                     </span>
                   </button>
                 </li>
@@ -208,7 +233,7 @@ export default function App() {
             </ul>
           )}
         </div>
-        <select className="h-8 rounded-md border bg-panel px-1 text-sm" value={autor} onChange={(e) => setAutor(Number(e.target.value))} title="Agent">
+        <select className="h-8 rounded-lg border bg-panel px-2 text-sm" value={autor} onChange={(e) => setAutor(Number(e.target.value))} title="Agent">
           <option value={-1}>alle Agenten</option>
           {graph.autoren.map((a, i) => (
             <option key={i} value={i}>
@@ -216,12 +241,12 @@ export default function App() {
             </option>
           ))}
         </select>
-        <select className="h-8 rounded-md border bg-panel px-1 text-sm" value={gruppe} onChange={(e) => setGruppe(e.target.value as Gruppierung)} title="Gruppierung in der Ebene (3D)">
+        <select className="h-8 rounded-lg border bg-panel px-2 text-sm" value={gruppe} onChange={(e) => setGruppe(e.target.value as Gruppierung)} title="Gruppierung in der Ebene (3D)">
           <option value="autor">gruppiert nach Agent</option>
           <option value="quelle">nach Quelle</option>
           <option value="art">nach Thema</option>
         </select>
-        <div className="flex rounded-md border">
+        <div className="flex rounded-lg border bg-background p-0.5">
           <Button variant={ansicht === "3d" ? "default" : "ghost"} size="sm" onClick={() => setAnsicht("3d")} title="3D-Überblick">
             <Box /> 3D
           </Button>
@@ -230,18 +255,68 @@ export default function App() {
           </Button>
         </div>
       </header>
-      {fehler && <div className="bg-red-100 px-4 py-1 text-sm text-red-800">Fehler: {fehler}</div>}
+      {fehler && <div className="bg-[color-mix(in_srgb,var(--z-rot)_15%,transparent)] px-4 py-1 text-sm">Fehler: {fehler}</div>}
       <main className="flex min-h-0 flex-1 flex-col md:flex-row">
         <div className="relative min-h-0 flex-1">
           {ansicht === "3d" ? (
-            <Szene3D graph={graph} farben={farben} sichtbar={sichtbar} auswahl={auswahl} hervor={hervor} puls={puls} flug={flug} fps={FPS} passung={gruppe} onWaehle={waehle} onFokus={fokus} onHover={setHover} />
+            <Szene3D
+              graph={graph}
+              nb={nb}
+              farben={farben}
+              sichtbar={sichtbar}
+              auswahl={auswahl}
+              hervor={hervor}
+              fluss={fluss}
+              marken={marken}
+              puls={puls}
+              flug={flug}
+              uebersicht={uebersicht}
+              drehen={drehen}
+              fps={FPS}
+              passung={gruppe}
+              onWaehle={waehle}
+              onFokus={fokus}
+              onHover={setHover}
+            />
           ) : (
             <Szene2D graph={graph} farben={farben} sichtbar={sichtbar} auswahl={auswahl} onWaehle={waehle} onFokus={fokus} />
           )}
           {ansicht === "3d" && (
-            <div className="pointer-events-none absolute bottom-2 left-2 text-xs text-muted">
-              Ebenen: Belege unten, Folgerungen oben · Klick wählt, Doppelklick zentriert · Ziehen dreht, Rad zoomt
-            </div>
+            <>
+              <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col gap-1.5 rounded-lg border bg-panel/90 px-3 py-2 text-xs text-muted shadow-sm">
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-1.5">
+                    <svg viewBox="-1 -1 2 2" className="size-2.5">
+                      <circle r="1" fill="currentColor" />
+                    </svg>
+                    Aussage
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <svg viewBox="-1 -1 2 2" className="size-2.5">
+                      <path d="M0,-1 L1,0 L0,1 L-1,0 Z" fill="currentColor" />
+                    </svg>
+                    Beleg
+                  </span>
+                  <span>Größe: Zahl der Folgerungen</span>
+                </div>
+                <div>Unten Belege, oben Folgerungen · farbige Kanten: Kaskade</div>
+                <div className="hidden sm:block">Klick wählt · Doppelklick fliegt hin · Ziehen dreht · Rad zoomt</div>
+              </div>
+              <div className="absolute right-3 bottom-3 flex gap-1 rounded-lg border bg-panel/90 p-1 shadow-sm">
+                <Button variant="ghost" size="icon" title="Übersicht (Pos1)" onClick={() => setUebersicht((u) => u + 1)}>
+                  <Scan />
+                </Button>
+                <Button
+                  variant={drehen ? "default" : "ghost"}
+                  size="icon"
+                  title={drehen ? "Rotation aus (R)" : "Rotation an (R)"}
+                  aria-pressed={drehen}
+                  onClick={() => setDrehen((d) => !d)}
+                >
+                  <Rotate3d />
+                </Button>
+              </div>
+            </>
           )}
         </div>
         {auswahl !== null && (
@@ -260,11 +335,19 @@ export default function App() {
         beende={() => setAbspielRoh(null)}
         laedt={laedtZl}
       />
-      {hover && ansicht === "3d" && sichtbar[hover.i] === 1 && (
-        <div className="pointer-events-none fixed z-30 max-w-xs rounded-md border bg-panel px-2 py-1 text-xs shadow" style={{ left: hover.x + 12, top: hover.y + 12 }}>
-          <span className="text-muted">#{graph.knoten.nr[hover.i]}</span> {graph.knoten.text[hover.i]}
-        </div>
-      )}
     </div>
+  );
+}
+
+/** Zeichen: drei Knotenschnüre (Quipu). */
+function Logo() {
+  return (
+    <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
+      <path d="M2 4 H18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M5 4 V15 M10 4 V17 M15 4 V13" stroke="var(--muted)" strokeWidth="1.2" strokeLinecap="round" />
+      <circle cx="5" cy="9" r="1.8" fill="var(--z-gruen)" />
+      <circle cx="10" cy="12" r="1.8" fill="var(--z-gelb)" />
+      <circle cx="15" cy="8" r="1.8" fill="var(--z-rot)" />
+    </svg>
   );
 }

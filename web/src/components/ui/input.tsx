@@ -5,7 +5,7 @@ function Input({ className, ...props }: React.ComponentProps<"input">) {
   return (
     <input
       className={cn(
-        "h-8 w-full min-w-0 rounded-md border bg-panel px-2.5 text-sm outline-none placeholder:text-muted focus-visible:border-ring",
+        "h-8 w-full min-w-0 rounded-lg border bg-background px-3 text-sm outline-none transition-colors placeholder:text-muted focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25",
         className,
       )}
       {...props}

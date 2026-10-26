@@ -50,7 +50,7 @@ export default function Zeitleiste({ graph, abspiel, zeitraum, setZeitraum, star
   const max = Math.max(graph.stand.zeilen - 1, 0);
   if (!abspiel)
     return (
-      <div className="flex flex-wrap items-center gap-3 border-t bg-panel px-4 py-2 text-xs">
+      <div className="flex flex-wrap items-center gap-3 border-t bg-panel px-4 py-2.5 text-xs">
         <Button size="sm" variant="outline" onClick={starte} disabled={laedt || graph.stand.zeilen === 0} title="Log von Anfang an abspielen">
           <Play /> Zeitleiste
         </Button>
@@ -65,7 +65,7 @@ export default function Zeitleiste({ graph, abspiel, zeitraum, setZeitraum, star
   const s = abspiel.zl.schritte;
   const akt = s[abspiel.schritt];
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t bg-panel px-4 py-2 text-xs">
+    <div className="flex flex-wrap items-center gap-2 border-t bg-panel px-4 py-2.5 text-xs">
       <Button size="icon" variant="outline" title="Zum Anfang" onClick={() => setAbspiel((a) => ({ ...a, schritt: 0, laeuft: false }))}>
         <SkipBack />
       </Button>

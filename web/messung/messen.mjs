@@ -1,4 +1,4 @@
-// Vorversuch v0.2a: lädt die Oberfläche headless, misst fps beim Drehen (?fps=1, Auto-Rotation), Ladezeit,
+// Vorversuch v0.2a: lädt die Oberfläche headless, misst fps beim Drehen (?fps=1&drehen=1), Ladezeit,
 // sammelt Konsolenfehler und CSP-Verstöße und speichert Bildschirmfotos.
 // Aufruf: node messung/messen.mjs http://127.0.0.1:7891 [sekunden=10]
 // Ohne echte GPU rendert Chromium mit SwiftShader (CPU): die fps sind dann nur eine Untergrenze.
@@ -18,7 +18,7 @@ page.on("console", (m) => m.type() === "error" && fehler.push(m.text()));
 page.on("pageerror", (e) => fehler.push(String(e)));
 
 const t0 = Date.now();
-await page.goto(`${url}/?fps=1${extra}`);
+await page.goto(`${url}/?fps=1&drehen=1${extra}`);
 await page.waitForSelector("canvas", { timeout: 60000 });
 await page.waitForFunction(() => (window.__quipuFps ?? []).length >= 1, null, { timeout: 60000 });
 const geladen = (Date.now() - t0) / 1000;

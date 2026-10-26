@@ -1,25 +1,44 @@
 @import "tailwindcss";
 
+/* Eine Palette für 3D, 2D, Legende und Seitenleiste. Zustände: grün, bernstein, grau, rot (gedämpft, nicht grell). */
 :root {
-  --background: #f7f7f4;
-  --foreground: #1c1c1a;
+  --background: #f4f6f8;
+  --foreground: #1b2129;
   --panel: #ffffff;
-  --muted: #6b6b66;
-  --border: #dcdcd6;
-  --accent: #e9e9e4;
-  --ring: #2563eb;
-  --szene: #f1f1ec;
+  --karte: #ffffff;
+  --muted: #667080;
+  --border: #dde2e8;
+  --accent: #eef1f4;
+  --ring: #3b6fe0;
+  --szene: #e9edf2;
+  --szene-licht: #f8fafc;
+  --kante: #8a95a5;
+  --raster: #cfd6df;
+  --z-gruen: #2f9e6c;
+  --z-gelb: #cc8a17;
+  --z-grau: #8b95a3;
+  --z-rot: #d64a3f;
+  --schatten: rgba(30, 40, 60, 0.12);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #121212;
-    --foreground: #e8e8e4;
-    --panel: #1b1b1a;
-    --muted: #9a9a94;
-    --border: #2f2f2c;
-    --accent: #262624;
-    --ring: #60a5fa;
-    --szene: #0d0d0d;
+    --background: #10141a;
+    --foreground: #e4e8ee;
+    --panel: #161b22;
+    --karte: #1c232c;
+    --muted: #8d97a6;
+    --border: #262e38;
+    --accent: #212932;
+    --ring: #7aa7ff;
+    --szene: #131820;
+    --szene-licht: #1d2530;
+    --kante: #74839a;
+    --raster: #232b36;
+    --z-gruen: #4cc38a;
+    --z-gelb: #e7ad4b;
+    --z-grau: #8d97a5;
+    --z-rot: #ec6a5e;
+    --schatten: rgba(0, 0, 0, 0.45);
   }
 }
 
@@ -27,6 +46,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-panel: var(--panel);
+  --color-karte: var(--karte);
   --color-muted: var(--muted);
   --color-border: var(--border);
   --color-accent: var(--accent);
@@ -35,5 +55,53 @@
 }
 
 html, body, #wurzel { height: 100%; margin: 0; }
-body { background: var(--background); color: var(--foreground); font: 14px/1.45 system-ui, sans-serif; }
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font: 14px/1.5 "Inter", "Inter var", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
 * { border-color: var(--border); }
+
+/* Szene: Schiefer mit leichtem Lichtfleck oben und Vignette, liegt unter dem durchsichtigen Canvas */
+.szene-grund {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 38%, var(--szene-licht), transparent 70%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, var(--szene) 55%, color-mix(in srgb, var(--szene) 70%, #000) 100%);
+}
+@media (prefers-color-scheme: light) {
+  .szene-grund {
+    background:
+      radial-gradient(ellipse 70% 55% at 50% 38%, var(--szene-licht), transparent 70%),
+      radial-gradient(ellipse 120% 100% at 50% 50%, var(--szene) 55%, color-mix(in srgb, var(--szene) 88%, #48566a) 100%);
+  }
+}
+
+/* Beschriftungen in 3D (Position setzt die Szene je Bild) */
+.marke {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 280px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  box-shadow: 0 2px 8px var(--schatten);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  will-change: transform;
+}
+.marke-haupt { white-space: normal; max-width: 320px; font-weight: 500; }
+
+/* 2D: Fluss entlang des why-Pfads */
+.fluss { stroke-dasharray: 6 10; animation: fluss 1.2s linear infinite; }
+@keyframes fluss { to { stroke-dashoffset: -16; } }
+@media (prefers-reduced-motion: reduce) {
+  .fluss { animation: none; stroke-dasharray: none; }
+}

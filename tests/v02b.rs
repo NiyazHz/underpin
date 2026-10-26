@@ -6,6 +6,16 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+/// Kindprozess, der auch bei einem fehlgeschlagenen assert beendet wird (sonst bleiben serve/watch liegen).
+struct Kind(std::process::Child);
+
+impl Drop for Kind {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 const BIN: &str = env!("CARGO_BIN_EXE_quipu");
 
 /// Läuft mit eigenem HOME und CLAUDE_CONFIG_DIR (nie die echten).
@@ -474,14 +484,15 @@ fn pre_commit_meldet_und_blockiert_auf_wunsch() {
 fn watch_prueft_nach_dateiaenderung() {
     let u = Umgebung::neu();
     let (_repo, d) = git_projekt(&u);
-    let mut kind = u
-        .cmd(&d, &["watch", "--ruhe", "1s"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    let mut aus = BufReader::new(kind.stdout.take().unwrap());
+    let mut kind = Kind(
+        u.cmd(&d, &["watch", "--ruhe", "1s"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let mut aus = BufReader::new(kind.0.stdout.take().unwrap());
     let mut erste = String::new();
     aus.read_line(&mut erste).unwrap();
     assert!(erste.contains("1 Datei(en)"), "{erste}");
@@ -494,8 +505,7 @@ fn watch_prueft_nach_dateiaenderung() {
         );
         std::thread::sleep(Duration::from_millis(300));
     }
-    let _ = kind.kill();
-    let _ = kind.wait();
+    drop(kind);
     let mut rest = String::new();
     let _ = aus.read_to_string(&mut rest);
     assert!(
@@ -747,14 +757,15 @@ fn zwischenspeicher_nie_ueber_serve_oder_mcp() {
     }
 
     // serve: alle Endpunkte und Pfade zum Zwischenspeicher
-    let mut kind = u
-        .cmd(&d, &["serve", "--port", "0"])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+    let mut kind = Kind(
+        u.cmd(&d, &["serve", "--port", "0"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
     let mut zeile = String::new();
-    BufReader::new(kind.stdout.take().unwrap())
+    BufReader::new(kind.0.stdout.take().unwrap())
         .read_line(&mut zeile)
         .unwrap();
     let port: u16 = zeile
@@ -812,8 +823,6 @@ fn zwischenspeicher_nie_ueber_serve_oder_mcp() {
         "{antworten_200} von {}",
         pfade.len()
     );
-    let _ = kind.kill();
-    let _ = kind.wait();
 }
 
 // ---------- 5 init --claude ----------

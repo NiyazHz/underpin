@@ -40,6 +40,7 @@ First public release.
   rejection of `attach --output-*` without a cache now names the `quipu run` command to use instead.
 - SessionStart: one line when commands were observed but no claim was recorded yet.
 - `quipu serve` explains an empty ledger (number of observed commands and how claims get in) instead of an empty scene.
+- README GIF of a timeline replay with a retraction cascade (`web/measure/readme-gif.mjs`, `web/measure/make-gif.py`).
 - `THIRD-PARTY-NOTICES.md` for the JavaScript packages bundled into the web UI; `rust-version = "1.89"` in Cargo.toml.
 
 ### Fixed

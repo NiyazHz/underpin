@@ -7,10 +7,11 @@
 when it goes stale, and tells you which conclusions are shaky when a premise breaks. It is built for AI coding agents and the
 people who work with them, and it plugs into Claude Code via MCP and hooks.
 
-![quipu serve: 3D overview of 1,002 claims and evidence, and a 2D view explaining why a conclusion is at risk](docs/images/screenshot.png)
+![quipu serve replays a small ledger: claims turn green as evidence comes in, then a retracted exchange rate turns the claims built on it amber; the 2D view shows why](docs/images/replay.gif)
 
-*Left: demo 1, 80 GitHub repos, 381 facts and 120 conclusions after 12 weeks of replayed history. Right: why a "ready to ship" claim
-turned amber after a code change: the price tests and a discount check failed underneath it.*
+*A small example ledger (a currency converter, ECB rates of 2026-11-03 via frankfurter.dev): the timeline replays how claims get
+their evidence, then a reviewer retracts the USD rate (#1) and the cascade travels up to "Release 0.3 can ship". The 2D view
+shows the claim in the middle and its retracted premise underneath.*
 
 ## Quickstart
 
@@ -198,6 +199,11 @@ Every command accepts `--json`. Exit codes: 0 ok, 1 error, 2 rejected, 3 `audit 
 - **Live:** updates by itself when an agent records something (server-sent events).
 - **Empty ledger:** instead of an empty scene it says that there are no claims yet, how many commands the hook observed (a count
   only, never their output) and how claims get in.
+
+![quipu serve: 3D overview of 1,002 claims and evidence, and a 2D view explaining why a conclusion is at risk](docs/images/screenshot.png)
+
+*Left: demo 1, 80 GitHub repos, 381 facts and 120 conclusions after 12 weeks of replayed history. Right: why a "ready to ship" claim
+turned amber after a code change: the price tests and a discount check failed underneath it.*
 
 `?fps=1` shows the frame rate. Building the UI yourself needs Node ≥ 22: `web/build.sh`, then `cargo build --release`.
 To try it with many nodes: `cargo run --release --example synth_ledger -- /tmp/synth 10000`, then `cd /tmp/synth && quipu serve`.

@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-// Entwicklung: `quipu serve --port 7878` im Buch starten, dann `npm run dev` (leitet /api weiter).
+// Development: start `quipu serve --port 7878` in a ledger, then `npm run dev` (proxies /api).
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": "/src" } },

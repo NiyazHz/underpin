@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "messen": "node messung/messen.mjs"
+    "measure": "node measure/fps.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slider": "1.5.0",

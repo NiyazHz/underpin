@@ -1,0 +1,469 @@
+//! Mechanical checks: run commands, fetch and extract sources, hash files.
+
+use crate::model::{Extractor, Hash, OutputExpectation, canonical, hash_bytes};
+use crate::store::{Error, Result, err};
+use globset::{Glob, GlobSetBuilder};
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::process::Command;
+use std::time::Duration;
+
+pub const MAX_BYTES: u64 = 5 * 1024 * 1024;
+
+pub struct Run {
+    pub exit: Option<i32>,
+    pub output: Hash,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+}
+
+impl Run {
+    /// Text for output matching: stdout, newline, stderr.
+    pub fn text(&self) -> String {
+        output_text(&self.stdout, &self.stderr)
+    }
+}
+
+pub fn output_text(stdout: &[u8], stderr: &[u8]) -> String {
+    format!(
+        "{}\n{}",
+        String::from_utf8_lossy(stdout),
+        String::from_utf8_lossy(stderr)
+    )
+}
+
+fn regex(pattern: &str) -> Result<regex_automata::meta::Regex> {
+    regex_automata::meta::Regex::builder()
+        .syntax(regex_automata::util::syntax::Config::new().multi_line(true))
+        .build(pattern)
+        .map_err(|e| Error(format!("--output-regex {pattern}: {e}")))
+}
+
+/// Validates the expectation up front (regex compiles), so no uncheckable evidence is recorded.
+pub fn validate_expectation(e: &OutputExpectation) -> Result<()> {
+    match e {
+        OutputExpectation::Regex { pattern } => regex(pattern).map(|_| ()),
+        OutputExpectation::Contains { text } if text.trim().is_empty() => {
+            err("--output-contains: empty text")
+        }
+        _ => Ok(()),
+    }
+}
+
+/// `text`: output as text (for contains/regex), `hash`: output hash (for same).
+pub fn output_matches(e: &OutputExpectation, text: Option<&str>, hash: &str) -> bool {
+    match e {
+        OutputExpectation::Same { hash: h } => h == hash,
+        OutputExpectation::Contains { text: t } => {
+            text.is_some_and(|x| squash(x).contains(&squash(t)))
+        }
+        OutputExpectation::Regex { pattern } => {
+            text.is_some_and(|x| regex(pattern).is_ok_and(|r| r.is_match(x)))
+        }
+    }
+}
+
+// ---------- Output cache (only after consent; only output matching reads it) ----------
+
+pub const CACHE_MAX_BYTES: usize = 64 * 1024;
+pub const CACHE_MAX_FILES: usize = 200;
+
+fn cache_dir(root: &Path) -> std::path::PathBuf {
+    root.join(crate::store::DIR).join("cache").join("outputs")
+}
+
+fn hash_ok(h: &str) -> bool {
+    h.len() == 64 && h.bytes().all(|c| c.is_ascii_hexdigit())
+}
+
+/// Stores an output (mode 600, directories 700) and evicts the oldest beyond 200.
+pub fn keep_output(root: &Path, hash: &str, text: &str) -> Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+    if text.len() > CACHE_MAX_BYTES || !hash_ok(hash) {
+        return Ok(());
+    }
+    let dir = cache_dir(root);
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&dir)?;
+    let top = dir.parent().expect("cache");
+    for d in [top, dir.as_path()] {
+        std::fs::set_permissions(d, std::fs::Permissions::from_mode(0o700))?;
+    }
+    let gi = top.join(".gitignore");
+    if !gi.exists() {
+        std::fs::write(&gi, "*\n")?;
+    }
+    let target = dir.join(hash);
+    let tmp = dir.join(format!(".{hash}.tmp"));
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&tmp)?;
+    f.write_all(text.as_bytes())?;
+    drop(f);
+    std::fs::rename(&tmp, &target)?;
+    let mut all: Vec<(std::time::SystemTime, std::path::PathBuf)> = std::fs::read_dir(&dir)?
+        .filter_map(|e| e.ok())
+        .filter(|e| hash_ok(&e.file_name().to_string_lossy()))
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    if all.len() > CACHE_MAX_FILES {
+        all.sort();
+        for (_, p) in &all[..all.len() - CACHE_MAX_FILES] {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+    Ok(())
+}
+
+pub fn read_output(root: &Path, hash: &str) -> Option<String> {
+    if !hash_ok(hash) {
+        return None;
+    }
+    std::fs::read_to_string(cache_dir(root).join(hash)).ok()
+}
+
+/// Deletes all stored outputs; returns their number.
+pub fn clear_cache(root: &Path) -> Result<usize> {
+    let dir = cache_dir(root);
+    let Ok(rd) = std::fs::read_dir(&dir) else {
+        return Ok(0);
+    };
+    let mut n = 0;
+    for e in rd {
+        let e = e?;
+        std::fs::remove_file(e.path())?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+/// Runs argv directly (no shell). Whoever needs a shell writes `sh -c '…'`.
+pub fn command(root: &Path, cwd: &str, argv: &[String]) -> Result<Run> {
+    let (prog, args) = argv
+        .split_first()
+        .ok_or_else(|| Error("empty command".into()))?;
+    let out = Command::new(prog)
+        .args(args)
+        .current_dir(root.join(cwd))
+        .output()
+        .map_err(|e| Error(format!("{prog}: {e}")))?;
+    let mut all = out.stdout.clone();
+    all.push(0);
+    all.extend_from_slice(&out.stderr);
+    Ok(Run {
+        exit: out.status.code(),
+        output: hash_bytes(&all),
+        stdout: out.stdout,
+        stderr: out.stderr,
+    })
+}
+
+/// Hashes of all files under the root that match one of the patterns (relative paths, with `/`).
+/// Like `file_hashes`, but every pattern must match at least one file when recording.
+/// Otherwise the evidence would never expire (a pattern without matches stays without matches).
+pub fn file_hashes_for_record(root: &Path, patterns: &[String]) -> Result<BTreeMap<String, Hash>> {
+    let m = file_hashes(root, patterns)?;
+    for g in patterns {
+        let single = Glob::new(g)
+            .map_err(|e| Error(format!("pattern {g}: {e}")))?
+            .compile_matcher();
+        if !m.keys().any(|k| single.is_match(k)) {
+            return err(format!(
+                "file pattern {g} matches no file (relative to the ledger root)"
+            ));
+        }
+    }
+    Ok(m)
+}
+
+pub fn file_hashes(root: &Path, patterns: &[String]) -> Result<BTreeMap<String, Hash>> {
+    let mut m = BTreeMap::new();
+    walk_files(root, patterns, |rel, p| {
+        m.insert(rel, hash_bytes(&std::fs::read(p)?));
+        Ok(())
+    })?;
+    Ok(m)
+}
+
+/// Length and modification time of the matching files (watch: cheaper than hashes).
+pub fn file_stamps(
+    root: &Path,
+    patterns: &[String],
+) -> Result<BTreeMap<String, (u64, Option<std::time::SystemTime>)>> {
+    let mut m = BTreeMap::new();
+    walk_files(root, patterns, |rel, p| {
+        let md = std::fs::metadata(p)?;
+        m.insert(rel, (md.len(), md.modified().ok()));
+        Ok(())
+    })?;
+    Ok(m)
+}
+
+fn walk_files(
+    root: &Path,
+    patterns: &[String],
+    mut f: impl FnMut(String, &Path) -> Result<()>,
+) -> Result<()> {
+    if patterns.is_empty() {
+        return Ok(());
+    }
+    let mut b = GlobSetBuilder::new();
+    for g in patterns {
+        b.add(Glob::new(g).map_err(|e| Error(format!("pattern {g}: {e}")))?);
+    }
+    let set = b.build().map_err(|e| Error(e.to_string()))?;
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d)? {
+            let e = e?;
+            let p = e.path();
+            let name = e.file_name();
+            if e.file_type()?.is_dir() {
+                if name != ".git" && name != crate::store::DIR {
+                    stack.push(p);
+                }
+                continue;
+            }
+            let rel = p
+                .strip_prefix(root)
+                .unwrap_or(&p)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if set.is_match(&rel) {
+                f(rel, &p)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Where sources come from: the network, or in a replay ledger an archive (URL × time → response).
+pub enum Fetch {
+    Net,
+    /// `<dir>/index.jsonl`: lines `{"url":…, "from":"<time>", "file":"<relative path>"}`.
+    /// The entry with the latest `from` ≤ now applies.
+    Archive {
+        dir: std::path::PathBuf,
+        now: i64,
+    },
+}
+
+impl Fetch {
+    pub fn get(&self, url: &str) -> Result<Vec<u8>> {
+        match self {
+            Fetch::Net => fetch(url),
+            Fetch::Archive { dir, now } => {
+                let index = std::fs::read_to_string(dir.join("index.jsonl"))
+                    .map_err(|e| Error(format!("archive: {e}")))?;
+                let mut best: Option<(i64, String)> = None;
+                for (i, l) in index
+                    .lines()
+                    .enumerate()
+                    .filter(|(_, l)| !l.trim().is_empty())
+                {
+                    let v: serde_json::Value = serde_json::from_str(l)
+                        .map_err(|e| Error(format!("archive line {}: {e}", i + 1)))?;
+                    let (Some(u), Some(from), Some(f)) =
+                        (v["url"].as_str(), v["from"].as_str(), v["file"].as_str())
+                    else {
+                        return err(format!("archive line {}: url, from, file required", i + 1));
+                    };
+                    let from = crate::time::parse(from)
+                        .ok_or_else(|| Error(format!("archive line {}: time {from}", i + 1)))?;
+                    if u == url && from <= *now && best.as_ref().is_none_or(|(b, _)| from >= *b) {
+                        best = Some((from, f.to_string()));
+                    }
+                }
+                let (_, f) = best.ok_or_else(|| {
+                    Error(format!(
+                        "archive: no response for {url} at {}",
+                        crate::time::format(*now)
+                    ))
+                })?;
+                if f.contains("..") || f.starts_with('/') {
+                    return err(format!("archive: path not allowed: {f}"));
+                }
+                Ok(std::fs::read(dir.join(&f)).map_err(|e| Error(format!("archive {f}: {e}")))?)
+            }
+        }
+    }
+}
+
+pub fn fetch(url: &str) -> Result<Vec<u8>> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return err(format!("only http/https allowed: {url}"));
+    }
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(30)))
+        .user_agent(concat!("quipu/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .into();
+    let mut r = agent
+        .get(url)
+        .call()
+        .map_err(|e| Error(format!("{url}: {e}")))?;
+    r.body_mut()
+        .with_config()
+        .limit(MAX_BYTES)
+        .read_to_vec()
+        .map_err(|e| Error(format!("{url}: {e}")))
+}
+
+/// Collapses whitespace.
+fn squash(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Extracts the value that is stored as `expected` and compared on checks.
+/// `Ok(None)`: the extractor does not apply (quote missing, path missing, wrong type).
+pub fn extract(x: &Extractor, content: &[u8]) -> Result<Option<String>> {
+    let text = String::from_utf8_lossy(content);
+    match x {
+        Extractor::Quote { text: quote } => {
+            let q = squash(quote);
+            Ok(squash(&text).contains(&q).then_some(q))
+        }
+        Extractor::Json {
+            path,
+            buckets,
+            date_only,
+        } => {
+            let v: serde_json::Value =
+                serde_json::from_str(&text).map_err(|e| Error(format!("not JSON: {e}")))?;
+            let Some(w) = json_path(&v, path)? else {
+                return Ok(None);
+            };
+            if let Some(st) = buckets {
+                return Ok(w.as_f64().map(|x| bucket(x, st)));
+            }
+            if *date_only {
+                return Ok(w
+                    .as_str()
+                    .and_then(|s| crate::time::parse(s.get(..10)?).map(|_| s[..10].to_string())));
+            }
+            Ok(Some(canonical(w)))
+        }
+    }
+}
+
+/// Paths like `.tag_name`, `.[0].commit.date`, `.items[2].name`, `.` for the root.
+pub fn json_path<'a>(
+    v: &'a serde_json::Value,
+    path: &str,
+) -> Result<Option<&'a serde_json::Value>> {
+    let rest = path
+        .strip_prefix('.')
+        .ok_or_else(|| Error(format!("path must start with .: {path}")))?;
+    let mut cur = v;
+    for seg in rest.split('.').filter(|s| !s.is_empty()) {
+        let (name, mut idx) = match seg.find('[') {
+            Some(i) => (&seg[..i], &seg[i..]),
+            None => (seg, ""),
+        };
+        if !name.is_empty() {
+            match cur.get(name) {
+                Some(n) => cur = n,
+                None => return Ok(None),
+            }
+        }
+        while let Some(r) = idx.strip_prefix('[') {
+            let end = r
+                .find(']')
+                .ok_or_else(|| Error(format!("missing ] in {path}")))?;
+            let i: usize = r[..end]
+                .parse()
+                .map_err(|_| Error(format!("invalid index in {path}")))?;
+            match cur.get(i) {
+                Some(n) => cur = n,
+                None => return Ok(None),
+            }
+            idx = &r[end + 1..];
+        }
+        if !idx.is_empty() {
+            return err(format!("invalid segment {seg} in {path}"));
+        }
+    }
+    Ok(Some(cur))
+}
+
+/// Maps a number to its interval, e.g. bounds 1000,5000 → "<1000", "1000..5000", ">=5000".
+pub fn bucket(x: f64, bounds: &[f64]) -> String {
+    let mut g = bounds.to_vec();
+    g.sort_by(f64::total_cmp);
+    match g.iter().position(|&b| x < b) {
+        Some(0) => format!("<{}", g[0]),
+        Some(i) => format!("{}..{}", g[i - 1], g[i]),
+        None => format!(">={}", g.last().copied().unwrap_or(f64::NAN)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn json(
+        path: &str,
+        buckets: Option<Vec<f64>>,
+        date_only: bool,
+        content: &str,
+    ) -> Option<String> {
+        extract(
+            &Extractor::Json {
+                path: path.into(),
+                buckets,
+                date_only,
+            },
+            content.as_bytes(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn extractors() {
+        let gh = r#"[{"commit":{"committer":{"date":"2026-10-20T08:15:00Z"}}}]"#;
+        assert_eq!(
+            json(".[0].commit.committer.date", None, true, gh).as_deref(),
+            Some("2026-10-20")
+        );
+        assert_eq!(
+            json(".tag_name", None, false, r#"{"tag_name":"v1.2"}"#).as_deref(),
+            Some("\"v1.2\"")
+        );
+        assert_eq!(
+            json(".a.b[1]", None, false, r#"{"a":{"b":[1,{"y":2,"x":1}]}}"#).as_deref(),
+            Some(r#"{"x":1,"y":2}"#)
+        );
+        assert_eq!(json(".missing", None, false, "{}"), None);
+        let st = Some(vec![5000.0, 1000.0, 20000.0]);
+        assert_eq!(
+            json(".n", st.clone(), false, r#"{"n":12345}"#).as_deref(),
+            Some("5000..20000")
+        );
+        assert_eq!(
+            json(".n", st.clone(), false, r#"{"n":12999}"#).as_deref(),
+            Some("5000..20000")
+        );
+        assert_eq!(
+            json(".n", st.clone(), false, r#"{"n":999}"#).as_deref(),
+            Some("<1000")
+        );
+        assert_eq!(
+            json(".n", st, false, r#"{"n":20000}"#).as_deref(),
+            Some(">=20000")
+        );
+        let z = Extractor::Quote {
+            text: "Hello   world".into(),
+        };
+        assert_eq!(
+            extract(&z, b"<p>Hello\n world</p>").unwrap().as_deref(),
+            Some("Hello world")
+        );
+        assert_eq!(extract(&z, b"Hello earth").unwrap(), None);
+    }
+}

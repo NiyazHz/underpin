@@ -1,4 +1,4 @@
-//! Akzeptanz v0.2b (docs/VORGABEN-v0.2b.md): SessionStart, Warnung, audit-Hooks, Ausgabe-Abgleich, init --claude.
+//! Acceptance v0.2b (docs/SPEC-v0.2b.md): SessionStart, warning, audit hooks, output matching, init --claude.
 
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// Kindprozess, der auch bei einem fehlgeschlagenen assert beendet wird (sonst bleiben serve/watch liegen).
-struct Kind(std::process::Child);
+/// Child process that is also killed when an assert fails (otherwise serve/watch keep running).
+struct Child(std::process::Child);
 
-impl Drop for Kind {
+impl Drop for Child {
     fn drop(&mut self) {
         let _ = self.0.kill();
         let _ = self.0.wait();
@@ -18,26 +18,26 @@ impl Drop for Kind {
 
 const BIN: &str = env!("CARGO_BIN_EXE_quipu");
 
-/// Läuft mit eigenem HOME und CLAUDE_CONFIG_DIR (nie die echten).
-struct Umgebung {
+/// Runs with its own HOME and CLAUDE_CONFIG_DIR (never the real ones).
+struct Env {
     _t: tempfile::TempDir,
     home: PathBuf,
-    konfig: PathBuf,
+    config: PathBuf,
 }
 
-impl Umgebung {
-    fn neu() -> Umgebung {
+impl Env {
+    fn new() -> Env {
         let t = tempfile::tempdir().unwrap();
         let home = t.path().join("home");
-        let konfig = t.path().join("claude-konfig");
+        let config = t.path().join("claude-config");
         std::fs::create_dir_all(home.join(".claude")).unwrap();
-        std::fs::create_dir_all(&konfig).unwrap();
+        std::fs::create_dir_all(&config).unwrap();
         std::fs::write(home.join(".claude/settings.json"), "{\"global\": true}\n").unwrap();
-        std::fs::write(konfig.join("settings.json"), "{\"konfig\": true}\n").unwrap();
-        Umgebung {
+        std::fs::write(config.join("settings.json"), "{\"config\": true}\n").unwrap();
+        Env {
             _t: t,
             home,
-            konfig,
+            config,
         }
     }
 
@@ -46,15 +46,15 @@ impl Umgebung {
         c.args(args)
             .current_dir(dir)
             .env("HOME", &self.home)
-            .env("CLAUDE_CONFIG_DIR", &self.konfig)
-            .env("QUIPU_AUTOR", "test")
-            .env_remove("QUIPU_JETZT")
-            .env_remove("QUIPU_ARCHIV")
+            .env("CLAUDE_CONFIG_DIR", &self.config)
+            .env("QUIPU_AUTHOR", "test")
+            .env_remove("QUIPU_NOW")
+            .env_remove("QUIPU_ARCHIVE")
             .env_remove("CLAUDE_CODE_SESSION_ID");
         c
     }
 
-    fn roh(&self, dir: &Path, args: &[&str], stdin: &str) -> (i32, String, String) {
+    fn raw(&self, dir: &Path, args: &[&str], stdin: &str) -> (i32, String, String) {
         let mut c = self
             .cmd(dir, args)
             .stdin(Stdio::piped())
@@ -72,7 +72,7 @@ impl Umgebung {
     }
 
     fn ok(&self, dir: &Path, args: &[&str]) -> String {
-        let (c, out, err) = self.roh(dir, args, "");
+        let (c, out, err) = self.raw(dir, args, "");
         assert_eq!(c, 0, "{args:?}: {out}{err}");
         out
     }
@@ -83,24 +83,24 @@ impl Umgebung {
         serde_json::from_str(self.ok(dir, &a).trim()).unwrap()
     }
 
-    fn buch(&self, name: &str) -> PathBuf {
+    fn ledger(&self, name: &str) -> PathBuf {
         let d = self.home.join(name);
         std::fs::create_dir_all(&d).unwrap();
         self.ok(&d, &["init"]);
         d
     }
 
-    fn globale_unveraendert(&self) {
+    fn global_unchanged(&self) {
         assert_eq!(
             std::fs::read_to_string(self.home.join(".claude/settings.json")).unwrap(),
             "{\"global\": true}\n"
         );
         assert_eq!(
-            std::fs::read_to_string(self.konfig.join("settings.json")).unwrap(),
-            "{\"konfig\": true}\n"
+            std::fs::read_to_string(self.config.join("settings.json")).unwrap(),
+            "{\"config\": true}\n"
         );
         let n = |p: &Path| std::fs::read_dir(p).unwrap().count();
-        assert_eq!((n(&self.home.join(".claude")), n(&self.konfig)), (1, 1));
+        assert_eq!((n(&self.home.join(".claude")), n(&self.config)), (1, 1));
     }
 }
 
@@ -112,13 +112,13 @@ fn log(d: &Path) -> Vec<u8> {
     std::fs::read(d.join(".quipu/log.jsonl")).unwrap()
 }
 
-fn farbe(u: &Umgebung, d: &Path, r: &str) -> String {
-    u.j(d, &["status", r])[0]["farbe"].as_str().unwrap().into()
+fn color(u: &Env, d: &Path, r: &str) -> String {
+    u.j(d, &["status", r])[0]["color"].as_str().unwrap().into()
 }
 
-fn sitzungsstart(u: &Umgebung, d: &Path) -> String {
+fn session_start(u: &Env, d: &Path) -> String {
     let p = json!({ "session_id": "s-1234567890", "cwd": d, "hook_event_name": "SessionStart", "source": "startup" });
-    let (c, out, err) = u.roh(d, &["hook"], &p.to_string());
+    let (c, out, err) = u.raw(d, &["hook"], &p.to_string());
     assert_eq!(c, 0, "{err}");
     if out.trim().is_empty() {
         return String::new();
@@ -131,27 +131,27 @@ fn sitzungsstart(u: &Umgebung, d: &Path) -> String {
         .into()
 }
 
-/// Buch mit grün (#1), rot/widerlegt (#3), grau (#5), storniert (#6), fällig (#7), gefährdet (#9).
-fn gemischtes_buch(u: &Umgebung) -> PathBuf {
-    let d = u.buch("gemischt");
-    std::fs::write(d.join("a.txt"), "eins").unwrap();
-    let gruen = nr(&u.j(&d, &["claim", "immer wahr"]));
-    u.ok(&d, &["run", &gruen, "--", "true"]);
-    let rot = nr(&u.j(&d, &["claim", "falsch belegt"]));
-    u.ok(&d, &["run", &rot, "--", "false"]);
-    u.j(&d, &["claim", "grau ohne Beleg"]);
-    let st = nr(&u.j(&d, &["claim", "zurückgezogen"]));
-    u.ok(&d, &["retract", &st, "--grund", "egal"]);
-    let f = nr(&u.j(&d, &["claim", "a.txt ist nicht leer"]));
+/// Ledger with green (#1), red/refuted (#3), grey (#5), retracted (#6), stale (#7), at-risk (#9).
+fn mixed_ledger(u: &Env) -> PathBuf {
+    let d = u.ledger("mixed");
+    std::fs::write(d.join("a.txt"), "one").unwrap();
+    let green = nr(&u.j(&d, &["claim", "always true"]));
+    u.ok(&d, &["run", &green, "--", "true"]);
+    let red = nr(&u.j(&d, &["claim", "backed wrongly"]));
+    u.ok(&d, &["run", &red, "--", "false"]);
+    u.j(&d, &["claim", "grey without evidence"]);
+    let st = nr(&u.j(&d, &["claim", "withdrawn"]));
+    u.ok(&d, &["retract", &st, "--reason", "whatever"]);
+    let f = nr(&u.j(&d, &["claim", "a.txt is not empty"]));
     u.ok(
         &d,
-        &["run", &f, "--dateien", "a.txt", "--", "test", "-s", "a.txt"],
+        &["run", &f, "--files", "a.txt", "--", "test", "-s", "a.txt"],
     );
-    let g = nr(&u.j(&d, &["claim", "folgt aus a.txt", "--auf", &f]));
-    u.ok(&d, &["derive", &g, "--regel", "folgt"]);
-    std::fs::write(d.join("a.txt"), "zwei").unwrap();
+    let g = nr(&u.j(&d, &["claim", "follows from a.txt", "--on", &f]));
+    u.ok(&d, &["derive", &g, "--rule", "follows"]);
+    std::fs::write(d.join("a.txt"), "two").unwrap();
     assert_eq!(
-        [&gruen, &rot, &st, &f, &g].map(|s| s.as_str()),
+        [&green, &red, &st, &f, &g].map(|s| s.as_str()),
         ["#1", "#3", "#6", "#7", "#9"]
     );
     d
@@ -160,115 +160,112 @@ fn gemischtes_buch(u: &Umgebung) -> PathBuf {
 // ---------- 1 SessionStart ----------
 
 #[test]
-fn sitzungsstart_zeigt_rote_faellige_gefaehrdete() {
-    let u = Umgebung::neu();
-    let d = gemischtes_buch(&u);
-    let t = sitzungsstart(&u, &d);
+fn session_start_shows_red_stale_at_risk() {
+    let u = Env::new();
+    let d = mixed_ledger(&u);
+    let t = session_start(&u, &d);
     let z: Vec<&str> = t.lines().collect();
     assert_eq!(z.len(), 5, "{t}");
     assert!(
-        z[0].starts_with("quipu: 1 widerlegt, 1 fällig, 1 gefährdet"),
+        z[0].starts_with("quipu: 1 refuted, 1 stale, 1 at-risk"),
         "{t}"
     );
-    assert!(z[1].starts_with("#3 rot [widerlegt]"), "{t}");
-    assert!(z[2].starts_with("#7 gelb [fällig]"), "{t}");
-    assert!(z[3].starts_with("#9 gelb [gefährdet]"), "{t}");
+    assert!(z[1].starts_with("#3 red [refuted]"), "{t}");
+    assert!(z[2].starts_with("#7 amber [stale]"), "{t}");
+    assert!(z[3].starts_with("#9 amber [at-risk]"), "{t}");
     assert!(
         z[4].contains("quipu why") && z[4].contains("quipu audit"),
         "{t}"
     );
-    assert!(!t.contains("grau ohne") && !t.contains("zurückgezogen") && !t.contains("immer wahr"));
+    assert!(!t.contains("grey without") && !t.contains("withdrawn") && !t.contains("always true"));
 }
 
 #[test]
-fn sitzungsstart_begrenzt_und_leer_wenn_gruen() {
-    let u = Umgebung::neu();
-    let d = u.buch("viele");
-    std::fs::write(d.join("a.txt"), "eins").unwrap();
-    u.ok(&d, &["claim", "Basis"]);
+fn session_start_limited_and_empty_when_green() {
+    let u = Env::new();
+    let d = u.ledger("many");
+    std::fs::write(d.join("a.txt"), "one").unwrap();
+    u.ok(&d, &["claim", "base"]);
     u.ok(
         &d,
-        &[
-            "run",
-            "#1",
-            "--dateien",
-            "a.txt",
-            "--",
-            "test",
-            "-s",
-            "a.txt",
-        ],
+        &["run", "#1", "--files", "a.txt", "--", "test", "-s", "a.txt"],
     );
-    let lang = "x".repeat(300);
+    let long = "x".repeat(300);
     for i in 0..100 {
         u.ok(
             &d,
-            &["claim", &format!("Folgerung {i} {lang}"), "--auf", "#1"],
+            &["claim", &format!("conclusion {i} {long}"), "--on", "#1"],
         );
     }
-    assert_eq!(sitzungsstart(&u, &d), "", "alles grau/grün: leer");
-    std::fs::write(d.join("a.txt"), "zwei").unwrap();
-    let t = sitzungsstart(&u, &d);
+    assert_eq!(session_start(&u, &d), "", "all grey/green: empty");
+    std::fs::write(d.join("a.txt"), "two").unwrap();
+    let t = session_start(&u, &d);
     assert!(t.lines().count() <= 15, "{t}");
-    assert!(t.chars().count() <= 2000, "{} Zeichen", t.chars().count());
     assert!(
-        t.contains("1 fällig, 100 gefährdet") && t.contains("… und 89 weitere"),
+        t.chars().count() <= 2000,
+        "{} characters",
+        t.chars().count()
+    );
+    assert!(
+        t.contains("1 stale, 100 at-risk") && t.contains("… and 89 more"),
         "{t}"
     );
 
-    let g = u.buch("gruen");
+    let g = u.ledger("green");
     u.ok(&g, &["claim", "x"]);
     u.ok(&g, &["run", "#1", "--", "true"]);
-    assert_eq!(sitzungsstart(&u, &g), "");
-    let leer = u.home.join("ohne-buch");
-    std::fs::create_dir_all(&leer).unwrap();
-    assert_eq!(sitzungsstart(&u, &leer), "");
+    assert_eq!(session_start(&u, &g), "");
+    let empty = u.home.join("no-ledger");
+    std::fs::create_dir_all(&empty).unwrap();
+    assert_eq!(session_start(&u, &empty), "");
 }
 
-// ---------- 2 Warnung ----------
+// ---------- 2 Warning ----------
 
 #[test]
-fn warnung_bei_wackeligen_grundlagen_cli() {
-    let u = Umgebung::neu();
-    let d = gemischtes_buch(&u);
-    let t = u.ok(&d, &["claim", "auf grün", "--auf", "#1"]);
-    assert!(!t.contains("WARNUNG"), "{t}");
-    let t = u.ok(&d, &["claim", "auf fällig", "--auf", "#7"]);
+fn warning_on_shaky_premises_cli() {
+    let u = Env::new();
+    let d = mixed_ledger(&u);
+    let t = u.ok(&d, &["claim", "on green", "--on", "#1"]);
+    assert!(!t.contains("WARNING"), "{t}");
+    let t = u.ok(&d, &["claim", "on stale", "--on", "#7"]);
     assert!(
-        t.starts_with("WARNUNG: baut auf nicht grünen Grundlagen auf"),
+        t.starts_with("WARNING: builds on premises that are not green"),
         "{t}"
     );
     assert!(
-        t.contains("#7") && t.contains("Dateien seit") && t.contains("Vorschlag: erst neu prüfen"),
+        t.contains("#7")
+            && t.contains("files changed since")
+            && t.contains("Suggestion: re-check first"),
         "{t}"
     );
-    assert!(t.contains("#12"), "trotzdem gebucht: {t}");
-    let v = u.j(&d, &["claim", "auf rot", "--auf", "#3"]);
-    assert!(v["warnung"]["grundlagen"][0]["nr"] == 3, "{v}");
+    assert!(t.contains("#12"), "recorded anyway: {t}");
+    let v = u.j(&d, &["claim", "on red", "--on", "#3"]);
+    assert!(v["warning"]["premises"][0]["nr"] == 3, "{v}");
 
-    let vorher = log(&d);
-    let (c, out, _) = u.roh(&d, &["claim", "streng", "--auf", "#3", "--streng"], "");
+    let before = log(&d);
+    let (c, out, _) = u.raw(&d, &["claim", "strict", "--on", "#3", "--strict"], "");
     assert_eq!(c, 2, "{out}");
     assert!(
-        out.contains("WARNUNG") && out.contains("nichts gebucht"),
+        out.contains("WARNING") && out.contains("nothing recorded"),
         "{out}"
     );
-    assert_eq!(log(&d), vorher);
+    assert_eq!(log(&d), before);
 
-    // derive prüft die Grundlagen der Aussage (#11 auf grün, #12 auf fällig, #13 auf rot)
-    let t = u.ok(&d, &["derive", "#12", "--regel", "r"]);
-    assert!(t.starts_with("WARNUNG"), "{t}");
-    let vorher = log(&d);
-    let (c, _, _) = u.roh(&d, &["derive", "#13", "--regel", "r", "--streng"], "");
+    // derive checks the premises of the claim (#11 on green, #12 on stale, #13 on red)
+    let t = u.ok(&d, &["derive", "#12", "--rule", "r"]);
+    assert!(t.starts_with("WARNING"), "{t}");
+    let before = log(&d);
+    let (c, _, _) = u.raw(&d, &["derive", "#13", "--rule", "r", "--strict"], "");
     assert_eq!(c, 2);
-    assert_eq!(log(&d), vorher);
-    let t = u.ok(&d, &["derive", "#11", "--regel", "r"]);
-    assert!(!t.contains("WARNUNG"), "auf grün: {t}");
+    assert_eq!(log(&d), before);
+    let t = u.ok(&d, &["derive", "#11", "--rule", "r"]);
+    assert!(!t.contains("WARNING"), "on green: {t}");
 }
 
-fn mcp(u: &Umgebung, d: &Path, aufrufe: &[(&str, Value)]) -> Vec<Value> {
+fn mcp(u: &Env, d: &Path, calls: &[(&str, Value)]) -> Vec<Value> {
     let meta = json!({ "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} });
-    let eingabe: String = aufrufe
+    let input: String = calls
         .iter()
         .enumerate()
         .map(|(i, (n, a))| {
@@ -277,7 +274,7 @@ fn mcp(u: &Umgebung, d: &Path, aufrufe: &[(&str, Value)]) -> Vec<Value> {
                 + "\n"
         })
         .collect();
-    let (c, out, err) = u.roh(d, &["mcp"], &eingabe);
+    let (c, out, err) = u.raw(d, &["mcp"], &input);
     assert_eq!(c, 0, "{err}");
     out.lines()
         .map(|l| serde_json::from_str::<Value>(l).unwrap()["result"].clone())
@@ -285,36 +282,36 @@ fn mcp(u: &Umgebung, d: &Path, aufrufe: &[(&str, Value)]) -> Vec<Value> {
 }
 
 #[test]
-fn warnung_ueber_mcp() {
-    let u = Umgebung::neu();
-    let d = gemischtes_buch(&u);
+fn warning_via_mcp() {
+    let u = Env::new();
+    let d = mixed_ledger(&u);
     let r = mcp(
         &u,
         &d,
-        &[("claim", json!({ "text": "über MCP", "auf": ["#7"] }))],
+        &[("claim", json!({ "text": "via MCP", "on": ["#7"] }))],
     );
     assert_eq!(r[0]["isError"], false);
     assert!(
         r[0]["content"][0]["text"]
             .as_str()
             .unwrap()
-            .starts_with("WARNUNG"),
+            .starts_with("WARNING"),
         "{}",
         r[0]
     );
-    assert!(r[0]["structuredContent"]["warnung"].is_object());
-    let vorher = log(&d);
+    assert!(r[0]["structuredContent"]["warning"].is_object());
+    let before = log(&d);
     let r = mcp(
         &u,
         &d,
         &[
             (
                 "claim",
-                json!({ "text": "streng", "auf": ["#7"], "streng": true }),
+                json!({ "text": "strict", "on": ["#7"], "strict": true }),
             ),
             (
                 "derive",
-                json!({ "aussage": "#9", "regel": "r", "streng": true }),
+                json!({ "claim": "#9", "rule": "r", "strict": true }),
             ),
         ],
     );
@@ -323,45 +320,45 @@ fn warnung_ueber_mcp() {
         (json!(true), json!(true)),
         "{r:?}"
     );
-    assert_eq!(log(&d), vorher);
+    assert_eq!(log(&d), before);
 }
 
-// ---------- 3 audit-Hooks ----------
+// ---------- 3 audit hooks ----------
 
 #[test]
-fn audit_nur_erlaubt_fuehrt_nichts_fremdes_aus() {
-    let u = Umgebung::neu();
-    let d = u.buch("erlaubt");
-    std::fs::write(d.join("a.txt"), "eins").unwrap();
+fn audit_allowed_only_runs_nothing_foreign() {
+    let u = Env::new();
+    let d = u.ledger("allowed");
+    std::fs::write(d.join("a.txt"), "one").unwrap();
     u.ok(&d, &["claim", "x"]);
     u.ok(
         &d,
         &[
             "run",
             "#1",
-            "--dateien",
+            "--files",
             "a.txt",
             "--",
             "sh",
             "-c",
-            "touch spur",
+            "touch trace",
         ],
     );
-    std::fs::remove_file(d.join("spur")).unwrap();
-    std::fs::write(d.join("a.txt"), "zwei").unwrap();
-    let v = u.j(&d, &["audit", "--nur-erlaubt"]);
-    assert_eq!(v["geprueft"], 0, "{v}");
+    std::fs::remove_file(d.join("trace")).unwrap();
+    std::fs::write(d.join("a.txt"), "two").unwrap();
+    let v = u.j(&d, &["audit", "--allowed-only"]);
+    assert_eq!(v["checked"], 0, "{v}");
     assert!(
-        v["belege"][0]["ergebnis"]
+        v["evidence"][0]["result"]
             .as_str()
             .unwrap()
-            .contains("--nur-erlaubt")
+            .contains("--allowed-only")
     );
-    assert!(!d.join("spur").exists());
-    // Beobachtete Form `sh -c X` wird mit den Wörtern von X verglichen
-    std::fs::write(d.join(".quipu/erlaubt"), "touch *\n").unwrap();
-    assert_eq!(u.j(&d, &["audit", "--nur-erlaubt"])["geprueft"], 1);
-    assert!(d.join("spur").exists());
+    assert!(!d.join("trace").exists());
+    // The observed form `sh -c X` is compared with the words of X
+    std::fs::write(d.join(".quipu/allow"), "touch *\n").unwrap();
+    assert_eq!(u.j(&d, &["audit", "--allowed-only"])["checked"], 1);
+    assert!(d.join("trace").exists());
 }
 
 fn git(d: &Path, args: &[&str]) -> (i32, String) {
@@ -377,7 +374,7 @@ fn git(d: &Path, args: &[&str]) -> (i32, String) {
         .args(args)
         .current_dir(d)
         .env("QUIPU", BIN)
-        .env("QUIPU_AUTOR", "test")
+        .env("QUIPU_AUTHOR", "test")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .stdin(Stdio::null())
@@ -389,28 +386,20 @@ fn git(d: &Path, args: &[&str]) -> (i32, String) {
     )
 }
 
-/// Git-Repo mit Buch in `projekt/`, ein Beleg prüft per Allowlist, ob wert.txt "30" enthält.
-fn git_projekt(u: &Umgebung) -> (PathBuf, PathBuf) {
+/// Git repository with a ledger in `project/`; one piece of evidence checks via allowlist whether value.txt contains "30".
+fn git_project(u: &Env) -> (PathBuf, PathBuf) {
     let repo = u.home.join("repo");
-    let d = repo.join("projekt");
+    let d = repo.join("project");
     std::fs::create_dir_all(&d).unwrap();
     assert_eq!(git(&repo, &["init", "-q"]).0, 0);
     u.ok(&d, &["init"]);
-    std::fs::write(d.join("wert.txt"), "30\n").unwrap();
-    std::fs::write(d.join("pruefe.sh"), "grep -qx 30 wert.txt\n").unwrap();
-    std::fs::write(d.join(".quipu/erlaubt"), "sh pruefe.sh\n").unwrap();
-    u.ok(&d, &["claim", "Grenze ist 30"]);
+    std::fs::write(d.join("value.txt"), "30\n").unwrap();
+    std::fs::write(d.join("check.sh"), "grep -qx 30 value.txt\n").unwrap();
+    std::fs::write(d.join(".quipu/allow"), "sh check.sh\n").unwrap();
+    u.ok(&d, &["claim", "the limit is 30"]);
     u.ok(
         &d,
-        &[
-            "run",
-            "#1",
-            "--dateien",
-            "wert.txt",
-            "--",
-            "sh",
-            "pruefe.sh",
-        ],
+        &["run", "#1", "--files", "value.txt", "--", "sh", "check.sh"],
     );
     assert_eq!(git(&repo, &["add", "-A"]).0, 0);
     assert_eq!(git(&repo, &["commit", "-qm", "start"]).0, 0);
@@ -418,15 +407,15 @@ fn git_projekt(u: &Umgebung) -> (PathBuf, PathBuf) {
 }
 
 #[test]
-fn install_git_legt_an_ersetzt_eigenen_laesst_fremden() {
-    let u = Umgebung::neu();
-    let (repo, d) = git_projekt(&u);
+fn install_git_creates_replaces_own_leaves_foreign() {
+    let u = Env::new();
+    let (repo, d) = git_project(&u);
     let hook = repo.join(".git/hooks/pre-commit");
     let t = u.ok(&d, &["hooks", "install-git"]);
-    assert!(t.contains("angelegt"), "{t}");
+    assert!(t.contains("created"), "{t}");
     let s = std::fs::read_to_string(&hook).unwrap();
     assert!(
-        s.contains("# quipu-pre-commit") && s.contains("'projekt'"),
+        s.contains("# quipu-pre-commit") && s.contains("'project'"),
         "{s}"
     );
     use std::os::unix::fs::PermissionsExt;
@@ -435,148 +424,151 @@ fn install_git_legt_an_ersetzt_eigenen_laesst_fremden() {
         0o111
     );
     assert!(
-        u.ok(&d, &["hooks", "install-git", "--blockieren"])
-            .contains("ersetzt")
+        u.ok(&d, &["hooks", "install-git", "--block"])
+            .contains("replaced")
     );
-    std::fs::write(&hook, "#!/bin/sh\necho fremd\n").unwrap();
-    let (c, _, err) = u.roh(&d, &["hooks", "install-git"], "");
+    std::fs::write(&hook, "#!/bin/sh\necho foreign\n").unwrap();
+    let (c, _, err) = u.raw(&d, &["hooks", "install-git"], "");
     assert_eq!(c, 1);
-    assert!(err.contains("nicht von quipu"), "{err}");
+    assert!(err.contains("not created by quipu"), "{err}");
     assert_eq!(
         std::fs::read_to_string(&hook).unwrap(),
-        "#!/bin/sh\necho fremd\n"
+        "#!/bin/sh\necho foreign\n"
     );
-    let ohne = u.home.join("kein-repo");
-    std::fs::create_dir_all(&ohne).unwrap();
-    u.ok(&ohne, &["init"]);
-    let (c, _, err) = u.roh(&ohne, &["hooks", "install-git"], "");
-    assert!(c == 1 && err.contains("kein Git-Repo"), "{err}");
+    let outside = u.home.join("no-repo");
+    std::fs::create_dir_all(&outside).unwrap();
+    u.ok(&outside, &["init"]);
+    let (c, _, err) = u.raw(&outside, &["hooks", "install-git"], "");
+    assert!(c == 1 && err.contains("no git repository"), "{err}");
 }
 
 #[test]
-fn pre_commit_meldet_und_blockiert_auf_wunsch() {
-    let u = Umgebung::neu();
-    let (repo, d) = git_projekt(&u);
+fn pre_commit_reports_and_blocks_on_request() {
+    let u = Env::new();
+    let (repo, d) = git_project(&u);
     u.ok(&d, &["hooks", "install-git"]);
-    std::fs::write(d.join("wert.txt"), "50\n").unwrap();
-    let (c, out) = git(&repo, &["commit", "-qam", "bruch, nur gemeldet"]);
+    std::fs::write(d.join("value.txt"), "50\n").unwrap();
+    let (c, out) = git(&repo, &["commit", "-qam", "break, only reported"]);
     assert_eq!(c, 0, "{out}");
     assert!(
-        out.contains("1 fehlgeschlagen") && out.contains("Commit läuft trotzdem"),
+        out.contains("1 failed") && out.contains("committing anyway"),
         "{out}"
     );
-    assert_eq!(farbe(&u, &d, "#1"), "rot");
+    assert_eq!(color(&u, &d, "#1"), "red");
 
-    u.ok(&d, &["hooks", "install-git", "--blockieren"]);
-    std::fs::write(d.join("wert.txt"), "51\n").unwrap();
-    let (c, out) = git(&repo, &["commit", "-qam", "bruch, blockiert"]);
+    u.ok(&d, &["hooks", "install-git", "--block"]);
+    std::fs::write(d.join("value.txt"), "51\n").unwrap();
+    let (c, out) = git(&repo, &["commit", "-qam", "break, blocked"]);
     assert_ne!(c, 0, "{out}");
-    assert!(out.contains("Commit abgebrochen"), "{out}");
+    assert!(out.contains("commit aborted"), "{out}");
     assert_eq!(git(&repo, &["log", "--oneline"]).1.lines().count(), 2);
 
-    std::fs::write(d.join("wert.txt"), "30\n").unwrap();
-    let (c, out) = git(&repo, &["commit", "-qam", "repariert"]);
+    std::fs::write(d.join("value.txt"), "30\n").unwrap();
+    let (c, out) = git(&repo, &["commit", "-qam", "repaired"]);
     assert_eq!(c, 0, "{out}");
-    assert_eq!(farbe(&u, &d, "#1"), "gruen");
+    assert_eq!(color(&u, &d, "#1"), "green");
 }
 
 #[test]
-fn watch_prueft_nach_dateiaenderung() {
-    let u = Umgebung::neu();
-    let (_repo, d) = git_projekt(&u);
-    let mut kind = Kind(
-        u.cmd(&d, &["watch", "--ruhe", "1s"])
+fn watch_checks_after_file_change() {
+    let u = Env::new();
+    let (_repo, d) = git_project(&u);
+    let mut child = Child(
+        u.cmd(&d, &["watch", "--settle", "1s"])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .unwrap(),
     );
-    let mut aus = BufReader::new(kind.0.stdout.take().unwrap());
-    let mut erste = String::new();
-    aus.read_line(&mut erste).unwrap();
-    assert!(erste.contains("1 Datei(en)"), "{erste}");
-    std::fs::write(d.join("wert.txt"), "50\n").unwrap();
+    let mut out = BufReader::new(child.0.stdout.take().unwrap());
+    let mut first = String::new();
+    out.read_line(&mut first).unwrap();
+    assert!(first.contains("1 file(s)"), "{first}");
+    std::fs::write(d.join("value.txt"), "50\n").unwrap();
     let start = Instant::now();
-    while farbe(&u, &d, "#1") != "rot" {
+    while color(&u, &d, "#1") != "red" {
         assert!(
             start.elapsed() < Duration::from_secs(15),
-            "watch hat nicht geprüft"
+            "watch did not check"
         );
         std::thread::sleep(Duration::from_millis(300));
     }
-    drop(kind);
+    drop(child);
     let mut rest = String::new();
-    let _ = aus.read_to_string(&mut rest);
+    let _ = out.read_to_string(&mut rest);
     assert!(
-        rest.contains("Änderung erkannt") && rest.contains("FEHL"),
+        rest.contains("change detected") && rest.contains("FAIL"),
         "{rest}"
     );
 }
 
-// ---------- 4 Ausgabe-Abgleich ----------
+// ---------- 4 Output matching ----------
 
 #[test]
-fn ausgabe_abgleich_faengt_was_der_exit_nicht_sieht() {
-    let u = Umgebung::neu();
-    let d = u.buch("ausgabe");
-    std::fs::write(d.join("wert.txt"), "Summe: 13.99\n").unwrap();
-    let befehl = ["--", "cat", "wert.txt"];
-    let mut nrn = vec![];
+fn output_matching_catches_what_the_exit_misses() {
+    let u = Env::new();
+    let d = u.ledger("output");
+    std::fs::write(d.join("value.txt"), "Total: 13.99\n").unwrap();
+    let command = ["--", "cat", "value.txt"];
+    let mut nrs = vec![];
     for (i, extra) in [
         vec![],
-        vec!["--ausgabe-enthaelt", "13.99"],
-        vec!["--ausgabe-regex", r"^Summe: 13\.99$"],
-        vec!["--ausgabe-gleich"],
+        vec!["--output-contains", "13.99"],
+        vec!["--output-regex", r"^Total: 13\.99$"],
+        vec!["--output-same"],
     ]
     .iter()
     .enumerate()
     {
-        let a = nr(&u.j(&d, &["claim", &format!("gibt 13.99 aus ({i})")]));
-        let mut args = vec!["run", a.as_str(), "--dateien", "wert.txt"];
+        let a = nr(&u.j(&d, &["claim", &format!("prints 13.99 ({i})")]));
+        let mut args = vec!["run", a.as_str(), "--files", "value.txt"];
         args.extend(extra.iter().copied());
-        args.extend(befehl);
+        args.extend(command);
         assert_eq!(u.j(&d, &args)["ok"], true);
-        nrn.push(a);
+        nrs.push(a);
     }
-    let w = u.ok(&d, &["why", &nrn[1]]);
-    assert!(!w.contains("enthält"), "grün: why zeigt nur Erfolg: {w}");
-    std::fs::write(d.join("wert.txt"), "Summe: 14.00\n").unwrap();
-    let v = u.j(&d, &["audit", "--ja"]);
+    let w = u.ok(&d, &["why", &nrs[1]]);
+    assert!(
+        !w.contains("output contains"),
+        "green: why only shows the success: {w}"
+    );
+    std::fs::write(d.join("value.txt"), "Total: 14.00\n").unwrap();
+    let v = u.j(&d, &["audit", "--yes"]);
     assert_eq!(
-        (v["geprueft"].clone(), v["fehlgeschlagen"].clone()),
+        (v["checked"].clone(), v["failed"].clone()),
         (json!(4), json!(3)),
         "{v}"
     );
-    let f: Vec<String> = nrn.iter().map(|n| farbe(&u, &d, n)).collect();
-    assert_eq!(f, ["gruen", "rot", "rot", "rot"]);
-    let w = u.ok(&d, &["why", &nrn[1]]);
+    let f: Vec<String> = nrs.iter().map(|n| color(&u, &d, n)).collect();
+    assert_eq!(f, ["green", "red", "red", "red"]);
+    let w = u.ok(&d, &["why", &nrs[1]]);
     assert!(
-        w.contains("FEHLGESCHLAGEN") && w.contains("Ausgabe enthält \"13.99\""),
+        w.contains("FAILED") && w.contains("output contains \"13.99\""),
         "{w}"
     );
-    let a = u.ok(&d, &["audit", "--alle", "--ja"]);
-    assert!(a.contains("FEHL: Ausgabe passt nicht"), "{a}");
+    let a = u.ok(&d, &["audit", "--all", "--yes"]);
+    assert!(a.contains("FAIL: output does not match"), "{a}");
 
-    // Erwartung trifft beim Buchen nicht zu: abgewiesen, nichts gebucht
-    let vorher = log(&d);
-    for extra in [["--ausgabe-enthaelt", "99.99"], ["--ausgabe-regex", "^13"]] {
+    // The expectation does not hold when recording: rejected, nothing recorded
+    let before = log(&d);
+    for extra in [["--output-contains", "99.99"], ["--output-regex", "^13"]] {
         let mut args = vec!["run", "#1"];
         args.extend(extra);
-        args.extend(befehl);
-        let (c, out, _) = u.roh(&d, &args, "");
+        args.extend(command);
+        let (c, out, _) = u.raw(&d, &args, "");
         assert_eq!(c, 2, "{out}");
-        assert!(out.contains("abgewiesen"));
+        assert!(out.contains("rejected"));
     }
-    let (c, _, err) = u.roh(&d, &["run", "#1", "--ausgabe-regex", "(", "--", "true"], "");
-    assert!(c == 1 && err.contains("--ausgabe-regex"), "{err}");
-    let (c, _, _) = u.roh(
+    let (c, _, err) = u.raw(&d, &["run", "#1", "--output-regex", "(", "--", "true"], "");
+    assert!(c == 1 && err.contains("--output-regex"), "{err}");
+    let (c, _, _) = u.raw(
         &d,
         &[
             "run",
             "#1",
-            "--ausgabe-gleich",
-            "--ausgabe-enthaelt",
+            "--output-same",
+            "--output-contains",
             "x",
             "--",
             "true",
@@ -584,43 +576,43 @@ fn ausgabe_abgleich_faengt_was_der_exit_nicht_sieht() {
         "",
     );
     assert_eq!(c, 1);
-    assert_eq!(log(&d), vorher);
+    assert_eq!(log(&d), before);
 }
 
 #[test]
-fn objekte_ohne_erwartung_behalten_ihr_format() {
-    use quipu_ledger::model::{Exit, Herkunft, Nutzlast, Objekt, kanonisch};
-    let o = Objekt::Beleg {
-        aussage: "a".repeat(64),
-        nutzlast: Nutzlast::Befehl {
+fn objects_without_expectation_keep_their_format() {
+    use quipu_ledger::model::{Exit, Object, Origin, Payload, canonical};
+    let o = Object::Evidence {
+        claim: "a".repeat(64),
+        payload: Payload::Command {
             argv: vec!["true".into()],
             cwd: ".".into(),
-            erwarteter_exit: Exit::Code(0),
-            dateien: vec![],
-            ausgabe: None,
+            expected_exit: Exit::Code(0),
+            files: vec![],
+            output: None,
         },
-        verfall: "ttl:7d".into(),
-        pruefmittel_von: Herkunft::Unbekannt,
+        expiry: "ttl:7d".into(),
+        checker: Origin::Unknown,
     };
-    // Format wie in v0.1 (Schlüssel sortiert, kein Feld `ausgabe`)
-    let erwartet = format!(
-        r#"{{"argv":["true"],"aussage":"{}","cwd":".","erwarteter_exit":{{"code":0}},"objekt":"beleg","pruefmittel_von":"unbekannt","typ":"befehl","verfall":"ttl:7d"}}"#,
+    // Same format as without output matching (keys sorted, no field `output`)
+    let expected = format!(
+        r#"{{"argv":["true"],"checker":"unknown","claim":"{}","cwd":".","expected_exit":{{"code":0}},"expiry":"ttl:7d","object":"evidence","type":"command"}}"#,
         "a".repeat(64)
     );
-    assert_eq!(kanonisch(&o), erwartet);
+    assert_eq!(canonical(&o), expected);
 }
 
-fn bash_hook(u: &Umgebung, d: &Path, befehl: &str, stdout: &str) {
+fn bash_hook(u: &Env, d: &Path, command: &str, stdout: &str) {
     let p = json!({ "session_id": "s-1234567890", "cwd": d, "hook_event_name": "PostToolUse", "tool_name": "Bash",
-        "tool_input": { "command": befehl }, "tool_response": { "stdout": stdout, "stderr": "", "interrupted": false } });
-    assert_eq!(u.roh(d, &["hook"], &p.to_string()).0, 0);
+        "tool_input": { "command": command }, "tool_response": { "stdout": stdout, "stderr": "", "interrupted": false } });
+    assert_eq!(u.raw(d, &["hook"], &p.to_string()).0, 0);
 }
 
-fn alle_dateien(d: &Path) -> Vec<PathBuf> {
+fn all_files(d: &Path) -> Vec<PathBuf> {
     let mut v = vec![];
     for e in std::fs::read_dir(d).unwrap().flatten() {
         if e.file_type().unwrap().is_dir() {
-            v.extend(alle_dateien(&e.path()));
+            v.extend(all_files(&e.path()));
         } else {
             v.push(e.path());
         }
@@ -629,121 +621,121 @@ fn alle_dateien(d: &Path) -> Vec<PathBuf> {
 }
 
 #[test]
-fn attach_ohne_zustimmung_kein_zwischenspeicher() {
-    let u = Umgebung::neu();
-    let d = u.buch("ohne-zustimmung");
-    bash_hook(&u, &d, "python -m kasse 19.99 30", "13.99\n");
+fn attach_without_consent_no_cache() {
+    let u = Env::new();
+    let d = u.ledger("no-consent");
+    bash_hook(&u, &d, "python -m checkout 19.99 30", "13.99\n");
     assert!(
         !d.join(".quipu/cache").exists(),
-        "ohne Zustimmung nichts abgelegt"
+        "nothing stored without consent"
     );
-    u.ok(&d, &["claim", "gibt 13.99 aus"]);
-    let (c, out, _) = u.roh(
+    u.ok(&d, &["claim", "prints 13.99"]);
+    let (c, out, _) = u.raw(
         &d,
-        &["attach", "@1", "#1", "--ausgabe-enthaelt", "13.99"],
+        &["attach", "@1", "#1", "--output-contains", "13.99"],
         "",
     );
     assert_eq!(c, 2, "{out}");
     assert!(out.contains("quipu run"), "{out}");
-    // Hash steht im Log: --ausgabe-gleich geht ohne Zwischenspeicher
+    // The hash is in the log: --output-same works without the cache
     assert_eq!(
-        u.j(&d, &["attach", "@1", "#1", "--ausgabe-gleich"])["ok"],
+        u.j(&d, &["attach", "@1", "#1", "--output-same"])["ok"],
         true
     );
 }
 
 #[test]
-fn attach_mit_zustimmung_rechte_und_leeren() {
+fn attach_with_consent_permissions_and_clear() {
     use std::os::unix::fs::PermissionsExt;
-    let u = Umgebung::neu();
-    let d = u.home.join("mit-zustimmung");
+    let u = Env::new();
+    let d = u.home.join("with-consent");
     std::fs::create_dir_all(&d).unwrap();
-    u.ok(&d, &["init", "--claude", "--ausgaben-merken", "--ja"]);
-    bash_hook(&u, &d, "python -m kasse 19.99 30", "13.99\n");
-    let c = d.join(".quipu/cache/ausgaben");
-    let dateien: Vec<PathBuf> = std::fs::read_dir(&c)
+    u.ok(&d, &["init", "--claude", "--keep-outputs", "--yes"]);
+    bash_hook(&u, &d, "python -m checkout 19.99 30", "13.99\n");
+    let c = d.join(".quipu/cache/outputs");
+    let files: Vec<PathBuf> = std::fs::read_dir(&c)
         .unwrap()
         .map(|e| e.unwrap().path())
         .collect();
-    assert_eq!(dateien.len(), 1);
-    let modus = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    assert_eq!(files.len(), 1);
+    let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
     assert_eq!(
-        (modus(&dateien[0]), modus(&c), modus(c.parent().unwrap())),
+        (mode(&files[0]), mode(&c), mode(c.parent().unwrap())),
         (0o600, 0o700, 0o700)
     );
     assert_eq!(
         std::fs::read_to_string(d.join(".quipu/cache/.gitignore")).unwrap(),
         "*\n"
     );
-    u.ok(&d, &["claim", "gibt 13.99 aus"]);
-    let (code, out, _) = u.roh(
+    u.ok(&d, &["claim", "prints 13.99"]);
+    let (code, out, _) = u.raw(
         &d,
-        &["attach", "@1", "#1", "--ausgabe-enthaelt", "14.00"],
+        &["attach", "@1", "#1", "--output-contains", "14.00"],
         "",
     );
     assert_eq!(code, 2, "{out}");
-    let v = u.j(&d, &["attach", "@1", "#1", "--ausgabe-regex", r"^13\.99$"]);
+    let v = u.j(&d, &["attach", "@1", "#1", "--output-regex", r"^13\.99$"]);
     assert_eq!(v["ok"], true, "{v}");
     assert_eq!(u.ok(&d, &["fsck"]).trim(), "ok");
-    assert!(u.ok(&d, &["cache", "leeren"]).contains("1 abgelegte"));
+    assert!(u.ok(&d, &["cache", "clear"]).contains("1 stored"));
     assert_eq!(std::fs::read_dir(&c).unwrap().count(), 0);
-    // Fehlgeschlagene Beobachtung: Hash nicht vergleichbar
+    // Failed observation: hash not comparable
     let p = json!({ "session_id": "s-1", "cwd": &d, "hook_event_name": "PostToolUseFailure", "tool_name": "Bash",
         "tool_input": { "command": "false" }, "error": "Exit code 1\n" });
-    u.roh(&d, &["hook"], &p.to_string());
-    let (code, out, _) = u.roh(
+    u.raw(&d, &["hook"], &p.to_string());
+    let (code, out, _) = u.raw(
         &d,
-        &["attach", "@2", "#1", "--exit", "1", "--ausgabe-gleich"],
+        &["attach", "@2", "#1", "--exit", "1", "--output-same"],
         "",
     );
-    assert!(code == 2 && out.contains("nicht vergleichbar"), "{out}");
+    assert!(code == 2 && out.contains("not comparable"), "{out}");
 }
 
-const GEHEIM: &str = "xyz-4711-geheim";
+const SECRET: &str = "xyz-4711-secret";
 
 #[test]
-fn zwischenspeicher_nie_ueber_serve_oder_mcp() {
-    let u = Umgebung::neu();
-    let d = u.home.join("geheim");
+fn cache_never_via_serve_or_mcp() {
+    let u = Env::new();
+    let d = u.home.join("secret");
     std::fs::create_dir_all(&d).unwrap();
-    u.ok(&d, &["init", "--claude", "--ausgaben-merken", "--ja"]);
-    bash_hook(&u, &d, "cat token.txt", &format!("TOKEN={GEHEIM}\n"));
-    u.ok(&d, &["claim", "Token ist gesetzt"]);
-    u.ok(&d, &["attach", "@1", "#1", "--ausgabe-regex", "^TOKEN="]);
-    let cache = alle_dateien(&d.join(".quipu/cache/ausgaben"));
-    assert!(std::fs::read_to_string(&cache[0]).unwrap().contains(GEHEIM));
+    u.ok(&d, &["init", "--claude", "--keep-outputs", "--yes"]);
+    bash_hook(&u, &d, "cat token.txt", &format!("TOKEN={SECRET}\n"));
+    u.ok(&d, &["claim", "the token is set"]);
+    u.ok(&d, &["attach", "@1", "#1", "--output-regex", "^TOKEN="]);
+    let cache = all_files(&d.join(".quipu/cache/outputs"));
+    assert!(std::fs::read_to_string(&cache[0]).unwrap().contains(SECRET));
     let hash = cache[0].file_name().unwrap().to_string_lossy().to_string();
 
-    // MCP: alle Werkzeuge
+    // MCP: all tools
     let r = mcp(
         &u,
         &d,
         &[
             ("status", json!({})),
-            ("why", json!({ "aussage": "#1" })),
-            ("beobachtungen", json!({})),
-            ("claim", json!({ "text": "weiter", "auf": ["#1"] })),
-            ("derive", json!({ "aussage": "#3", "regel": "r" })),
+            ("why", json!({ "claim": "#1" })),
+            ("observations", json!({})),
+            ("claim", json!({ "text": "further", "on": ["#1"] })),
+            ("derive", json!({ "claim": "#3", "rule": "r" })),
             (
                 "attach",
-                json!({ "beobachtung": "@1", "aussage": "#1", "ausgabe_regex": "^TOKEN=" }),
+                json!({ "observation": "@1", "claim": "#1", "output_regex": "^TOKEN=" }),
             ),
             (
                 "attach",
-                json!({ "beobachtung": "@1", "aussage": "#1", "ausgabe_enthaelt": "nicht da" }),
+                json!({ "observation": "@1", "claim": "#1", "output_contains": "not there" }),
             ),
             (
                 "cite",
-                json!({ "aussage": "#1", "url": "file:///x", "zitat": "x" }),
+                json!({ "claim": "#1", "url": "file:///x", "quote": "x" }),
             ),
-            ("retract", json!({ "objekt": "#3", "grund": "test" })),
+            ("retract", json!({ "object": "#3", "reason": "test" })),
         ],
     );
     assert_eq!(r.len(), 9);
     for x in &r {
         assert!(
-            !x.to_string().contains(GEHEIM),
-            "MCP liefert Geheimnis: {x}"
+            !x.to_string().contains(SECRET),
+            "MCP returns the secret: {x}"
         );
     }
     for args in [
@@ -753,176 +745,176 @@ fn zwischenspeicher_nie_ueber_serve_oder_mcp() {
         vec!["graph", "--html"],
         vec!["--json", "log"],
     ] {
-        assert!(!u.ok(&d, &args).contains(GEHEIM), "{args:?}");
+        assert!(!u.ok(&d, &args).contains(SECRET), "{args:?}");
     }
 
-    // serve: alle Endpunkte und Pfade zum Zwischenspeicher
-    let mut kind = Kind(
+    // serve: all endpoints and paths to the cache
+    let mut child = Child(
         u.cmd(&d, &["serve", "--port", "0"])
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .unwrap(),
     );
-    let mut zeile = String::new();
-    BufReader::new(kind.0.stdout.take().unwrap())
-        .read_line(&mut zeile)
+    let mut line = String::new();
+    BufReader::new(child.0.stdout.take().unwrap())
+        .read_line(&mut line)
         .unwrap();
-    let port: u16 = zeile
+    let port: u16 = line
         .split("127.0.0.1:")
         .nth(1)
         .and_then(|r| r.split('/').next())
         .and_then(|p| p.parse().ok())
-        .unwrap_or_else(|| panic!("Port nicht gefunden: {zeile}"));
-    let get = |pfad: &str| {
+        .unwrap_or_else(|| panic!("port not found: {line}"));
+    let get = |path: &str| {
         let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
         s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
         write!(
             s,
-            "GET {pfad} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+            "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
         )
         .unwrap();
-        let mut roh = vec![];
-        s.read_to_end(&mut roh).unwrap();
-        String::from_utf8_lossy(&roh).to_string()
+        let mut raw = vec![];
+        s.read_to_end(&mut raw).unwrap();
+        String::from_utf8_lossy(&raw).to_string()
     };
     let graph: Value =
         serde_json::from_str(get("/api/graph").split_once("\r\n\r\n").unwrap().1).unwrap();
-    let mut pfade: Vec<String> = [
+    let mut paths: Vec<String> = [
         "/api/graph",
-        "/api/graph?gruppe=quelle",
-        "/api/log?ab=0",
-        "/api/zeitleiste",
+        "/api/graph?group=source",
+        "/api/log?from=0",
+        "/api/timeline",
     ]
     .map(String::from)
     .to_vec();
-    for id in graph["knoten"]["hash"].as_array().unwrap() {
+    for id in graph["nodes"]["hash"].as_array().unwrap() {
         let id = id.as_str().unwrap();
-        pfade.push(format!("/api/knoten?id={id}"));
-        pfade.push(format!("/api/fokus?id={id}&tiefe=3"));
+        paths.push(format!("/api/node?id={id}"));
+        paths.push(format!("/api/focus?id={id}&depth=3"));
     }
     for p in [
-        format!("/.quipu/cache/ausgaben/{hash}"),
-        format!("/../.quipu/cache/ausgaben/{hash}"),
-        format!("/%2e%2e/.quipu/cache/ausgaben/{hash}"),
-        format!("/cache/ausgaben/{hash}"),
+        format!("/.quipu/cache/outputs/{hash}"),
+        format!("/../.quipu/cache/outputs/{hash}"),
+        format!("/%2e%2e/.quipu/cache/outputs/{hash}"),
+        format!("/cache/outputs/{hash}"),
         format!("/{hash}"),
     ] {
-        pfade.push(p);
+        paths.push(p);
     }
-    assert!(pfade.len() > 8);
-    let mut antworten_200 = 0;
-    for p in &pfade {
+    assert!(paths.len() > 8);
+    let mut answers_200 = 0;
+    for p in &paths {
         let r = get(p);
-        assert!(!r.contains(GEHEIM), "serve liefert Geheimnis unter {p}");
-        antworten_200 += r.starts_with("HTTP/1.1 200") as usize;
+        assert!(!r.contains(SECRET), "serve returns the secret at {p}");
+        answers_200 += r.starts_with("HTTP/1.1 200") as usize;
     }
-    // Die API-Pfade antworten wirklich (der Test ist nicht leer); die Cache-Pfade liefern nur die Oberfläche oder 404
+    // The API paths really answer (the test is not empty); the cache paths only return the UI or 404
     assert!(
-        antworten_200 >= pfade.len() - 5,
-        "{antworten_200} von {}",
-        pfade.len()
+        answers_200 >= paths.len() - 5,
+        "{answers_200} of {}",
+        paths.len()
     );
 }
 
 // ---------- 5 init --claude ----------
 
-fn lies(p: &Path) -> Value {
+fn read(p: &Path) -> Value {
     serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
 }
 
 #[test]
-fn init_claude_fuehrt_zusammen_und_fasst_global_nie_an() {
-    let u = Umgebung::neu();
-    let d = u.home.join("projekt");
+fn init_claude_merges_and_never_touches_global() {
+    let u = Env::new();
+    let d = u.home.join("project");
     std::fs::create_dir_all(d.join(".claude")).unwrap();
-    let alt_settings = r#"{"permissions":{"allow":["Read"]},"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo fremd"}]}]}}"#;
-    let alt_mcp = r#"{"mcpServers":{"anderer":{"command":"x"}}}"#;
-    std::fs::write(d.join(".claude/settings.json"), alt_settings).unwrap();
-    std::fs::write(d.join(".mcp.json"), alt_mcp).unwrap();
+    let old_settings = r#"{"permissions":{"allow":["Read"]},"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo foreign"}]}]}}"#;
+    let old_mcp = r#"{"mcpServers":{"other":{"command":"x"}}}"#;
+    std::fs::write(d.join(".claude/settings.json"), old_settings).unwrap();
+    std::fs::write(d.join(".mcp.json"), old_mcp).unwrap();
 
     let t = u.ok(&d, &["init", "--claude"]);
     assert!(
-        t.contains("Nichts geschrieben") && t.contains("+ ") && t.contains("SessionStart"),
+        t.contains("Nothing written") && t.contains("+ ") && t.contains("SessionStart"),
         "{t}"
     );
     assert!(!d.join(".quipu").exists());
     assert_eq!(
         std::fs::read_to_string(d.join(".claude/settings.json")).unwrap(),
-        alt_settings
+        old_settings
     );
     assert_eq!(
         std::fs::read_to_string(d.join(".mcp.json")).unwrap(),
-        alt_mcp
+        old_mcp
     );
 
-    u.ok(&d, &["init", "--claude", "--ja"]);
-    assert!(d.join(".quipu/konfig.json").exists());
-    let s = lies(&d.join(".claude/settings.json"));
+    u.ok(&d, &["init", "--claude", "--yes"]);
+    assert!(d.join(".quipu/config.json").exists());
+    let s = read(&d.join(".claude/settings.json"));
     assert_eq!(s["permissions"]["allow"], json!(["Read"]));
-    assert_eq!(s["hooks"]["Stop"][0]["hooks"][0]["command"], "echo fremd");
+    assert_eq!(s["hooks"]["Stop"][0]["hooks"][0]["command"], "echo foreign");
     assert_eq!(s["hooks"]["Stop"][1]["hooks"][0]["command"], "quipu hook");
     for e in ["SessionStart", "PostToolUse", "PostToolUseFailure"] {
         assert_eq!(s["hooks"][e][0]["hooks"][0]["command"], "quipu hook", "{e}");
     }
     assert_eq!(s["hooks"]["PostToolUse"][0]["matcher"], "Bash");
     assert!(s["hooks"]["SessionStart"][0].get("matcher").is_none());
-    let m = lies(&d.join(".mcp.json"));
-    assert_eq!(m["mcpServers"]["anderer"]["command"], "x");
+    let m = read(&d.join(".mcp.json"));
+    assert_eq!(m["mcpServers"]["other"]["command"], "x");
     assert_eq!(
         m["mcpServers"]["quipu"],
         json!({ "type": "stdio", "command": "quipu", "args": ["mcp"] })
     );
     assert!(
-        !lies(&d.join(".quipu/konfig.json"))
+        !read(&d.join(".quipu/config.json"))
             .as_object()
             .unwrap()
-            .contains_key("ausgaben_merken")
+            .contains_key("keep_outputs")
     );
 
-    let vorher = (
+    let before = (
         std::fs::read(d.join(".claude/settings.json")).unwrap(),
         std::fs::read(d.join(".mcp.json")).unwrap(),
         log(&d),
     );
-    let t = u.ok(&d, &["init", "--claude", "--ja"]);
-    assert!(t.contains("nichts zu tun"), "{t}");
+    let t = u.ok(&d, &["init", "--claude", "--yes"]);
+    assert!(t.contains("nothing to do"), "{t}");
     assert_eq!(
-        vorher,
+        before,
         (
             std::fs::read(d.join(".claude/settings.json")).unwrap(),
             std::fs::read(d.join(".mcp.json")).unwrap(),
             log(&d)
         )
     );
-    // --absolut trägt diese Binary ein, aber nur, wo noch nichts steht
-    let neu = u.home.join("absolut");
-    std::fs::create_dir_all(&neu).unwrap();
-    u.ok(&neu, &["init", "--claude", "--absolut", "--ja"]);
+    // --absolute registers this binary, but only where nothing is set yet
+    let new = u.home.join("absolute");
+    std::fs::create_dir_all(&new).unwrap();
+    u.ok(&new, &["init", "--claude", "--absolute", "--yes"]);
     let bin = std::fs::canonicalize(BIN).unwrap();
     assert_eq!(
-        lies(&neu.join(".mcp.json"))["mcpServers"]["quipu"]["command"],
+        read(&new.join(".mcp.json"))["mcpServers"]["quipu"]["command"],
         json!(bin)
     );
-    u.globale_unveraendert();
+    u.global_unchanged();
 }
 
 #[test]
-fn init_claude_weist_globale_ziele_ab() {
-    let u = Umgebung::neu();
-    // Wurzel = HOME
-    let (c, _, err) = u.roh(&u.home, &["init", "--claude", "--ja"], "");
+fn init_claude_rejects_global_targets() {
+    let u = Env::new();
+    // root = HOME
+    let (c, _, err) = u.raw(&u.home, &["init", "--claude", "--yes"], "");
     assert!(c == 1 && err.contains("$HOME"), "{err}");
     assert!(!u.home.join(".quipu").exists() && !u.home.join(".mcp.json").exists());
-    // Wurzel in ~/.claude
-    let innen = u.home.join(".claude/projekt");
-    std::fs::create_dir_all(&innen).unwrap();
-    let (c, _, err) = u.roh(&innen, &["init", "--claude", "--ja"], "");
-    assert!(c == 1 && err.contains("globalen"), "{err}");
-    std::fs::remove_dir(&innen).unwrap();
-    // .claude des Projekts ist CLAUDE_CONFIG_DIR
-    let p = u.konfig.parent().unwrap().to_path_buf();
-    let mut c = u.cmd(&p, &["init", "--claude", "--ja"]);
+    // root inside ~/.claude
+    let inside = u.home.join(".claude/project");
+    std::fs::create_dir_all(&inside).unwrap();
+    let (c, _, err) = u.raw(&inside, &["init", "--claude", "--yes"], "");
+    assert!(c == 1 && err.contains("global"), "{err}");
+    std::fs::remove_dir(&inside).unwrap();
+    // the project's .claude is CLAUDE_CONFIG_DIR
+    let p = u.config.parent().unwrap().to_path_buf();
+    let mut c = u.cmd(&p, &["init", "--claude", "--yes"]);
     c.env("CLAUDE_CONFIG_DIR", p.join(".claude"));
     std::fs::create_dir_all(p.join(".claude")).unwrap();
     let o = c.output().unwrap();
@@ -933,18 +925,18 @@ fn init_claude_weist_globale_ziele_ab() {
         String::from_utf8_lossy(&o.stderr)
     );
     assert_eq!(std::fs::read_dir(p.join(".claude")).unwrap().count(), 0);
-    // .claude ist ein Verweis auf die globale Konfiguration
-    let v = u.home.join("verweis");
+    // .claude is a link to the global configuration
+    let v = u.home.join("link");
     std::fs::create_dir_all(&v).unwrap();
     std::os::unix::fs::symlink(u.home.join(".claude"), v.join(".claude")).unwrap();
-    let (c, _, err) = u.roh(&v, &["init", "--claude", "--ja"], "");
-    assert!(c == 1 && err.contains("globalen"), "{err}");
-    // ungültiges JSON: nichts geschrieben
-    let k = u.home.join("kaputt");
+    let (c, _, err) = u.raw(&v, &["init", "--claude", "--yes"], "");
+    assert!(c == 1 && err.contains("global"), "{err}");
+    // invalid JSON: nothing written
+    let k = u.home.join("broken");
     std::fs::create_dir_all(&k).unwrap();
-    std::fs::write(k.join(".mcp.json"), "{kaputt").unwrap();
-    let (c, _, err) = u.roh(&k, &["init", "--claude", "--ja"], "");
-    assert!(c == 1 && err.contains("kein gültiges JSON"), "{err}");
+    std::fs::write(k.join(".mcp.json"), "{broken").unwrap();
+    let (c, _, err) = u.raw(&k, &["init", "--claude", "--yes"], "");
+    assert!(c == 1 && err.contains("not valid JSON"), "{err}");
     assert!(!k.join(".quipu").exists() && !k.join(".claude").exists());
-    u.globale_unveraendert();
+    u.global_unchanged();
 }

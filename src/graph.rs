@@ -1,26 +1,26 @@
-//! Graph-Ansicht: DOT und eine eigenständige HTML-Datei (Cytoscape.js eingebettet, kein Netzzugriff).
-//! Kanten zeigen von der Grundlage zur Aussage, die auf ihr beruht.
+//! Graph view: DOT and a self-contained HTML file (Cytoscape.js embedded, no network access).
+//! Edges point from the premise to the claim that depends on it.
 
-use crate::eval::{Farbe, Zustand};
-use crate::model::{Hash, Objekt};
-use crate::ops::{gruende, text_von};
-use crate::store::Buch;
-use crate::verfall::Verfall;
+use crate::eval::{Color, State};
+use crate::expiry::Expiry;
+use crate::model::{Hash, Object};
+use crate::ops::{reasons, text_of};
+use crate::store::Ledger;
 use serde_json::json;
 use std::collections::HashMap;
 
 const CYTOSCAPE: &str = include_str!("../vendor/cytoscape/cytoscape-3.30.2.min.js");
 
-pub fn farbwert(f: Farbe) -> &'static str {
+pub fn color_value(f: Color) -> &'static str {
     match f {
-        Farbe::Gruen => "#2e7d32",
-        Farbe::Gelb => "#f9a825",
-        Farbe::Grau => "#9e9e9e",
-        Farbe::Rot => "#c62828",
+        Color::Green => "#2e7d32",
+        Color::Amber => "#f9a825",
+        Color::Grey => "#9e9e9e",
+        Color::Red => "#c62828",
     }
 }
 
-fn kurz(t: &str, n: usize) -> String {
+fn short(t: &str, n: usize) -> String {
     if t.chars().count() <= n {
         t.to_string()
     } else {
@@ -28,21 +28,21 @@ fn kurz(t: &str, n: usize) -> String {
     }
 }
 
-/// Aussagen in Buchungsreihenfolge mit ihren Grundlagen
-fn knoten<'a>(b: &'a Buch, z: &HashMap<Hash, Zustand>) -> Vec<(&'a Hash, &'a Vec<Hash>)> {
+/// Claims in record order with their premises
+fn nodes<'a>(b: &'a Ledger, z: &HashMap<Hash, State>) -> Vec<(&'a Hash, &'a Vec<Hash>)> {
     let mut v: Vec<(&Hash, &Vec<Hash>)> = b
-        .objekte
+        .objects
         .iter()
         .filter_map(|(h, o)| match o {
-            Objekt::Aussage { beruht_auf, .. } if z.contains_key(h) => Some((h, beruht_auf)),
+            Object::Claim { depends_on, .. } if z.contains_key(h) => Some((h, depends_on)),
             _ => None,
         })
         .collect();
-    v.sort_by_key(|(h, _)| b.nummer(h));
+    v.sort_by_key(|(h, _)| b.number(h));
     v
 }
 
-pub fn dot(b: &Buch, z: &HashMap<Hash, Zustand>) -> String {
+pub fn dot(b: &Ledger, z: &HashMap<Hash, State>) -> String {
     let esc = |s: &str| {
         s.replace('\\', "\\\\")
             .replace('"', "\\\"")
@@ -51,20 +51,20 @@ pub fn dot(b: &Buch, z: &HashMap<Hash, Zustand>) -> String {
     let mut s = String::from(
         "digraph quipu {\n  rankdir=LR;\n  node [shape=box, style=\"rounded,filled\", fontname=\"sans-serif\", fontcolor=\"white\"];\n",
     );
-    for (h, grundlagen) in knoten(b, z) {
+    for (h, premises) in nodes(b, z) {
         let zs = z[h];
         let label = format!(
             "#{} {}\\n[{}]",
-            b.nummer(h).unwrap_or(0),
-            esc(&kurz(&text_von(b, h), 50)),
-            zs.beschreibung()
+            b.number(h).unwrap_or(0),
+            esc(&short(&text_of(b, h), 50)),
+            zs.describe()
         );
         s.push_str(&format!(
             "  \"{}\" [label=\"{label}\", fillcolor=\"{}\"];\n",
             &h[..12],
-            farbwert(zs.farbe())
+            color_value(zs.color())
         ));
-        for g in grundlagen {
+        for g in premises {
             s.push_str(&format!("  \"{}\" -> \"{}\";\n", &g[..12], &h[..12]));
         }
     }
@@ -72,80 +72,74 @@ pub fn dot(b: &Buch, z: &HashMap<Hash, Zustand>) -> String {
     s
 }
 
-pub fn html(b: &Buch, z: &HashMap<Hash, Zustand>, vf: &Verfall) -> String {
-    let mut elemente = vec![];
-    let mut zaehler: HashMap<&str, usize> = HashMap::new();
-    for (h, grundlagen) in knoten(b, z) {
+pub fn html(b: &Ledger, z: &HashMap<Hash, State>, vf: &Expiry) -> String {
+    let mut elements = vec![];
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for (h, premises) in nodes(b, z) {
         let zs = z[h];
-        let farbe = match zs.farbe() {
-            Farbe::Gruen => "grün",
-            Farbe::Gelb => "gelb",
-            Farbe::Grau => "grau",
-            Farbe::Rot => "rot",
-        };
-        *zaehler.entry(farbe).or_default() += 1;
-        let nr = b.nummer(h).unwrap_or(0);
-        elemente.push(json!({ "data": {
-            "id": &h[..12], "nr": nr, "label": format!("#{nr} {}", kurz(&text_von(b, h), 40)),
-            "text": text_von(b, h), "farbe": farbwert(zs.farbe()), "zustand": zs.beschreibung(),
-            "gruende": gruende(b, &zs, vf, h), "hash": h,
+        *counts.entry(zs.color().name()).or_default() += 1;
+        let nr = b.number(h).unwrap_or(0);
+        elements.push(json!({ "data": {
+            "id": &h[..12], "nr": nr, "label": format!("#{nr} {}", short(&text_of(b, h), 40)),
+            "text": text_of(b, h), "color": color_value(zs.color()), "state": zs.describe(),
+            "reasons": reasons(b, &zs, vf, h), "hash": h,
         }}));
-        for g in grundlagen {
-            elemente.push(json!({ "data": { "id": format!("{}>{}", &g[..12], &h[..12]), "source": &g[..12], "target": &h[..12] } }));
+        for g in premises {
+            elements.push(json!({ "data": { "id": format!("{}>{}", &g[..12], &h[..12]), "source": &g[..12], "target": &h[..12] } }));
         }
     }
-    let daten = serde_json::to_string(&elemente)
+    let data = serde_json::to_string(&elements)
         .unwrap_or_default()
         .replace("</", "<\\/");
-    let zusammenfassung = ["grün", "gelb", "grau", "rot"]
+    let summary = ["green", "amber", "grey", "red"]
         .iter()
-        .map(|f| format!("{f}: {}", zaehler.get(f).unwrap_or(&0)))
+        .map(|f| format!("{f}: {}", counts.get(f).unwrap_or(&0)))
         .collect::<Vec<_>>()
         .join(" · ");
-    VORLAGE
-        .replace("{{ZUSAMMENFASSUNG}}", &zusammenfassung)
-        .replace("{{ZEIT}}", &crate::zeit::format(vf.jetzt()))
+    TEMPLATE
+        .replace("{{SUMMARY}}", &summary)
+        .replace("{{TIME}}", &crate::time::format(vf.now()))
         .replace(
             "{{CYTOSCAPE}}",
             &CYTOSCAPE.replace("</script", "<\\/script"),
         )
-        .replace("{{DATEN}}", &daten)
+        .replace("{{DATA}}", &data)
 }
 
-const VORLAGE: &str = r#"<!doctype html>
-<html lang="de">
+const TEMPLATE: &str = r#"<!doctype html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>quipu Graph</title>
+<title>quipu graph</title>
 <style>
-  :root { --bg: #ffffff; --fg: #1c1c1c; --panel: #f4f4f2; --rand: #d6d6d0; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #161616; --fg: #e8e8e4; --panel: #222220; --rand: #3a3a36; } }
+  :root { --bg: #ffffff; --fg: #1c1c1c; --panel: #f4f4f2; --line: #d6d6d0; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #161616; --fg: #e8e8e4; --panel: #222220; --line: #3a3a36; } }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, sans-serif; }
-  #kopf { padding: 8px 16px; border-bottom: 1px solid var(--rand); display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; }
-  #kopf b { font-size: 15px; }
+  #head { padding: 8px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; }
+  #head b { font-size: 15px; }
   .leg span { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
-  #haupt { display: flex; height: calc(100% - 42px); }
+  #main { display: flex; height: calc(100% - 42px); }
   #cy { flex: 1; min-width: 0; }
-  #tafel { width: 340px; max-width: 45%; overflow: auto; padding: 12px 16px; background: var(--panel); border-left: 1px solid var(--rand); }
-  #tafel h2 { font-size: 15px; margin: 0 0 6px; }
-  #tafel ul { padding-left: 18px; }
-  #tafel code { font-size: 12px; word-break: break-all; }
-  @media (max-width: 700px) { #haupt { flex-direction: column; } #tafel { width: auto; max-width: none; height: 40%; border-left: 0; border-top: 1px solid var(--rand); } }
+  #panel { width: 340px; max-width: 45%; overflow: auto; padding: 12px 16px; background: var(--panel); border-left: 1px solid var(--line); }
+  #panel h2 { font-size: 15px; margin: 0 0 6px; }
+  #panel ul { padding-left: 18px; }
+  #panel code { font-size: 12px; word-break: break-all; }
+  @media (max-width: 700px) { #main { flex-direction: column; } #panel { width: auto; max-width: none; height: 40%; border-left: 0; border-top: 1px solid var(--line); } }
 </style>
 </head>
 <body>
-<div id="kopf"><b>quipu</b><span>{{ZUSAMMENFASSUNG}}</span><span class="leg"><span style="background:#2e7d32"></span>gültig<span style="background:#f9a825"></span>fällig/gefährdet<span style="background:#9e9e9e"></span>unbelegt<span style="background:#c62828"></span>storniert/widerlegt</span><span>Stand {{ZEIT}}</span></div>
-<div id="haupt"><div id="cy"></div><div id="tafel"><p>Knoten anklicken für Zustand und Gründe. Kanten zeigen von der Grundlage zur Folgerung. Grün heißt belegt und nachprüfbar, nicht wahr.</p></div></div>
+<div id="head"><b>quipu</b><span>{{SUMMARY}}</span><span class="leg"><span style="background:#2e7d32"></span>verified<span style="background:#f9a825"></span>stale/at-risk<span style="background:#9e9e9e"></span>unsupported<span style="background:#c62828"></span>retracted/refuted</span><span>as of {{TIME}}</span></div>
+<div id="main"><div id="cy"></div><div id="panel"><p>Click a node for its state and reasons. Edges point from the premise to the conclusion. Green means backed and re-checkable, not true.</p></div></div>
 <script>{{CYTOSCAPE}}</script>
 <script>
-const elemente = {{DATEN}};
+const elements = {{DATA}};
 const cy = cytoscape({
   container: document.getElementById('cy'),
-  elements: elemente,
+  elements: elements,
   wheelSensitivity: 0.3,
   style: [
-    { selector: 'node', style: { 'background-color': 'data(farbe)', 'label': 'data(label)', 'color': getComputedStyle(document.body).color,
+    { selector: 'node', style: { 'background-color': 'data(color)', 'label': 'data(label)', 'color': getComputedStyle(document.body).color,
       'font-size': 10, 'text-wrap': 'wrap', 'text-max-width': 140, 'text-valign': 'bottom', 'text-margin-y': 4, 'width': 18, 'height': 18 } },
     { selector: 'edge', style: { 'width': 1.2, 'line-color': '#999', 'target-arrow-color': '#999', 'target-arrow-shape': 'triangle', 'curve-style': 'bezier' } },
     { selector: ':selected', style: { 'border-width': 3, 'border-color': '#1565c0' } }
@@ -155,13 +149,13 @@ const cy = cytoscape({
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 cy.on('tap', 'node', ev => {
   const d = ev.target.data();
-  const grundlagen = ev.target.incomers('node').map(n => '#' + n.data('nr')).join(', ') || 'keine';
-  const folgen = ev.target.outgoers('node').map(n => '#' + n.data('nr')).join(', ') || 'keine';
-  document.getElementById('tafel').innerHTML =
-    '<h2>#' + d.nr + ' ' + esc(d.text) + '</h2><p><b>' + esc(d.zustand) + '</b></p>' +
-    '<ul>' + d.gruende.map(g => '<li>' + esc(g) + '</li>').join('') + '</ul>' +
-    '<p>beruht auf: ' + grundlagen + '<br>Grundlage für: ' + folgen + '</p><p><code>' + esc(d.hash) + '</code></p>' +
-    '<p>Mehr: <code>quipu why #' + d.nr + '</code></p>';
+  const premises = ev.target.incomers('node').map(n => '#' + n.data('nr')).join(', ') || 'none';
+  const conclusions = ev.target.outgoers('node').map(n => '#' + n.data('nr')).join(', ') || 'none';
+  document.getElementById('panel').innerHTML =
+    '<h2>#' + d.nr + ' ' + esc(d.text) + '</h2><p><b>' + esc(d.state) + '</b></p>' +
+    '<ul>' + d.reasons.map(g => '<li>' + esc(g) + '</li>').join('') + '</ul>' +
+    '<p>depends on: ' + premises + '<br>premise for: ' + conclusions + '</p><p><code>' + esc(d.hash) + '</code></p>' +
+    '<p>More: <code>quipu why #' + d.nr + '</code></p>';
 });
 </script>
 </body>

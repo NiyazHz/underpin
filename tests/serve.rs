@@ -1,4 +1,4 @@
-//! Akzeptanz v0.2a (`quipu serve`): nur 127.0.0.1, Host-Header, keine Schreibpfade, nur lesend, Escaping, SSE, Pfade.
+//! Acceptance v0.2a (`quipu serve`): only 127.0.0.1, Host header, no write paths, read-only, escaping, SSE, paths.
 
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -7,18 +7,18 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-const BOESE: &str = "<script>alert(1)</script><img src=x onerror=alert(2)> \"zitat\" & </p>";
+const EVIL: &str = "<script>alert(1)</script><img src=x onerror=alert(2)> \"quote\" & </p>";
 
 struct Server {
-    kind: Child,
+    child: Child,
     port: u16,
     dir: tempfile::TempDir,
 }
 
 impl Drop for Server {
     fn drop(&mut self) {
-        let _ = self.kind.kill();
-        let _ = self.kind.wait();
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 
@@ -26,9 +26,9 @@ fn quipu(dir: &Path, args: &[&str]) -> String {
     let o = Command::new(env!("CARGO_BIN_EXE_quipu"))
         .args(args)
         .current_dir(dir)
-        .env("QUIPU_AUTOR", "test")
-        .env_remove("QUIPU_JETZT")
-        .env_remove("QUIPU_ARCHIV")
+        .env("QUIPU_AUTHOR", "test")
+        .env_remove("QUIPU_NOW")
+        .env_remove("QUIPU_ARCHIVE")
         .stdin(Stdio::null())
         .output()
         .unwrap();
@@ -40,93 +40,84 @@ fn quipu(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&o.stdout).into()
 }
 
-/// Buch mit Datei-Beleg, Ableitung, Storno und einer Aussage mit HTML im Text; Server auf freiem Port.
-fn starten() -> Server {
+/// Ledger with file evidence, a derivation, a retraction and a claim with HTML in its text; server on a free port.
+fn start() -> Server {
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path();
     quipu(d, &["init"]);
-    std::fs::write(d.join("a.txt"), "eins").unwrap();
-    quipu(d, &["claim", "a.txt hat Inhalt"]);
+    std::fs::write(d.join("a.txt"), "one").unwrap();
+    quipu(d, &["claim", "a.txt has content"]);
     quipu(
         d,
-        &[
-            "run",
-            "#1",
-            "--dateien",
-            "a.txt",
-            "--",
-            "test",
-            "-s",
-            "a.txt",
-        ],
+        &["run", "#1", "--files", "a.txt", "--", "test", "-s", "a.txt"],
     );
-    quipu(d, &["claim", BOESE, "--auf", "#1"]);
-    quipu(d, &["derive", "#3", "--regel", "folgt"]);
-    quipu(d, &["claim", "wird storniert"]);
-    quipu(d, &["retract", "#5", "--grund", "falsch"]);
-    let mut kind = Command::new(env!("CARGO_BIN_EXE_quipu"))
+    quipu(d, &["claim", EVIL, "--on", "#1"]);
+    quipu(d, &["derive", "#3", "--rule", "follows"]);
+    quipu(d, &["claim", "will be retracted"]);
+    quipu(d, &["retract", "#5", "--reason", "wrong"]);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_quipu"))
         .args(["serve", "--port", "0"])
         .current_dir(d)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    let mut zeile = String::new();
-    BufReader::new(kind.stdout.take().unwrap())
-        .read_line(&mut zeile)
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
         .unwrap();
-    let port = zeile
+    let port = line
         .split("127.0.0.1:")
         .nth(1)
         .and_then(|r| r.split('/').next())
         .and_then(|p| p.parse().ok())
-        .unwrap_or_else(|| panic!("Port nicht gefunden: {zeile}"));
-    Server { kind, port, dir }
+        .unwrap_or_else(|| panic!("port not found: {line}"));
+    Server { child, port, dir }
 }
 
-/// Rohe HTTP/1.1-Anfrage mit frei wählbarem Host-Header. Rückgabe: (Status, Kopf, Rumpf).
-fn anfrage(port: u16, methode: &str, pfad: &str, host: Option<&str>) -> (u16, String, String) {
+/// Raw HTTP/1.1 request with a freely chosen Host header. Returns (status, head, body).
+fn request(port: u16, method: &str, path: &str, host: Option<&str>) -> (u16, String, String) {
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
     let host = host.map(|h| format!("Host: {h}\r\n")).unwrap_or_default();
     write!(
         s,
-        "{methode} {pfad} HTTP/1.1\r\n{host}Connection: close\r\nContent-Length: 0\r\n\r\n"
+        "{method} {path} HTTP/1.1\r\n{host}Connection: close\r\nContent-Length: 0\r\n\r\n"
     )
     .unwrap();
-    let mut roh = vec![];
-    s.read_to_end(&mut roh).unwrap();
-    let roh = String::from_utf8_lossy(&roh).to_string();
-    let (kopf, rumpf) = roh.split_once("\r\n\r\n").unwrap_or((&roh, ""));
-    let status = kopf
+    let mut raw = vec![];
+    s.read_to_end(&mut raw).unwrap();
+    let raw = String::from_utf8_lossy(&raw).to_string();
+    let (head, body) = raw.split_once("\r\n\r\n").unwrap_or((&raw, ""));
+    let status = head
         .split(' ')
         .nth(1)
         .and_then(|c| c.parse().ok())
         .unwrap_or(0);
-    (status, kopf.to_lowercase(), rumpf.to_string())
+    (status, head.to_lowercase(), body.to_string())
 }
 
-fn get(s: &Server, pfad: &str) -> (u16, String, String) {
-    anfrage(s.port, "GET", pfad, Some(&format!("127.0.0.1:{}", s.port)))
+fn get(s: &Server, path: &str) -> (u16, String, String) {
+    request(s.port, "GET", path, Some(&format!("127.0.0.1:{}", s.port)))
 }
 
-fn json(s: &Server, pfad: &str) -> Value {
-    let (c, k, r) = get(s, pfad);
-    assert_eq!(c, 200, "{pfad}: {r}");
+fn json(s: &Server, path: &str) -> Value {
+    let (c, k, r) = get(s, path);
+    assert_eq!(c, 200, "{path}: {r}");
     assert!(k.contains("content-type: application/json"), "{k}");
-    serde_json::from_str(&r).unwrap_or_else(|e| panic!("{pfad}: {e}: {r}"))
+    serde_json::from_str(&r).unwrap_or_else(|e| panic!("{path}: {e}: {r}"))
 }
 
 #[test]
-fn host_header_gegen_dns_rebinding() {
-    let s = starten();
+fn host_header_against_dns_rebinding() {
+    let s = start();
     let p = s.port;
     for h in [
         format!("127.0.0.1:{p}"),
         format!("localhost:{p}"),
         format!("LOCALHOST:{p}"),
     ] {
-        assert_eq!(anfrage(p, "GET", "/api/graph", Some(&h)).0, 200, "{h}");
+        assert_eq!(request(p, "GET", "/api/graph", Some(&h)).0, 200, "{h}");
     }
     for h in [
         format!("evil.example:{p}"),
@@ -134,48 +125,48 @@ fn host_header_gegen_dns_rebinding() {
         "127.0.0.1".to_string(),
         format!("127.0.0.1:{}", p.wrapping_add(1)),
     ] {
-        let (c, k, _) = anfrage(p, "GET", "/api/graph", Some(&h));
+        let (c, k, _) = request(p, "GET", "/api/graph", Some(&h));
         assert_eq!(c, 403, "{h}");
         assert!(
             k.contains("content-security-policy"),
-            "Sicherheits-Header auch auf 403"
+            "security headers on 403 too"
         );
     }
     for h in [Some(format!("localhost:{p}@evil.example")), None] {
-        let c = anfrage(p, "GET", "/", h.as_deref()).0;
+        let c = request(p, "GET", "/", h.as_deref()).0;
         assert!(c == 400 || c == 403, "{h:?}: {c}");
     }
 }
 
 #[cfg(target_os = "linux")]
 #[test]
-fn lauscht_nur_auf_loopback() {
-    let s = starten();
+fn listens_on_loopback_only() {
+    let s = start();
     let tcp = std::fs::read_to_string("/proc/net/tcp").unwrap()
         + &std::fs::read_to_string("/proc/net/tcp6").unwrap_or_default();
     let port = format!(":{:04X}", s.port);
-    let lauschend: Vec<&str> = tcp
+    let listening: Vec<&str> = tcp
         .lines()
         .filter(|l| {
             let f: Vec<&str> = l.split_whitespace().collect();
             f.len() > 3 && f[1].ends_with(&port) && f[3] == "0A"
         })
         .collect();
-    assert_eq!(lauschend.len(), 1, "{lauschend:?}");
+    assert_eq!(listening.len(), 1, "{listening:?}");
     assert!(
-        lauschend[0]
+        listening[0]
             .split_whitespace()
             .nth(1)
             .unwrap()
             .starts_with("0100007F:"),
-        "{lauschend:?}"
+        "{listening:?}"
     );
 }
 
 #[test]
-fn keine_schreibpfade_und_nur_lesend() {
-    let s = starten();
-    let schnappschuss = || {
+fn no_write_paths_and_read_only() {
+    let s = start();
+    let snapshot = || {
         let mut v = vec![];
         for e in walk(s.dir.path()) {
             v.push((e.clone(), std::fs::read(&e).unwrap()));
@@ -183,38 +174,38 @@ fn keine_schreibpfade_und_nur_lesend() {
         v.sort();
         v
     };
-    let vorher = schnappschuss();
+    let before = snapshot();
     for m in ["POST", "PUT", "DELETE", "PATCH"] {
-        for pfad in [
+        for path in [
             "/api/graph",
-            "/api/knoten?id=%231",
+            "/api/node?id=%231",
             "/api/log",
-            "/api/zeitleiste",
+            "/api/timeline",
             "/",
             "/api/audit",
             "/api/run",
         ] {
-            let (c, _, _) = anfrage(s.port, m, pfad, Some(&format!("127.0.0.1:{}", s.port)));
-            assert_eq!(c, 405, "{m} {pfad}");
+            let (c, _, _) = request(s.port, m, path, Some(&format!("127.0.0.1:{}", s.port)));
+            assert_eq!(c, 405, "{m} {path}");
         }
     }
-    for pfad in ["/api/audit", "/api/run", "/api/claim"] {
-        assert_eq!(get(&s, pfad).0, 404, "{pfad}");
+    for path in ["/api/audit", "/api/run", "/api/claim"] {
+        assert_eq!(get(&s, path).0, 404, "{path}");
     }
-    for g in ["autor", "quelle", "art"] {
-        json(&s, &format!("/api/graph?gruppe={g}"));
+    for g in ["author", "source", "topic"] {
+        json(&s, &format!("/api/graph?group={g}"));
     }
-    json(&s, "/api/fokus?id=%231&tiefe=3");
-    json(&s, "/api/knoten?id=%233");
-    json(&s, "/api/log?ab=0");
-    json(&s, "/api/zeitleiste");
+    json(&s, "/api/focus?id=%231&depth=3");
+    json(&s, "/api/node?id=%233");
+    json(&s, "/api/log?from=0");
+    json(&s, "/api/timeline");
     get(&s, "/");
-    // Datei-Beleg ist nach Änderung gelb: der Server liest Dateien, prüft aber nicht neu
-    std::fs::write(s.dir.path().join("a.txt"), "zwei").unwrap();
+    // File evidence is amber after a change: the server reads files but does not re-check
+    std::fs::write(s.dir.path().join("a.txt"), "two").unwrap();
     let g = json(&s, "/api/graph");
-    assert_eq!(g["knoten"]["farbe"][0], 1, "fällig nach Dateiänderung");
-    std::fs::write(s.dir.path().join("a.txt"), "eins").unwrap();
-    assert_eq!(schnappschuss(), vorher, "Buch und Projekt unverändert");
+    assert_eq!(g["nodes"]["color"][0], 1, "stale after a file change");
+    std::fs::write(s.dir.path().join("a.txt"), "one").unwrap();
+    assert_eq!(snapshot(), before, "ledger and project unchanged");
 }
 
 fn walk(d: &Path) -> Vec<std::path::PathBuf> {
@@ -231,69 +222,69 @@ fn walk(d: &Path) -> Vec<std::path::PathBuf> {
 }
 
 #[test]
-fn api_inhalt_und_escaping() {
-    let s = starten();
+fn api_content_and_escaping() {
+    let s = start();
     let g = json(&s, "/api/graph");
-    let k = &g["knoten"];
-    // 3 Aussagen + Befehlsbeleg + Ableitung + stornierte Aussage
+    let k = &g["nodes"];
+    // 3 claims + command evidence + derivation + retracted claim
     assert_eq!(k["nr"].as_array().unwrap().len(), 5);
     let i = k["text"]
         .as_array()
         .unwrap()
         .iter()
-        .position(|t| t == BOESE)
-        .expect("Text unverändert als JSON-String");
-    assert_eq!(k["ebene"][i], 2, "Folgerung über dem Fakt");
-    assert_eq!(g["kanten"].as_array().unwrap().len() / 2, 3);
+        .position(|t| t == EVIL)
+        .expect("text unchanged as a JSON string");
+    assert_eq!(k["level"][i], 2, "conclusion above the fact");
+    assert_eq!(g["edges"].as_array().unwrap().len() / 2, 3);
     assert_eq!(g["pos"].as_array().unwrap().len(), 15);
-    let (_, kopf, _) = get(&s, "/api/graph");
-    assert!(kopf.contains("x-content-type-options: nosniff"));
+    let (_, head, _) = get(&s, "/api/graph");
+    assert!(head.contains("x-content-type-options: nosniff"));
     let d = json(
         &s,
-        &format!("/api/knoten?id={}", k["hash"][i].as_str().unwrap()),
+        &format!("/api/node?id={}", k["hash"][i].as_str().unwrap()),
     );
-    assert_eq!(d["text"], BOESE);
-    assert_eq!(d["grundlagen"].as_array().unwrap().len(), 1);
-    assert_eq!(d["farbe"], "gruen");
-    let st = json(&s, "/api/knoten?id=%235");
-    assert_eq!(st["farbe"], "rot");
-    assert_eq!(get(&s, "/api/knoten?id=%2399").0, 404);
-    assert_eq!(get(&s, "/api/graph?gruppe=%3Cx%3E").0, 400);
-    let f = json(&s, "/api/fokus?id=%231&tiefe=2");
+    assert_eq!(d["text"], EVIL);
+    assert_eq!(d["premises"].as_array().unwrap().len(), 1);
+    assert_eq!(d["color"], "green");
+    let st = json(&s, "/api/node?id=%235");
+    assert_eq!(st["color"], "red");
+    assert_eq!(get(&s, "/api/node?id=%2399").0, 404);
+    assert_eq!(get(&s, "/api/graph?group=%3Cx%3E").0, 400);
+    let f = json(&s, "/api/focus?id=%231&depth=2");
     assert_eq!(
-        f["knoten"].as_array().unwrap().len(),
+        f["nodes"].as_array().unwrap().len(),
         4,
-        "Fakt, Beleg, Folgerung, Ableitung"
+        "fact, evidence, conclusion, derivation"
     );
-    let zl = json(&s, "/api/zeitleiste");
-    assert_eq!(zl["zeilen"], g["stand"]["zeilen"]);
-    let l = json(&s, "/api/log?ab=2");
-    assert_eq!(l["ab"], 2);
+    let tl = json(&s, "/api/timeline");
+    assert_eq!(tl["lines"], g["snapshot"]["lines"]);
+    let l = json(&s, "/api/log?from=2");
+    assert_eq!(l["from"], 2);
 }
 
 #[test]
-fn quellen_ohne_inner_html() {
-    let mut gefunden = vec![];
+fn sources_without_inner_html() {
+    let mut found = vec![];
     for p in walk(&Path::new(env!("CARGO_MANIFEST_DIR")).join("web/src")) {
         let t = std::fs::read_to_string(&p).unwrap();
-        for verboten in [
+        for forbidden in [
             "innerHTML",
             "dangerouslySetInnerHTML",
             "outerHTML",
             "insertAdjacentHTML",
             "eval(",
         ] {
-            if t.contains(verboten) {
-                gefunden.push(format!("{}: {verboten}", p.display()));
+            if t.contains(forbidden) {
+                found.push(format!("{}: {forbidden}", p.display()));
             }
         }
     }
-    assert!(gefunden.is_empty(), "{gefunden:?}");
+    assert!(found.is_empty(), "{found:?}");
 }
 
 #[test]
-fn statische_dateien_und_pfade() {
-    let s = starten();
+fn static_files_and_paths() {
+    let s = start();
     let (c, k, r) = get(&s, "/");
     assert_eq!(c, 200);
     assert!(k.contains("content-type: text/html"));
@@ -302,13 +293,13 @@ fn statische_dateien_und_pfade() {
         "{k}"
     );
     assert!(k.contains("x-frame-options: deny"));
-    for teil in r.split("<script").skip(1) {
+    for part in r.split("<script").skip(1) {
         assert!(
-            teil.split('>').next().unwrap().contains("src="),
-            "keine Inline-Skripte: {r}"
+            part.split('>').next().unwrap().contains("src="),
+            "no inline scripts: {r}"
         );
     }
-    for pfad in [
+    for path in [
         "/../Cargo.toml",
         "/%2e%2e/Cargo.toml",
         "/assets/../../Cargo.toml",
@@ -317,44 +308,44 @@ fn statische_dateien_und_pfade() {
         "//etc/passwd",
         "/.quipu/log.jsonl",
     ] {
-        let (c, _, r) = get(&s, pfad);
-        assert!(c == 404 || c == 400, "{pfad}: {c}");
+        let (c, _, r) = get(&s, path);
+        assert!(c == 404 || c == 400, "{path}: {c}");
         assert!(
             !r.contains("[package]") && !r.contains("root:") && !r.contains("\"prev\""),
-            "{pfad}"
+            "{path}"
         );
     }
 }
 
 #[test]
-fn sse_meldet_neue_buchung() {
-    let s = starten();
+fn sse_reports_new_record() {
+    let s = start();
     let mut t = TcpStream::connect(("127.0.0.1", s.port)).unwrap();
     t.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     write!(
         t,
-        "GET /api/ereignisse HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAccept: text/event-stream\r\n\r\n",
+        "GET /api/events HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAccept: text/event-stream\r\n\r\n",
         s.port
     )
     .unwrap();
     let mut r = BufReader::new(t);
-    let warte_auf_stand = |r: &mut BufReader<TcpStream>| {
-        let ende = Instant::now() + Duration::from_secs(4);
+    let wait_for_snapshot = |r: &mut BufReader<TcpStream>| {
+        let end = Instant::now() + Duration::from_secs(4);
         let mut z = String::new();
-        while Instant::now() < ende {
+        while Instant::now() < end {
             z.clear();
             if r.read_line(&mut z).unwrap_or(0) == 0 {
                 break;
             }
-            if z.trim() == "event: stand" {
+            if z.trim() == "event: snapshot" {
                 return true;
             }
         }
         false
     };
-    assert!(warte_auf_stand(&mut r), "erstes stand-Ereignis");
+    assert!(wait_for_snapshot(&mut r), "first snapshot event");
     let t0 = Instant::now();
-    quipu(s.dir.path(), &["claim", "neu"]);
-    assert!(warte_auf_stand(&mut r), "stand nach claim");
+    quipu(s.dir.path(), &["claim", "new"]);
+    assert!(wait_for_snapshot(&mut r), "snapshot after claim");
     assert!(t0.elapsed() < Duration::from_secs(2), "{:?}", t0.elapsed());
 }

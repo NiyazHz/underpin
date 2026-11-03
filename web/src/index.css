@@ -1,44 +1,44 @@
 @import "tailwindcss";
 
-/* Eine Palette für 3D, 2D, Legende und Seitenleiste. Zustände: grün, bernstein, grau, rot (gedämpft, nicht grell). */
+/* One palette for 3D, 2D, legend and sidebar. States: green, amber, grey, red (muted, not garish). */
 :root {
   --background: #f4f6f8;
   --foreground: #1b2129;
   --panel: #ffffff;
-  --karte: #ffffff;
+  --card: #ffffff;
   --muted: #667080;
   --border: #dde2e8;
   --accent: #eef1f4;
   --ring: #3b6fe0;
-  --szene: #e9edf2;
-  --szene-licht: #f8fafc;
-  --kante: #8a95a5;
-  --raster: #cfd6df;
-  --z-gruen: #2f9e6c;
-  --z-gelb: #cc8a17;
-  --z-grau: #8b95a3;
-  --z-rot: #d64a3f;
-  --schatten: rgba(30, 40, 60, 0.12);
+  --scene: #e9edf2;
+  --scene-light: #f8fafc;
+  --edge: #8a95a5;
+  --grid: #cfd6df;
+  --s-green: #2f9e6c;
+  --s-amber: #cc8a17;
+  --s-grey: #8b95a3;
+  --s-red: #d64a3f;
+  --shadow: rgba(30, 40, 60, 0.12);
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #10141a;
     --foreground: #e4e8ee;
     --panel: #161b22;
-    --karte: #1c232c;
+    --card: #1c232c;
     --muted: #8d97a6;
     --border: #262e38;
     --accent: #212932;
     --ring: #7aa7ff;
-    --szene: #131820;
-    --szene-licht: #1d2530;
-    --kante: #74839a;
-    --raster: #232b36;
-    --z-gruen: #4cc38a;
-    --z-gelb: #e7ad4b;
-    --z-grau: #8d97a5;
-    --z-rot: #ec6a5e;
-    --schatten: rgba(0, 0, 0, 0.45);
+    --scene: #131820;
+    --scene-light: #1d2530;
+    --edge: #74839a;
+    --grid: #232b36;
+    --s-green: #4cc38a;
+    --s-amber: #e7ad4b;
+    --s-grey: #8d97a5;
+    --s-red: #ec6a5e;
+    --shadow: rgba(0, 0, 0, 0.45);
   }
 }
 
@@ -46,15 +46,15 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-panel: var(--panel);
-  --color-karte: var(--karte);
+  --color-card: var(--card);
   --color-muted: var(--muted);
   --color-border: var(--border);
   --color-accent: var(--accent);
   --color-ring: var(--ring);
-  --color-szene: var(--szene);
+  --color-scene: var(--scene);
 }
 
-html, body, #wurzel { height: 100%; margin: 0; }
+html, body, #root { height: 100%; margin: 0; }
 body {
   background: var(--background);
   color: var(--foreground);
@@ -64,22 +64,22 @@ body {
 }
 * { border-color: var(--border); }
 
-/* Szene: Schiefer mit leichtem Lichtfleck oben und Vignette, liegt unter dem durchsichtigen Canvas */
-.szene-grund {
+/* Scene: slate with a light spot at the top and a vignette, below the transparent canvas */
+.scene-bg {
   background:
-    radial-gradient(ellipse 70% 55% at 50% 38%, var(--szene-licht), transparent 70%),
-    radial-gradient(ellipse 120% 100% at 50% 50%, var(--szene) 55%, color-mix(in srgb, var(--szene) 70%, #000) 100%);
+    radial-gradient(ellipse 70% 55% at 50% 38%, var(--scene-light), transparent 70%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, var(--scene) 55%, color-mix(in srgb, var(--scene) 70%, #000) 100%);
 }
 @media (prefers-color-scheme: light) {
-  .szene-grund {
+  .scene-bg {
     background:
-      radial-gradient(ellipse 70% 55% at 50% 38%, var(--szene-licht), transparent 70%),
-      radial-gradient(ellipse 120% 100% at 50% 50%, var(--szene) 55%, color-mix(in srgb, var(--szene) 88%, #48566a) 100%);
+      radial-gradient(ellipse 70% 55% at 50% 38%, var(--scene-light), transparent 70%),
+      radial-gradient(ellipse 120% 100% at 50% 50%, var(--scene) 55%, color-mix(in srgb, var(--scene) 88%, #48566a) 100%);
   }
 }
 
-/* Beschriftungen in 3D (Position setzt die Szene je Bild) */
-.marke {
+/* Labels in 3D (the scene sets the position every frame) */
+.label {
   position: absolute;
   left: 0;
   top: 0;
@@ -88,7 +88,7 @@ body {
   border-radius: 6px;
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--panel) 94%, transparent);
-  box-shadow: 0 2px 8px var(--schatten);
+  box-shadow: 0 2px 8px var(--shadow);
   font-size: 12px;
   line-height: 1.35;
   white-space: nowrap;
@@ -99,32 +99,32 @@ body {
   transition: opacity 150ms ease;
 }
 @media (prefers-reduced-motion: reduce) {
-  .marke { transition: none; }
+  .label { transition: none; }
 }
-.marke-haupt { white-space: normal; max-width: 320px; font-weight: 500; }
+.label-main { white-space: normal; max-width: 320px; font-weight: 500; }
 
-/* 2D: Fluss entlang des why-Pfads */
-.fluss { stroke-dasharray: 6 10; animation: fluss 1.2s linear infinite; }
-@keyframes fluss { to { stroke-dashoffset: -16; } }
+/* 2D: flow along the why path */
+.flow { stroke-dasharray: 6 10; animation: flow 1.2s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -16; } }
 @media (prefers-reduced-motion: reduce) {
-  .fluss { animation: none; stroke-dasharray: none; }
+  .flow { animation: none; stroke-dasharray: none; }
 }
 
-/* 2D: Punktraster über die ganze Fläche (Weite und Lage setzt die Szene), zum Rand hin weich ausgeblendet */
-.raster2d {
+/* 2D: dot grid over the whole area (the scene sets spacing and offset), fading softly towards the edge */
+.grid2d {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: radial-gradient(circle, var(--raster) 1.15px, transparent 1.7px);
+  background-image: radial-gradient(circle, var(--grid) 1.15px, transparent 1.7px);
   mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, #000 55%, rgb(0 0 0 / 0.3) 100%);
 }
-/* 2D: weiche Übergänge bei Hover und Auswahl */
-.weich { transition: stroke 150ms ease, stroke-opacity 150ms ease, stroke-width 150ms ease; }
-.fokus-knopf { cursor: pointer; }
-.fokus-knopf > circle:first-of-type { fill: var(--panel); stroke: var(--border); }
-.fokus-knopf > circle + circle, .fokus-knopf > path { stroke: var(--muted); }
-.fokus-knopf:hover > circle:first-of-type { fill: var(--accent); stroke: var(--ring); }
-.fokus-knopf:hover > circle + circle, .fokus-knopf:hover > path { stroke: var(--foreground); }
+/* 2D: soft transitions on hover and selection */
+.soft { transition: stroke 150ms ease, stroke-opacity 150ms ease, stroke-width 150ms ease; }
+.focus-btn { cursor: pointer; }
+.focus-btn > circle:first-of-type { fill: var(--panel); stroke: var(--border); }
+.focus-btn > circle + circle, .focus-btn > path { stroke: var(--muted); }
+.focus-btn:hover > circle:first-of-type { fill: var(--accent); stroke: var(--ring); }
+.focus-btn:hover > circle + circle, .focus-btn:hover > path { stroke: var(--foreground); }
 @media (prefers-reduced-motion: reduce) {
-  .weich { transition: none; }
+  .soft { transition: none; }
 }

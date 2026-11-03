@@ -1,13 +1,13 @@
-//! Objekte (unveränderlich, inhaltsadressiert) und Log-Ereignisse. Siehe docs/VORGABEN-v0.1.md §3.
+//! Objects (immutable, content-addressed) and log events. See docs/SPEC-v0.1.md §3.
 
 use serde::{Deserialize, Serialize};
 
 pub type Hash = String;
 
-/// Kanonisches JSON: sortierte Schlüssel (serde_json::Map ist ohne `preserve_order` ein BTreeMap), kein Leerraum.
-pub fn kanonisch<T: Serialize>(wert: &T) -> String {
-    let v = serde_json::to_value(wert).expect("serialisierbar");
-    serde_json::to_string(&v).expect("serialisierbar")
+/// Canonical JSON: sorted keys (serde_json::Map is a BTreeMap without `preserve_order`), no whitespace.
+pub fn canonical<T: Serialize>(value: &T) -> String {
+    let v = serde_json::to_value(value).expect("serializable");
+    serde_json::to_string(&v).expect("serializable")
 }
 
 pub fn hash_bytes(b: &[u8]) -> Hash {
@@ -15,51 +15,51 @@ pub fn hash_bytes(b: &[u8]) -> Hash {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "objekt", rename_all = "snake_case")]
-pub enum Objekt {
-    Aussage {
+#[serde(tag = "object", rename_all = "snake_case")]
+pub enum Object {
+    Claim {
         text: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        art: Option<String>,
-        /// Sortiert und ohne Dubletten, damit gleicher Inhalt gleichen Hash ergibt.
-        beruht_auf: Vec<Hash>,
+        topic: Option<String>,
+        /// Sorted and deduplicated, so that equal content yields an equal hash.
+        depends_on: Vec<Hash>,
     },
-    Beleg {
-        aussage: Hash,
+    Evidence {
+        claim: Hash,
         #[serde(flatten)]
-        nutzlast: Nutzlast,
-        verfall: String,
-        pruefmittel_von: Herkunft,
+        payload: Payload,
+        expiry: String,
+        checker: Origin,
     },
 }
 
-impl Objekt {
+impl Object {
     pub fn hash(&self) -> Hash {
-        hash_bytes(kanonisch(self).as_bytes())
+        hash_bytes(canonical(self).as_bytes())
     }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "typ", rename_all = "snake_case")]
-pub enum Nutzlast {
-    Befehl {
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Payload {
+    Command {
         argv: Vec<String>,
-        /// relativ zur Buchwurzel, "." für die Wurzel
+        /// relative to the ledger root, "." for the root
         cwd: String,
-        erwarteter_exit: Exit,
+        expected_exit: Exit,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        dateien: Vec<String>,
-        /// Erwartung an die Ausgabe (v0.2b). Fehlt sie, bleibt das Objekt wie bisher (gleicher Hash).
+        files: Vec<String>,
+        /// Expectation about the output (v0.2b). Without it the object stays as before (same hash).
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        ausgabe: Option<AusgabeErwartung>,
+        output: Option<OutputExpectation>,
     },
-    Quelle {
+    Source {
         url: String,
-        extraktor: Extraktor,
-        erwartet: String,
+        extractor: Extractor,
+        expected: String,
     },
-    Ableitung {
-        regel: String,
+    Derivation {
+        rule: String,
     },
 }
 
@@ -67,118 +67,129 @@ pub enum Nutzlast {
 #[serde(rename_all = "snake_case")]
 pub enum Exit {
     Code(i32),
-    Ungleich0,
+    Nonzero,
 }
 
 impl Exit {
-    pub fn passt(&self, code: Option<i32>) -> bool {
+    pub fn matches(&self, code: Option<i32>) -> bool {
         match (self, code) {
             (Exit::Code(e), Some(c)) => *e == c,
-            (Exit::Ungleich0, Some(c)) => c != 0,
+            (Exit::Nonzero, Some(c)) => c != 0,
             (_, None) => false,
         }
     }
 }
 
-/// Geprüft gegen stdout + Zeilenumbruch + stderr (enthaelt, regex) bzw. den Ausgabe-Hash (gleich).
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "art", rename_all = "snake_case")]
-pub enum AusgabeErwartung {
-    Enthaelt { text: String },
-    Regex { muster: String },
-    Gleich { hash: Hash },
-}
-
-impl std::fmt::Display for AusgabeErwartung {
+impl std::fmt::Display for Exit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            AusgabeErwartung::Enthaelt { text } => write!(f, "Ausgabe enthält {text:?}"),
-            AusgabeErwartung::Regex { muster } => write!(f, "Ausgabe passt auf /{muster}/"),
-            AusgabeErwartung::Gleich { hash } => {
-                write!(f, "Ausgabe gleich {}", &hash[..8.min(hash.len())])
+            Exit::Code(c) => write!(f, "{c}"),
+            Exit::Nonzero => f.write_str("nonzero"),
+        }
+    }
+}
+
+/// Checked against stdout + newline + stderr (contains, regex) or against the output hash (same).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum OutputExpectation {
+    Contains { text: String },
+    Regex { pattern: String },
+    Same { hash: Hash },
+}
+
+impl std::fmt::Display for OutputExpectation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            OutputExpectation::Contains { text } => write!(f, "output contains {text:?}"),
+            OutputExpectation::Regex { pattern } => write!(f, "output matches /{pattern}/"),
+            OutputExpectation::Same { hash } => {
+                write!(f, "output same as {}", &hash[..8.min(hash.len())])
             }
         }
     }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "art", rename_all = "snake_case")]
-pub enum Extraktor {
-    Zitat {
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Extractor {
+    Quote {
         text: String,
     },
     Json {
-        pfad: String,
+        path: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        stufen: Option<Vec<f64>>,
+        buckets: Option<Vec<f64>>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        datum_tag: bool,
+        date_only: bool,
     },
 }
 
+/// Who wrote the check (only recorded, not evaluated).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum Herkunft {
-    Selbst,
-    Fremd,
-    Unbekannt,
+pub enum Origin {
+    #[serde(rename = "self")]
+    Own,
+    Other,
+    Unknown,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum Kanal {
+pub enum Channel {
     Cli,
     Mcp,
     Hook,
 }
 
-/// Eine Zeile in `.quipu/log.jsonl`. `prev` ist der Hash der vorigen Zeile (kanonisch, ohne Zeilenende).
+/// One line in `.quipu/log.jsonl`. `prev` is the hash of the previous line (canonical, without line ending).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-pub struct Zeile {
+pub struct Entry {
     pub prev: Option<Hash>,
-    pub zeit: String,
-    pub autor: String,
-    pub erfasst_durch: Kanal,
-    pub ereignis: Ereignis,
+    pub time: String,
+    pub author: String,
+    pub channel: Channel,
+    pub event: Event,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(tag = "art", rename_all = "snake_case")]
-pub enum Ereignis {
-    /// `nr` ist die laufende Nummer #n über alle Buchungen.
-    Buchung {
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Event {
+    /// `nr` is the running number #n over all records.
+    Record {
         nr: u64,
-        objekt: Hash,
+        object: Hash,
     },
-    Pruefung {
-        beleg: Hash,
+    Check {
+        evidence: Hash,
         ok: bool,
-        /// Exit-Code (Befehl) oder extrahierter Wert (Quelle)
-        wert: Option<String>,
+        /// Exit code (command) or extracted value (source)
+        value: Option<String>,
         #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-        dateien: std::collections::BTreeMap<String, Hash>,
+        files: std::collections::BTreeMap<String, Hash>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        inhalt: Option<Hash>,
+        content: Option<Hash>,
     },
-    Storno {
-        objekt: Hash,
-        grund: String,
+    Retract {
+        object: Hash,
+        reason: String,
     },
-    /// Vom Hook beobachteter Shell-Befehl (noch keiner Aussage zugeordnet). Nummer @n in Log-Reihenfolge.
-    Beobachtung {
-        befehl: String,
-        /// relativ zur Buchwurzel
+    /// Shell command observed by the hook (not yet attached to a claim). Numbered @n in log order.
+    Observation {
+        command: String,
+        /// relative to the ledger root
         cwd: String,
-        /// `None`: unbekannt (Hintergrund, Abbruch, Shell nicht gestartet)
+        /// `None`: unknown (background, interrupted, shell not started)
         exit: Option<i32>,
-        /// Hash über stdout, 0-Byte, stderr (wie bei `run`); bei Fehlschlag über den Fehlertext
-        ausgabe: Hash,
+        /// Hash over stdout, 0 byte, stderr (as in `run`); on failure over the error text
+        output: Hash,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        sitzung: Option<String>,
+        session: Option<String>,
     },
-    /// Beobachtung (Hash ihrer Log-Zeile) als Beleg angeheftet
-    Anheften {
-        beobachtung: Hash,
-        beleg: Hash,
+    /// Observation (hash of its log line) attached as evidence
+    Attach {
+        observation: Hash,
+        evidence: Hash,
     },
 }

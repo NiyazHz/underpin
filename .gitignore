@@ -3,5 +3,5 @@ data/
 __pycache__/
 target/
 web/node_modules/
-web/messung/ergebnis/
+web/measure/results/
 web/*.tsbuildinfo

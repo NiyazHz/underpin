@@ -1,37 +1,37 @@
-//! Die Befehle als Bibliotheksfunktionen. CLI (main.rs) und MCP-Server rufen dieselben Funktionen auf.
+//! The commands as library functions. The CLI (main.rs) and the MCP server call the same functions.
 
-use crate::eval::{self, Rot, Zustand};
+use crate::check::{self, Fetch};
+use crate::eval::{self, Color, Red, State};
+use crate::expiry::Expiry;
 use crate::model::{
-    AusgabeErwartung, Ereignis, Exit, Extraktor, Hash, Herkunft, Kanal, Nutzlast, Objekt, Zeile,
+    Channel, Entry, Event, Exit, Extractor, Hash, Object, Origin, OutputExpectation, Payload,
     hash_bytes,
 };
-use crate::pruefen::{self, Abruf};
-use crate::store::{self, Buch, Ergebnis, Fehler, fehler};
-use crate::verfall::Verfall;
-use crate::zeit;
+use crate::store::{self, Error, Ledger, Result, err};
+use crate::time;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 pub struct Ctx {
-    pub wurzel: PathBuf,
-    pub autor: String,
-    pub kanal: Kanal,
-    pub jetzt: i64,
-    /// Zeit wurde gesetzt (nur im Rückspielbuch erlaubt)
-    pub zeit_gesetzt: bool,
-    pub abruf: Abruf,
+    pub root: PathBuf,
+    pub author: String,
+    pub channel: Channel,
+    pub now: i64,
+    /// The time was set explicitly (only allowed in a replay ledger)
+    pub time_set: bool,
+    pub fetch: Fetch,
 }
 
-/// Ergebnis eines Befehls: Exit-Code (0 ok, 1 Fehler, 2 abgewiesen), Text und JSON.
-pub struct Antwort {
+/// Result of a command: exit code (0 ok, 1 error, 2 rejected), text and JSON.
+pub struct Reply {
     pub code: u8,
     pub text: String,
     pub json: Value,
 }
 
-fn ok(text: impl Into<String>, json: Value) -> Ergebnis<Antwort> {
-    Ok(Antwort {
+fn ok(text: impl Into<String>, json: Value) -> Result<Reply> {
+    Ok(Reply {
         code: 0,
         text: text.into(),
         json,
@@ -39,250 +39,239 @@ fn ok(text: impl Into<String>, json: Value) -> Ergebnis<Antwort> {
 }
 
 impl Ctx {
-    /// Sucht das Buch und prüft, dass gesetzte Zeit und Archiv nur im Rückspielbuch vorkommen.
-    pub fn oeffnen(
-        hier: &Path,
-        autor: String,
-        kanal: Kanal,
-        jetzt: Option<String>,
-        archiv: Option<PathBuf>,
-    ) -> Ergebnis<Ctx> {
-        let wurzel = store::finde_wurzel(hier)
-            .ok_or_else(|| Fehler("kein Buch gefunden (quipu init)".into()))?;
-        let rueckspiel = store::konfig(&wurzel)?.rueckspiel;
-        if (jetzt.is_some() || archiv.is_some()) && !rueckspiel {
-            return fehler(
-                "--jetzt und --archiv sind nur in einem Rückspielbuch erlaubt (quipu init --rueckspiel)",
+    /// Finds the ledger and checks that a set time and an archive only occur in a replay ledger.
+    pub fn open(
+        here: &Path,
+        author: String,
+        channel: Channel,
+        now: Option<String>,
+        archive: Option<PathBuf>,
+    ) -> Result<Ctx> {
+        let root =
+            store::find_root(here).ok_or_else(|| Error("no ledger found (quipu init)".into()))?;
+        let replay = store::config(&root)?.replay;
+        if (now.is_some() || archive.is_some()) && !replay {
+            return err(
+                "--now and --archive are only allowed in a replay ledger (quipu init --replay)",
             );
         }
-        let zeit_gesetzt = jetzt.is_some();
-        let jetzt = match jetzt {
-            Some(t) => {
-                zeit::parse(&t).ok_or_else(|| Fehler(format!("--jetzt: ungültige Zeit {t}")))?
-            }
-            None => zeit::jetzt_sekunden(),
+        let time_set = now.is_some();
+        let now = match now {
+            Some(t) => time::parse(&t).ok_or_else(|| Error(format!("--now: invalid time {t}")))?,
+            None => time::now_secs(),
         };
-        let abruf = match archiv {
-            Some(verz) => Abruf::Archiv { verz, jetzt },
-            None => Abruf::Netz,
+        let fetch = match archive {
+            Some(dir) => Fetch::Archive { dir, now },
+            None => Fetch::Net,
         };
         Ok(Ctx {
-            wurzel,
-            autor,
-            kanal,
-            jetzt,
-            zeit_gesetzt,
-            abruf,
+            root,
+            author,
+            channel,
+            now,
+            time_set,
+            fetch,
         })
     }
 
-    fn zeit(&self) -> String {
-        zeit::format(self.jetzt)
+    fn time(&self) -> String {
+        time::format(self.now)
     }
 
-    pub(crate) fn anhaengen(&self, b: &mut Buch, ev: Vec<Ereignis>) -> Ergebnis<()> {
-        if self.zeit_gesetzt
-            && let Some(letzte) = b.zeilen.last().and_then(|z| zeit::parse(&z.zeit))
-            && self.jetzt < letzte
+    pub(crate) fn append(&self, b: &mut Ledger, ev: Vec<Event>) -> Result<()> {
+        if self.time_set
+            && let Some(last) = b.entries.last().and_then(|z| time::parse(&z.time))
+            && self.now < last
         {
-            return fehler(format!(
-                "--jetzt {} liegt vor der letzten Buchung {}",
-                self.zeit(),
-                zeit::format(letzte)
+            return err(format!(
+                "--now {} is before the last entry {}",
+                self.time(),
+                time::format(last)
             ));
         }
-        b.anhaengen(&self.autor, self.kanal, &self.zeit(), ev)
+        b.append(&self.author, self.channel, &self.time(), ev)
     }
 }
 
-pub fn zustaende(b: &Buch, jetzt: i64) -> HashMap<Hash, Zustand> {
-    let vf = Verfall::neu(b, jetzt);
-    eval::auswerten(&eval::eingabe(b, |h| vf.grund(h).is_some()))
+pub fn states(b: &Ledger, now: i64) -> HashMap<Hash, State> {
+    let vf = Expiry::new(b, now);
+    eval::evaluate(&eval::input(b, |h| vf.reason(h).is_some()))
 }
 
-pub(crate) fn buchungsnummer(e: &Ereignis) -> u64 {
+pub(crate) fn record_nr(e: &Event) -> u64 {
     match e {
-        Ereignis::Buchung { nr, .. } => *nr,
-        _ => unreachable!("speichere liefert eine Buchung"),
+        Event::Record { nr, .. } => *nr,
+        _ => unreachable!("store returns a record"),
     }
 }
 
-pub fn text_von(b: &Buch, h: &str) -> String {
-    match &b.objekte[h] {
-        Objekt::Aussage { text, .. } => text.clone(),
-        Objekt::Beleg { nutzlast, .. } => match nutzlast {
-            Nutzlast::Befehl { argv, .. } => format!("befehl: {}", argv.join(" ")),
-            Nutzlast::Quelle { url, .. } => format!("quelle: {url}"),
-            Nutzlast::Ableitung { regel } => format!("ableitung: {regel}"),
+pub fn text_of(b: &Ledger, h: &str) -> String {
+    match &b.objects[h] {
+        Object::Claim { text, .. } => text.clone(),
+        Object::Evidence { payload, .. } => match payload {
+            Payload::Command { argv, .. } => format!("command: {}", argv.join(" ")),
+            Payload::Source { url, .. } => format!("source: {url}"),
+            Payload::Derivation { rule } => format!("derivation: {rule}"),
         },
     }
 }
 
-pub(crate) fn aussage_json(b: &Buch, h: &str, z: &Zustand) -> Value {
-    json!({ "nr": b.nummer(h), "hash": h, "text": text_von(b, h), "farbe": z.farbe(), "zustand": z })
+pub(crate) fn claim_json(b: &Ledger, h: &str, z: &State) -> Value {
+    json!({ "nr": b.number(h), "hash": h, "text": text_of(b, h), "color": z.color(), "state": z })
 }
 
-pub(crate) fn aussage_zeile(b: &Buch, h: &str, z: &Zustand) -> String {
-    let farbe = format!("{:?}", z.farbe()).to_lowercase();
+pub(crate) fn claim_line(b: &Ledger, h: &str, z: &State) -> String {
     format!(
         "#{:<4} {:<5} {}  [{}]  {}",
-        b.nummer(h).unwrap_or(0),
-        farbe,
+        b.number(h).unwrap_or(0),
+        z.color().name(),
         &h[..8],
-        z.beschreibung(),
-        text_von(b, h)
+        z.describe(),
+        text_of(b, h)
     )
 }
 
-pub(crate) fn aussage_ref(b: &Buch, r: &str) -> Ergebnis<Hash> {
-    let h = b.aufloesen(r.trim())?;
-    match b.objekte[&h] {
-        Objekt::Aussage { .. } => Ok(h),
-        _ => fehler(format!("{r} ist keine Aussage")),
+pub(crate) fn claim_ref(b: &Ledger, r: &str) -> Result<Hash> {
+    let h = b.resolve(r.trim())?;
+    match b.objects[&h] {
+        Object::Claim { .. } => Ok(h),
+        _ => err(format!("{r} is not a claim")),
     }
 }
 
-pub fn verfall_pruefen(v: &str) -> Ergebnis<String> {
+pub fn parse_expiry(v: &str) -> Result<String> {
     let ok = match v.split_once(':') {
-        None => v == "nie" || v == "dateien",
-        Some(("ttl", d)) => zeit::dauer(d).is_some(),
-        Some(("bis", t)) => zeit::parse(t).is_some(),
+        None => v == "never" || v == "files",
+        Some(("ttl", d)) => time::duration(d).is_some(),
+        Some(("until", t)) => time::parse(t).is_some(),
         _ => false,
     };
     if ok {
         Ok(v.to_string())
     } else {
-        fehler(format!(
-            "ungültiger Verfall: {v} (nie, dateien, ttl:<n>[dhms], bis:<datum>)"
+        err(format!(
+            "invalid expiry: {v} (never, files, ttl:<n>[dhms], until:<date>)"
         ))
     }
 }
 
-pub fn herkunft(s: &str) -> Ergebnis<Herkunft> {
+pub fn parse_checker(s: &str) -> Result<Origin> {
     match s {
-        "selbst" => Ok(Herkunft::Selbst),
-        "fremd" => Ok(Herkunft::Fremd),
-        "unbekannt" => Ok(Herkunft::Unbekannt),
-        _ => fehler(format!(
-            "pruefmittel: selbst, fremd oder unbekannt, nicht {s}"
-        )),
+        "self" => Ok(Origin::Own),
+        "other" => Ok(Origin::Other),
+        "unknown" => Ok(Origin::Unknown),
+        _ => err(format!("checker: self, other or unknown, not {s}")),
     }
 }
 
-pub fn exit_aus(s: &str) -> Ergebnis<Exit> {
+pub fn parse_exit(s: &str) -> Result<Exit> {
     match s {
-        "ungleich0" => Ok(Exit::Ungleich0),
+        "nonzero" => Ok(Exit::Nonzero),
         n => Ok(Exit::Code(n.parse().map_err(|_| {
-            Fehler(format!("exit: Zahl oder ungleich0, nicht {n}"))
+            Error(format!("exit: a number or nonzero, not {n}"))
         })?)),
     }
 }
 
-/// Erwartung an die Ausgabe, wie sie beim Buchen angegeben wird. `Gleich` wird erst nach dem Lauf zum Hash.
-pub enum AusgabeWunsch {
-    Enthaelt(String),
+/// Output expectation as given when recording. `Same` becomes a hash only after the run.
+pub enum OutputSpec {
+    Contains(String),
     Regex(String),
-    Gleich,
+    Same,
 }
 
-impl AusgabeWunsch {
-    pub fn aus(
-        enthaelt: Option<String>,
+impl OutputSpec {
+    pub fn from_options(
+        contains: Option<String>,
         regex: Option<String>,
-        gleich: bool,
-    ) -> Ergebnis<Option<AusgabeWunsch>> {
-        let w = match (enthaelt, regex, gleich) {
+        same: bool,
+    ) -> Result<Option<OutputSpec>> {
+        let w = match (contains, regex, same) {
             (None, None, false) => return Ok(None),
-            (Some(t), None, false) => AusgabeWunsch::Enthaelt(t),
-            (None, Some(m), false) => AusgabeWunsch::Regex(m),
-            (None, None, true) => AusgabeWunsch::Gleich,
+            (Some(t), None, false) => OutputSpec::Contains(t),
+            (None, Some(m), false) => OutputSpec::Regex(m),
+            (None, None, true) => OutputSpec::Same,
             _ => {
-                return fehler(
-                    "höchstens eine Erwartung an die Ausgabe (enthaelt, regex oder gleich)",
-                );
+                return err("at most one output expectation (contains, regex or same)");
             }
         };
-        pruefen::erwartung_pruefen(&w.erwartung(""))?;
+        check::validate_expectation(&w.expectation(""))?;
         Ok(Some(w))
     }
 
-    pub fn erwartung(&self, hash: &str) -> AusgabeErwartung {
+    pub fn expectation(&self, hash: &str) -> OutputExpectation {
         match self {
-            AusgabeWunsch::Enthaelt(text) => AusgabeErwartung::Enthaelt { text: text.clone() },
-            AusgabeWunsch::Regex(muster) => AusgabeErwartung::Regex {
-                muster: muster.clone(),
+            OutputSpec::Contains(text) => OutputExpectation::Contains { text: text.clone() },
+            OutputSpec::Regex(pattern) => OutputExpectation::Regex {
+                pattern: pattern.clone(),
             },
-            AusgabeWunsch::Gleich => AusgabeErwartung::Gleich {
+            OutputSpec::Same => OutputExpectation::Same {
                 hash: hash.to_string(),
             },
         }
     }
 }
 
-pub(crate) fn abgewiesen(text: String, grund: &str) -> Antwort {
-    Antwort {
+pub(crate) fn rejected(text: String, reason: &str) -> Reply {
+    Reply {
         code: 2,
-        text: format!("abgewiesen: {text}"),
-        json: json!({ "abgewiesen": true, "grund": grund }),
+        text: format!("rejected: {text}"),
+        json: json!({ "rejected": true, "reason": reason }),
     }
 }
 
-/// Warnung, wenn Grundlagen nicht grün sind: je Grundlage ihre Zeile und Gründe wie bei `why`.
-pub(crate) fn warnung_grundlagen(
-    b: &Buch,
-    jetzt: i64,
-    grundlagen: &[Hash],
-) -> Option<(String, Value)> {
-    let z = zustaende(b, jetzt);
-    let wackelig: Vec<&Hash> = grundlagen
+/// Warning when premises are not green: per premise its line and reasons as in `why`.
+pub(crate) fn premise_warning(b: &Ledger, now: i64, premises: &[Hash]) -> Option<(String, Value)> {
+    let z = states(b, now);
+    let shaky: Vec<&Hash> = premises
         .iter()
-        .filter(|g| z.get(*g).is_some_and(|s| s.farbe() != eval::Farbe::Gruen))
+        .filter(|g| z.get(*g).is_some_and(|s| s.color() != Color::Green))
         .collect();
-    if wackelig.is_empty() {
+    if shaky.is_empty() {
         return None;
     }
-    let vf = Verfall::neu(b, jetzt);
-    let mut t = vec!["WARNUNG: baut auf nicht grünen Grundlagen auf".to_string()];
+    let vf = Expiry::new(b, now);
+    let mut t = vec!["WARNING: builds on premises that are not green".to_string()];
     let mut j = vec![];
-    for g in &wackelig {
-        let mut zeilen = vec![];
-        let w = why_knoten(b, &z, &vf, g, 0, &mut HashSet::new(), &mut zeilen);
-        let mehr = zeilen.len().saturating_sub(7);
-        zeilen.truncate(7);
-        if mehr > 0 {
-            zeilen.push(format!(
-                "  … {mehr} weitere Zeilen (quipu why #{})",
-                b.nummer(g).unwrap_or(0)
+    for g in &shaky {
+        let mut lines = vec![];
+        let w = why_node(b, &z, &vf, g, 0, &mut HashSet::new(), &mut lines);
+        let more = lines.len().saturating_sub(7);
+        lines.truncate(7);
+        if more > 0 {
+            lines.push(format!(
+                "  … {more} more lines (quipu why #{})",
+                b.number(g).unwrap_or(0)
             ));
         }
-        t.extend(zeilen.into_iter().map(|l| format!("  {l}")));
+        t.extend(lines.into_iter().map(|l| format!("  {l}")));
         j.push(w);
     }
-    t.push("Vorschlag: erst neu prüfen (quipu audit), dann erneut buchen.".into());
+    t.push("Suggestion: re-check first (quipu audit), then record again.".into());
     Some((
         t.join("\n"),
-        json!({ "grundlagen": j, "vorschlag": "erst neu prüfen (quipu audit), dann erneut buchen" }),
+        json!({ "premises": j, "suggestion": "re-check first (quipu audit), then record again" }),
     ))
 }
 
-/// Hängt die Warnung vor die Antwort; `streng`: stattdessen abweisen (nichts gebucht).
-fn mit_warnung(
+/// Puts the warning in front of the reply; `strict`: reject instead (nothing recorded).
+fn with_warning(
     w: Option<(String, Value)>,
-    streng: bool,
-    buchen: impl FnOnce() -> Ergebnis<Antwort>,
-) -> Ergebnis<Antwort> {
+    strict: bool,
+    record: impl FnOnce() -> Result<Reply>,
+) -> Result<Reply> {
     match w {
-        None => buchen(),
-        Some((t, j)) if streng => Ok(Antwort {
+        None => record(),
+        Some((t, j)) if strict => Ok(Reply {
             code: 2,
-            text: format!("{t}\nabgewiesen (--streng): nichts gebucht"),
-            json: json!({ "abgewiesen": true, "grund": "grundlagen nicht grün", "warnung": j }),
+            text: format!("{t}\nrejected (--strict): nothing recorded"),
+            json: json!({ "rejected": true, "reason": "premises not green", "warning": j }),
         }),
         Some((t, j)) => {
-            let mut a = buchen()?;
+            let mut a = record()?;
             a.text = format!("{t}\n{}", a.text);
             if a.json.is_object() {
-                a.json["warnung"] = j;
+                a.json["warning"] = j;
             }
             Ok(a)
         }
@@ -292,379 +281,378 @@ fn mit_warnung(
 pub fn claim(
     ctx: &Ctx,
     text: String,
-    auf: &[String],
-    art: Option<String>,
-    streng: bool,
-) -> Ergebnis<Antwort> {
-    let (_s, b) = store::sperren(&ctx.wurzel)?;
-    let mut beruht_auf = auf
+    on: &[String],
+    topic: Option<String>,
+    strict: bool,
+) -> Result<Reply> {
+    let (_l, b) = store::lock(&ctx.root)?;
+    let mut depends_on = on
         .iter()
-        .map(|r| aussage_ref(&b, r))
-        .collect::<Ergebnis<Vec<_>>>()?;
-    beruht_auf.sort();
-    beruht_auf.dedup();
-    let w = warnung_grundlagen(&b, ctx.jetzt, &beruht_auf);
-    mit_warnung(w, streng, || claim_buchen(ctx, b, text, art, beruht_auf))
+        .map(|r| claim_ref(&b, r))
+        .collect::<Result<Vec<_>>>()?;
+    depends_on.sort();
+    depends_on.dedup();
+    let w = premise_warning(&b, ctx.now, &depends_on);
+    with_warning(w, strict, || record_claim(ctx, b, text, topic, depends_on))
 }
 
-fn claim_buchen(
+fn record_claim(
     ctx: &Ctx,
-    mut b: Buch,
+    mut b: Ledger,
     text: String,
-    art: Option<String>,
-    beruht_auf: Vec<Hash>,
-) -> Ergebnis<Antwort> {
-    let (h, e) = b.speichere(
-        Objekt::Aussage {
+    topic: Option<String>,
+    depends_on: Vec<Hash>,
+) -> Result<Reply> {
+    let (h, e) = b.store(
+        Object::Claim {
             text,
-            art,
-            beruht_auf,
+            topic,
+            depends_on,
         },
         0,
     )?;
-    let nr = buchungsnummer(&e);
-    ctx.anhaengen(&mut b, vec![e])?;
-    let z = zustaende(&b, ctx.jetzt)[&h];
-    let mut j = aussage_json(&b, &h, &z);
+    let nr = record_nr(&e);
+    ctx.append(&mut b, vec![e])?;
+    let z = states(&b, ctx.now)[&h];
+    let mut j = claim_json(&b, &h, &z);
     j["nr"] = json!(nr);
-    let erst = b
-        .nummer(&h)
+    let first = b
+        .number(&h)
         .filter(|&n| n as u64 != nr)
-        .map(|n| format!(" (gleicher Inhalt wie #{n})"))
+        .map(|n| format!(" (same content as #{n})"))
         .unwrap_or_default();
-    ok(format!("#{nr}{erst}\n{}", aussage_zeile(&b, &h, &z)), j)
+    ok(format!("#{nr}{first}\n{}", claim_line(&b, &h, &z)), j)
 }
 
-/// Bucht Beleg plus optional erste Prüfung und meldet den Zustand der Aussage.
-fn buche_beleg(
+/// Records evidence plus an optional first check and reports the state of the claim.
+fn record_evidence(
     ctx: &Ctx,
-    mut b: Buch,
-    beleg: Objekt,
-    pruefung: Option<Ereignis>,
-) -> Ergebnis<Antwort> {
-    let Objekt::Beleg { aussage, .. } = &beleg else {
+    mut b: Ledger,
+    evidence: Object,
+    check: Option<Event>,
+) -> Result<Reply> {
+    let Object::Evidence { claim, .. } = &evidence else {
         unreachable!()
     };
-    let aussage = aussage.clone();
-    let (h, e) = b.speichere(beleg, 0)?;
-    let nr = buchungsnummer(&e);
+    let claim = claim.clone();
+    let (h, e) = b.store(evidence, 0)?;
+    let nr = record_nr(&e);
     let mut ev = vec![e];
-    let mut gepr = None;
-    if let Some(Ereignis::Pruefung {
+    let mut checked = None;
+    if let Some(Event::Check {
         ok,
-        wert,
-        dateien,
-        inhalt,
+        value,
+        files,
+        content,
         ..
-    }) = pruefung
+    }) = check
     {
-        gepr = Some(ok);
-        ev.push(Ereignis::Pruefung {
-            beleg: h.clone(),
+        checked = Some(ok);
+        ev.push(Event::Check {
+            evidence: h.clone(),
             ok,
-            wert,
-            dateien,
-            inhalt,
+            value,
+            files,
+            content,
         });
     }
-    ctx.anhaengen(&mut b, ev)?;
-    let z = zustaende(&b, ctx.jetzt)[&aussage];
-    let pr = match gepr {
-        Some(true) => "Prüfung bestanden",
-        Some(false) => "Prüfung FEHLGESCHLAGEN",
-        None => "ohne Prüfung",
+    ctx.append(&mut b, ev)?;
+    let z = states(&b, ctx.now)[&claim];
+    let pr = match checked {
+        Some(true) => "check passed",
+        Some(false) => "check FAILED",
+        None => "not checked",
     };
     ok(
         format!(
-            "Beleg #{nr} {}: {pr}\n{}",
+            "evidence #{nr} {}: {pr}\n{}",
             &h[..8],
-            aussage_zeile(&b, &aussage, &z)
+            claim_line(&b, &claim, &z)
         ),
-        json!({ "nr": nr, "hash": h, "ok": gepr, "aussage": aussage_json(&b, &aussage, &z) }),
+        json!({ "nr": nr, "hash": h, "ok": checked, "claim": claim_json(&b, &claim, &z) }),
     )
 }
 
 pub struct RunArgs {
-    pub aussage: String,
+    pub claim: String,
     pub exit: Exit,
-    pub dateien: Vec<String>,
-    pub verfall: Option<String>,
-    pub pruefmittel: Herkunft,
-    /// relativ zur Wurzel
+    pub files: Vec<String>,
+    pub expiry: Option<String>,
+    pub checker: Origin,
+    /// relative to the root
     pub cwd: String,
     pub argv: Vec<String>,
-    pub ausgabe: Option<AusgabeWunsch>,
+    pub output: Option<OutputSpec>,
 }
 
-/// Ausgabe des Befehls (stdout, stderr) wird zurückgegeben, damit die CLI sie zeigen kann.
-pub fn run(ctx: &Ctx, a: RunArgs) -> Ergebnis<(Antwort, Vec<u8>)> {
-    let verfall = verfall_pruefen(a.verfall.as_deref().unwrap_or(if a.dateien.is_empty() {
+/// The command's output (stdout, stderr) is returned so the CLI can show it.
+pub fn run(ctx: &Ctx, a: RunArgs) -> Result<(Reply, Vec<u8>)> {
+    let expiry = parse_expiry(a.expiry.as_deref().unwrap_or(if a.files.is_empty() {
         "ttl:7d"
     } else {
-        "dateien"
+        "files"
     }))?;
-    if verfall == "dateien" && a.dateien.is_empty() {
-        return fehler("Verfall `dateien` braucht --dateien");
+    if expiry == "files" && a.files.is_empty() {
+        return err("expiry `files` needs --files");
     }
-    let (_s, b) = store::sperren(&ctx.wurzel)?;
-    let aussage = aussage_ref(&b, &a.aussage)?;
-    let lauf = pruefen::befehl(&ctx.wurzel, &a.cwd, &a.argv)?;
-    let hashes = pruefen::datei_hashes_buchen(&ctx.wurzel, &a.dateien)?;
-    let ok = a.exit.passt(lauf.exit);
-    let mut ausgabe = lauf.stdout.clone();
-    ausgabe.extend_from_slice(&lauf.stderr);
-    let erwartung = a.ausgabe.as_ref().map(|w| w.erwartung(&lauf.ausgabe));
-    if let Some(e) = &erwartung
-        && !pruefen::ausgabe_passt(e, Some(&lauf.text()), &lauf.ausgabe)
+    let (_l, b) = store::lock(&ctx.root)?;
+    let claim = claim_ref(&b, &a.claim)?;
+    let run = check::command(&ctx.root, &a.cwd, &a.argv)?;
+    let hashes = check::file_hashes_for_record(&ctx.root, &a.files)?;
+    let ok = a.exit.matches(run.exit);
+    let mut output = run.stdout.clone();
+    output.extend_from_slice(&run.stderr);
+    let expectation = a.output.as_ref().map(|w| w.expectation(&run.output));
+    if let Some(e) = &expectation
+        && !check::output_matches(e, Some(&run.text()), &run.output)
     {
         return Ok((
-            abgewiesen(
-                format!("{e} trifft schon beim Buchen nicht zu"),
-                "ausgabe passt nicht",
+            rejected(
+                format!("{e} does not hold even when recording"),
+                "output does not match",
             ),
-            ausgabe,
+            output,
         ));
     }
-    let beleg = Objekt::Beleg {
-        aussage,
-        nutzlast: Nutzlast::Befehl {
+    let evidence = Object::Evidence {
+        claim,
+        payload: Payload::Command {
             argv: a.argv,
             cwd: a.cwd,
-            erwarteter_exit: a.exit,
-            dateien: a.dateien,
-            ausgabe: erwartung,
+            expected_exit: a.exit,
+            files: a.files,
+            output: expectation,
         },
-        verfall,
-        pruefmittel_von: a.pruefmittel,
+        expiry,
+        checker: a.checker,
     };
-    let p = Ereignis::Pruefung {
-        beleg: String::new(),
+    let p = Event::Check {
+        evidence: String::new(),
         ok,
-        wert: lauf.exit.map(|c| c.to_string()),
-        dateien: hashes,
-        inhalt: Some(lauf.ausgabe),
+        value: run.exit.map(|c| c.to_string()),
+        files: hashes,
+        content: Some(run.output),
     };
-    Ok((buche_beleg(ctx, b, beleg, Some(p))?, ausgabe))
+    Ok((record_evidence(ctx, b, evidence, Some(p))?, output))
 }
 
 pub fn cite(
     ctx: &Ctx,
-    aussage: &str,
+    claim: &str,
     url: String,
-    x: Extraktor,
-    verfall: Option<String>,
-    pm: Herkunft,
-) -> Ergebnis<Antwort> {
-    let verfall = verfall_pruefen(verfall.as_deref().unwrap_or("ttl:30d"))?;
-    if verfall == "dateien" {
-        return fehler("Verfall `dateien` gilt nur für Befehlsbelege");
+    x: Extractor,
+    expiry: Option<String>,
+    checker: Origin,
+) -> Result<Reply> {
+    let expiry = parse_expiry(expiry.as_deref().unwrap_or("ttl:30d"))?;
+    if expiry == "files" {
+        return err("expiry `files` only applies to command evidence");
     }
-    let (_s, b) = store::sperren(&ctx.wurzel)?;
-    let a = aussage_ref(&b, aussage)?;
-    let inhalt = ctx.abruf.hole(&url)?;
-    let Some(wert) = pruefen::extrahieren(&x, &inhalt)? else {
-        return Ok(Antwort {
+    let (_l, b) = store::lock(&ctx.root)?;
+    let a = claim_ref(&b, claim)?;
+    let content = ctx.fetch.get(&url)?;
+    let Some(value) = check::extract(&x, &content)? else {
+        return Ok(Reply {
             code: 2,
-            text: format!("abgewiesen: Extraktor greift nicht (Zitat oder Pfad fehlt in {url})"),
-            json: json!({ "abgewiesen": true, "grund": "extraktor greift nicht" }),
+            text: format!("rejected: extractor does not apply (quote or path missing in {url})"),
+            json: json!({ "rejected": true, "reason": "extractor does not apply" }),
         });
     };
-    let beleg = Objekt::Beleg {
-        aussage: a,
-        nutzlast: Nutzlast::Quelle {
+    let evidence = Object::Evidence {
+        claim: a,
+        payload: Payload::Source {
             url,
-            extraktor: x,
-            erwartet: wert.clone(),
+            extractor: x,
+            expected: value.clone(),
         },
-        verfall,
-        pruefmittel_von: pm,
+        expiry,
+        checker,
     };
-    let inhalt = Some(hash_bytes(&inhalt));
-    let p = Ereignis::Pruefung {
-        beleg: String::new(),
+    let content = Some(hash_bytes(&content));
+    let p = Event::Check {
+        evidence: String::new(),
         ok: true,
-        wert: Some(wert),
-        dateien: Default::default(),
-        inhalt,
+        value: Some(value),
+        files: Default::default(),
+        content,
     };
-    buche_beleg(ctx, b, beleg, Some(p))
+    record_evidence(ctx, b, evidence, Some(p))
 }
 
-/// Verfall einer Ableitung: Standard `nie` (folgt den Grundlagen), `bis:` für Aussagen, die durch Zeitablauf falsch werden.
+/// Expiry of a derivation: default `never` (follows the premises), `until:` for claims that become false with time.
 pub fn derive(
     ctx: &Ctx,
-    aussage: &str,
-    regel: String,
-    verfall: Option<String>,
-    streng: bool,
-) -> Ergebnis<Antwort> {
-    let verfall = verfall_pruefen(verfall.as_deref().unwrap_or("nie"))?;
-    if verfall == "dateien" {
-        return fehler("Verfall `dateien` gilt nur für Befehlsbelege");
+    claim: &str,
+    rule: String,
+    expiry: Option<String>,
+    strict: bool,
+) -> Result<Reply> {
+    let expiry = parse_expiry(expiry.as_deref().unwrap_or("never"))?;
+    if expiry == "files" {
+        return err("expiry `files` only applies to command evidence");
     }
-    let (_s, b) = store::sperren(&ctx.wurzel)?;
-    let a = aussage_ref(&b, aussage)?;
-    if let Objekt::Aussage { beruht_auf, .. } = &b.objekte[&a]
-        && beruht_auf.is_empty()
-    {
-        return fehler(format!(
-            "{aussage} hat keine Grundlagen (claim --auf); Ableitung nicht möglich"
-        ));
-    }
-    let grundlagen = match &b.objekte[&a] {
-        Objekt::Aussage { beruht_auf, .. } => beruht_auf.clone(),
+    let (_l, b) = store::lock(&ctx.root)?;
+    let a = claim_ref(&b, claim)?;
+    let premises = match &b.objects[&a] {
+        Object::Claim { depends_on, .. } => depends_on.clone(),
         _ => vec![],
     };
-    let w = warnung_grundlagen(&b, ctx.jetzt, &grundlagen);
-    let beleg = Objekt::Beleg {
-        aussage: a,
-        nutzlast: Nutzlast::Ableitung { regel },
-        verfall,
-        pruefmittel_von: Herkunft::Unbekannt,
+    if premises.is_empty() {
+        return err(format!(
+            "{claim} has no premises (claim --on); derivation not possible"
+        ));
+    }
+    let w = premise_warning(&b, ctx.now, &premises);
+    let evidence = Object::Evidence {
+        claim: a,
+        payload: Payload::Derivation { rule },
+        expiry,
+        checker: Origin::Unknown,
     };
-    mit_warnung(w, streng, || buche_beleg(ctx, b, beleg, None))
+    with_warning(w, strict, || record_evidence(ctx, b, evidence, None))
 }
 
-/// Meldet alle Aussagen, deren Zustand sich zwischen vorher und nachher geändert hat.
-fn aenderungen(
-    b: &Buch,
-    vorher: &HashMap<Hash, Zustand>,
-    nachher: &HashMap<Hash, Zustand>,
+/// Reports all claims whose state changed between before and after.
+fn changes(
+    b: &Ledger,
+    before: &HashMap<Hash, State>,
+    after: &HashMap<Hash, State>,
 ) -> (Vec<String>, Vec<Value>) {
-    let mut g: Vec<&Hash> = nachher
+    let mut g: Vec<&Hash> = after
         .keys()
-        .filter(|k| vorher.get(*k) != nachher.get(*k))
+        .filter(|k| before.get(*k) != after.get(*k))
         .collect();
-    g.sort_by_key(|k| b.nummer(k));
+    g.sort_by_key(|k| b.number(k));
     (
-        g.iter()
-            .map(|k| aussage_zeile(b, k, &nachher[*k]))
-            .collect(),
-        g.iter().map(|k| aussage_json(b, k, &nachher[*k])).collect(),
+        g.iter().map(|k| claim_line(b, k, &after[*k])).collect(),
+        g.iter().map(|k| claim_json(b, k, &after[*k])).collect(),
     )
 }
 
-pub fn retract(ctx: &Ctx, objekt: &str, grund: String) -> Ergebnis<Antwort> {
-    let (_s, mut b) = store::sperren(&ctx.wurzel)?;
-    let h = b.aufloesen(objekt)?;
-    let vorher = zustaende(&b, ctx.jetzt);
-    ctx.anhaengen(
+pub fn retract(ctx: &Ctx, object: &str, reason: String) -> Result<Reply> {
+    let (_l, mut b) = store::lock(&ctx.root)?;
+    let h = b.resolve(object)?;
+    let before = states(&b, ctx.now);
+    ctx.append(
         &mut b,
-        vec![Ereignis::Storno {
-            objekt: h.clone(),
-            grund,
+        vec![Event::Retract {
+            object: h.clone(),
+            reason,
         }],
     )?;
-    let nachher = zustaende(&b, ctx.jetzt);
-    let (t, j) = aenderungen(&b, &vorher, &nachher);
+    let after = states(&b, ctx.now);
+    let (t, j) = changes(&b, &before, &after);
     ok(
         format!(
-            "Storniert: {objekt} {}\nGeändert ({}):\n{}",
+            "Retracted: {object} {}\nChanged ({}):\n{}",
             &h[..8],
             t.len(),
             t.join("\n")
         ),
-        json!({ "storniert": h, "geaendert": j }),
+        json!({ "retracted": h, "changed": j }),
     )
 }
 
-pub fn status(ctx: &Ctx, aussage: Option<&str>) -> Ergebnis<Antwort> {
-    let b = Buch::oeffnen(&ctx.wurzel)?;
-    let z = zustaende(&b, ctx.jetzt);
-    let mut hs: Vec<Hash> = match aussage {
-        Some(r) => vec![aussage_ref(&b, r)?],
+pub fn status(ctx: &Ctx, claim: Option<&str>) -> Result<Reply> {
+    let b = Ledger::open(&ctx.root)?;
+    let z = states(&b, ctx.now);
+    let mut hs: Vec<Hash> = match claim {
+        Some(r) => vec![claim_ref(&b, r)?],
         None => z.keys().cloned().collect(),
     };
-    hs.sort_by_key(|h| b.nummer(h));
+    hs.sort_by_key(|h| b.number(h));
     ok(
         hs.iter()
-            .map(|h| aussage_zeile(&b, h, &z[h]))
+            .map(|h| claim_line(&b, h, &z[h]))
             .collect::<Vec<_>>()
             .join("\n"),
         json!(
             hs.iter()
-                .map(|h| aussage_json(&b, h, &z[h]))
+                .map(|h| claim_json(&b, h, &z[h]))
                 .collect::<Vec<_>>()
         ),
     )
 }
 
-pub(crate) fn betrifft(z: &Zeile, h: &str) -> bool {
-    match &z.ereignis {
-        Ereignis::Buchung { objekt, .. } | Ereignis::Storno { objekt, .. } => objekt == h,
-        Ereignis::Pruefung { beleg, .. } | Ereignis::Anheften { beleg, .. } => beleg == h,
-        Ereignis::Beobachtung { .. } => false,
+pub(crate) fn concerns(z: &Entry, h: &str) -> bool {
+    match &z.event {
+        Event::Record { object, .. } | Event::Retract { object, .. } => object == h,
+        Event::Check { evidence, .. } | Event::Attach { evidence, .. } => evidence == h,
+        Event::Observation { .. } => false,
     }
 }
 
-pub fn show(ctx: &Ctx, objekt: &str) -> Ergebnis<Antwort> {
-    let b = Buch::oeffnen(&ctx.wurzel)?;
-    let h = b.aufloesen(objekt)?;
-    let ereignisse: Vec<&Zeile> = b.zeilen.iter().filter(|z| betrifft(z, &h)).collect();
-    let j = json!({ "hash": h, "objekt": b.objekte[&h], "ereignisse": ereignisse });
+pub fn show(ctx: &Ctx, object: &str) -> Result<Reply> {
+    let b = Ledger::open(&ctx.root)?;
+    let h = b.resolve(object)?;
+    let events: Vec<&Entry> = b.entries.iter().filter(|z| concerns(z, &h)).collect();
+    let j = json!({ "hash": h, "object": b.objects[&h], "events": events });
     ok(serde_json::to_string_pretty(&j).unwrap_or_default(), j)
 }
 
-pub fn log(ctx: &Ctx) -> Ergebnis<Antwort> {
-    let b = Buch::oeffnen(&ctx.wurzel)?;
+pub fn log(ctx: &Ctx) -> Result<Reply> {
+    let b = Ledger::open(&ctx.root)?;
     let mut t = vec![];
-    for z in &b.zeilen {
-        let e = match &z.ereignis {
-            Ereignis::Buchung { nr, objekt } => {
-                format!("buchung  #{nr} {}  {}", &objekt[..8], text_von(&b, objekt))
+    for z in &b.entries {
+        let e = match &z.event {
+            Event::Record { nr, object } => {
+                format!("record   #{nr} {}  {}", &object[..8], text_of(&b, object))
             }
-            Ereignis::Pruefung {
-                beleg, ok, wert, ..
+            Event::Check {
+                evidence,
+                ok,
+                value,
+                ..
             } => {
                 format!(
-                    "pruefung {} {} wert={}",
-                    &beleg[..8],
-                    if *ok { "ok" } else { "FEHL" },
-                    wert.as_deref().unwrap_or("-")
+                    "check    {} {} value={}",
+                    &evidence[..8],
+                    if *ok { "ok" } else { "FAIL" },
+                    value.as_deref().unwrap_or("-")
                 )
             }
-            Ereignis::Storno { objekt, grund } => format!("storno   {}  {grund}", &objekt[..8]),
-            Ereignis::Beobachtung { befehl, exit, .. } => {
+            Event::Retract { object, reason } => format!("retract  {}  {reason}", &object[..8]),
+            Event::Observation { command, exit, .. } => {
                 let ex = exit.map(|c| c.to_string()).unwrap_or("?".into());
-                format!("beobachtung exit={ex}  {befehl}")
+                format!("observation exit={ex}  {command}")
             }
-            Ereignis::Anheften { beobachtung, beleg } => {
-                format!("anheften {} -> {}", &beobachtung[..8], &beleg[..8])
+            Event::Attach {
+                observation,
+                evidence,
+            } => {
+                format!("attach   {} -> {}", &observation[..8], &evidence[..8])
             }
         };
-        t.push(format!(
-            "{} {:<10} {:?}  {e}",
-            z.zeit, z.autor, z.erfasst_durch
-        ));
+        t.push(format!("{} {:<10} {:?}  {e}", z.time, z.author, z.channel));
     }
-    ok(t.join("\n"), json!(b.zeilen))
+    ok(t.join("\n"), json!(b.entries))
 }
 
-pub fn fsck(ctx: &Ctx) -> Ergebnis<Antwort> {
-    let befunde = Buch::fsck(&ctx.wurzel)?;
-    Ok(Antwort {
-        code: if befunde.is_empty() { 0 } else { 1 },
-        text: if befunde.is_empty() {
+pub fn fsck(ctx: &Ctx) -> Result<Reply> {
+    let findings = Ledger::fsck(&ctx.root)?;
+    Ok(Reply {
+        code: if findings.is_empty() { 0 } else { 1 },
+        text: if findings.is_empty() {
             "ok".into()
         } else {
-            befunde.join("\n")
+            findings.join("\n")
         },
-        json: json!({ "befunde": befunde }),
+        json: json!({ "findings": findings }),
     })
 }
 
 // ---------- audit ----------
 
-/// `.quipu/erlaubt`: eine Regel je Zeile, Tokens durch Leerraum getrennt. Endet die Regel mit `*`,
-/// genügt ein passendes Präfix von argv. `#` leitet Kommentare ein. Argumente mit Leerraum lassen sich nicht erlauben.
-/// Beobachtete Shell-Befehle (`sh -c X`) werden mit den Wörtern von X verglichen. Präfixregeln (`*`)
-/// gelten dann nur, wenn X keine Shell-Metazeichen enthält; sonst nur exakte Gleichheit.
-pub fn erlaubt(wurzel: &Path, argv: &[String]) -> bool {
-    let Ok(s) = std::fs::read_to_string(wurzel.join(store::VERZ).join("erlaubt")) else {
+/// `.quipu/allow`: one rule per line, tokens separated by whitespace. If a rule ends with `*`,
+/// a matching prefix of argv suffices. `#` starts a comment. Arguments containing whitespace cannot be allowed.
+/// Observed shell commands (`sh -c X`) are compared with the words of X. Prefix rules (`*`)
+/// then only apply if X contains no shell metacharacters; otherwise only exact equality.
+pub fn allowed(root: &Path, argv: &[String]) -> bool {
+    let Ok(s) = std::fs::read_to_string(root.join(store::DIR).join("allow")) else {
         return false;
     };
     const META: &str = ";&|<>$`()\\\n'\"*?~{}[]#!";
-    let (argv, praefix_ok): (Vec<String>, bool) = match argv {
+    let (argv, prefix_ok): (Vec<String>, bool) = match argv {
         [sh, c, x] if sh == "sh" && c == "-c" => (
             x.split_whitespace().map(String::from).collect(),
             !x.contains(|ch: char| META.contains(ch)),
@@ -677,10 +665,10 @@ pub fn erlaubt(wurzel: &Path, argv: &[String]) -> bool {
         .any(|l| {
             let t: Vec<&str> = l.split_whitespace().collect();
             match t.split_last() {
-                Some((&"*", vor)) => {
-                    praefix_ok
-                        && argv.len() >= vor.len()
-                        && vor.iter().zip(&argv).all(|(a, b)| *a == b)
+                Some((&"*", head)) => {
+                    prefix_ok
+                        && argv.len() >= head.len()
+                        && head.iter().zip(&argv).all(|(a, b)| *a == b)
                 }
                 _ => t.len() == argv.len() && t.iter().zip(&argv).all(|(a, b)| *a == b),
             }
@@ -688,64 +676,57 @@ pub fn erlaubt(wurzel: &Path, argv: &[String]) -> bool {
 }
 
 pub struct AuditArgs {
-    pub alle: bool,
-    pub trocken: bool,
-    pub ja: bool,
-    /// nur Befehle aus `.quipu/erlaubt`, nie nachfragen (Git-Hook, watch)
-    pub nur_erlaubt: bool,
-    /// Quellen nicht abrufen
-    pub ohne_netz: bool,
-    /// Exit-Code 1, wenn eine Prüfung in diesem Lauf fehlschlägt
-    pub streng: bool,
+    pub all: bool,
+    pub dry_run: bool,
+    pub yes: bool,
+    /// only commands from `.quipu/allow`, never ask (git hook, watch)
+    pub allowed_only: bool,
+    /// do not fetch sources
+    pub offline: bool,
+    /// exit code 3 if a check fails in this run
+    pub strict: bool,
 }
 
-/// `bestaetigen(befehl)`: Rückfrage je Befehl (nur bei Belegen aus der CLI); liefert false ohne Terminal.
-pub fn audit(
-    ctx: &Ctx,
-    a: AuditArgs,
-    bestaetigen: &mut dyn FnMut(&str) -> bool,
-) -> Ergebnis<Antwort> {
-    let (_s, mut b) = store::sperren(&ctx.wurzel)?;
-    let vorher = zustaende(&b, ctx.jetzt);
-    let storniert: HashSet<&Hash> = b
-        .zeilen
+/// `confirm(command)`: asks per command (only for evidence recorded via the CLI); returns false without a terminal.
+pub fn audit(ctx: &Ctx, a: AuditArgs, confirm: &mut dyn FnMut(&str) -> bool) -> Result<Reply> {
+    let (_l, mut b) = store::lock(&ctx.root)?;
+    let before = states(&b, ctx.now);
+    let retracted: HashSet<&Hash> = b
+        .entries
         .iter()
-        .filter_map(|z| match &z.ereignis {
-            Ereignis::Storno { objekt, .. } => Some(objekt),
+        .filter_map(|z| match &z.event {
+            Event::Retract { object, .. } => Some(object),
             _ => None,
         })
         .collect();
-    let vf = Verfall::neu(&b, ctx.jetzt);
-    let letzte = eval::letzte_pruefungen(&b);
-    let mut gesehen = HashSet::new();
-    let mut kandidaten = vec![];
-    for z in &b.zeilen {
-        let Ereignis::Buchung { objekt, .. } = &z.ereignis else {
+    let vf = Expiry::new(&b, ctx.now);
+    let last = eval::last_checks(&b);
+    let mut seen = HashSet::new();
+    let mut candidates = vec![];
+    for z in &b.entries {
+        let Event::Record { object, .. } = &z.event else {
             continue;
         };
-        if !gesehen.insert(objekt) || storniert.contains(objekt) {
+        if !seen.insert(object) || retracted.contains(object) {
             continue;
         }
-        let Objekt::Beleg {
-            aussage, nutzlast, ..
-        } = &b.objekte[objekt]
-        else {
+        let Object::Evidence { claim, payload, .. } = &b.objects[object] else {
             continue;
         };
-        if storniert.contains(aussage) || matches!(nutzlast, Nutzlast::Ableitung { .. }) {
+        if retracted.contains(claim) || matches!(payload, Payload::Derivation { .. }) {
             continue;
         }
-        // Auch fällig: fehlgeschlagener Datei-Beleg, dessen Dateien sich seit dem Fehlschlag geändert haben
-        // (sonst bliebe eine Reparatur unbemerkt, wenn die Dateien zum letzten Erfolg zurückkehren)
-        let grund = vf
-            .grund(objekt)
-            .or_else(|| match (nutzlast, letzte.get(objekt)) {
-                (Nutzlast::Befehl { dateien, .. }, Some(&(i, false))) if !dateien.is_empty() => {
-                    match &b.zeilen[i].ereignis {
-                        Ereignis::Pruefung { dateien: alt, .. } if *alt != vf.hashes(dateien) => {
+        // Also due: failed file evidence whose files changed since the failure
+        // (otherwise a repair would go unnoticed if the files do not return to the last success)
+        let reason = vf
+            .reason(object)
+            .or_else(|| match (payload, last.get(object)) {
+                (Payload::Command { files, .. }, Some(&(i, false))) if !files.is_empty() => {
+                    match &b.entries[i].event {
+                        Event::Check { files: old, .. } if *old != vf.hashes(files) => {
                             Some(format!(
-                                "Dateien seit fehlgeschlagener Prüfung am {} geändert",
-                                b.zeilen[i].zeit
+                                "files changed since the failed check on {}",
+                                b.entries[i].time
                             ))
                         }
                         _ => None,
@@ -753,317 +734,322 @@ pub fn audit(
                 }
                 _ => None,
             });
-        if a.alle || grund.is_some() {
-            kandidaten.push((objekt.clone(), z.erfasst_durch, grund));
+        if a.all || reason.is_some() {
+            candidates.push((object.clone(), z.channel, reason));
         }
     }
     drop(vf);
-    let (mut ev, mut berichte, mut zeilen) = (vec![], vec![], vec![]);
-    for (h, kanal, grund) in kandidaten {
-        let Objekt::Beleg { nutzlast, .. } = b.objekte[&h].clone() else {
+    let (mut ev, mut reports, mut lines) = (vec![], vec![], vec![]);
+    for (h, channel, reason) in candidates {
+        let Object::Evidence { payload, .. } = b.objects[&h].clone() else {
             unreachable!()
         };
-        let nr = b.nummer(&h).unwrap_or(0);
-        let (ergebnis, pruefung) = match nutzlast {
-            Nutzlast::Quelle { .. } if a.trocken => ("trocken: würde abrufen".to_string(), None),
-            Nutzlast::Quelle { .. } if a.ohne_netz => {
-                ("nicht abgerufen (--ohne-netz)".to_string(), None)
-            }
-            Nutzlast::Quelle {
+        let nr = b.number(&h).unwrap_or(0);
+        let (result, check) = match payload {
+            Payload::Source { .. } if a.dry_run => ("dry run: would fetch".to_string(), None),
+            Payload::Source { .. } if a.offline => ("not fetched (--offline)".to_string(), None),
+            Payload::Source {
                 url,
-                extraktor,
-                erwartet,
-            } => match ctx.abruf.hole(&url) {
-                Err(Fehler(m)) => (format!("Abruf fehlgeschlagen, nicht gewertet: {m}"), None),
-                Ok(inhalt) => {
-                    let wert = pruefen::extrahieren(&extraktor, &inhalt).unwrap_or(None);
-                    let gut = wert.as_deref() == Some(erwartet.as_str());
-                    let t = if gut {
+                extractor,
+                expected,
+            } => match ctx.fetch.get(&url) {
+                Err(Error(m)) => (format!("fetch failed, not counted: {m}"), None),
+                Ok(content) => {
+                    let value = check::extract(&extractor, &content).unwrap_or(None);
+                    let good = value.as_deref() == Some(expected.as_str());
+                    let t = if good {
                         "ok".into()
                     } else {
                         format!(
-                            "FEHL: erwartet {erwartet}, gefunden {}",
-                            wert.as_deref().unwrap_or("nichts")
+                            "FAIL: expected {expected}, found {}",
+                            value.as_deref().unwrap_or("nothing")
                         )
                     };
                     (
                         t,
-                        Some(Ereignis::Pruefung {
-                            beleg: h.clone(),
-                            ok: gut,
-                            wert,
-                            dateien: Default::default(),
-                            inhalt: Some(hash_bytes(&inhalt)),
+                        Some(Event::Check {
+                            evidence: h.clone(),
+                            ok: good,
+                            value,
+                            files: Default::default(),
+                            content: Some(hash_bytes(&content)),
                         }),
                     )
                 }
             },
-            Nutzlast::Befehl {
+            Payload::Command {
                 argv,
                 cwd,
-                erwarteter_exit,
-                dateien,
-                ausgabe,
+                expected_exit,
+                files,
+                output,
             } => {
-                let befehl = argv.join(" ");
-                let in_liste = erlaubt(&ctx.wurzel, &argv);
-                let darf_fragen = kanal == Kanal::Cli && !a.nur_erlaubt;
-                if a.trocken {
-                    let wie = if in_liste {
-                        "Allowlist"
-                    } else if darf_fragen {
-                        "nach Bestätigung"
+                let command = argv.join(" ");
+                let listed = allowed(&ctx.root, &argv);
+                let may_ask = channel == Channel::Cli && !a.allowed_only;
+                if a.dry_run {
+                    let how = if listed {
+                        "allowlist"
+                    } else if may_ask {
+                        "after confirmation"
                     } else {
-                        "nur mit Allowlist (Beleg aus mcp/hook)"
+                        "only with allowlist (evidence from mcp/hook)"
                     };
-                    (format!("trocken: würde ausführen ({wie}): {befehl}"), None)
-                } else if !(in_liste || darf_fragen && (a.ja || bestaetigen(&befehl))) {
-                    let warum = if darf_fragen {
-                        "nicht bestätigt"
-                    } else if a.nur_erlaubt {
-                        "nicht in .quipu/erlaubt (--nur-erlaubt)"
+                    (format!("dry run: would run ({how}): {command}"), None)
+                } else if !(listed || may_ask && (a.yes || confirm(&command))) {
+                    let why = if may_ask {
+                        "not confirmed"
+                    } else if a.allowed_only {
+                        "not in .quipu/allow (--allowed-only)"
                     } else {
-                        "Beleg aus mcp/hook, nicht in .quipu/erlaubt"
+                        "evidence from mcp/hook, not in .quipu/allow"
                     };
-                    (format!("nicht ausgeführt ({warum}): {befehl}"), None)
+                    (format!("not run ({why}): {command}"), None)
                 } else {
-                    match pruefen::befehl(&ctx.wurzel, &cwd, &argv) {
-                        Err(Fehler(m)) => (
-                            format!("FEHL: nicht startbar: {m}"),
-                            Some(Ereignis::Pruefung {
-                                beleg: h.clone(),
+                    match check::command(&ctx.root, &cwd, &argv) {
+                        Err(Error(m)) => (
+                            format!("FAIL: could not start: {m}"),
+                            Some(Event::Check {
+                                evidence: h.clone(),
                                 ok: false,
-                                wert: None,
-                                dateien: Default::default(),
-                                inhalt: None,
+                                value: None,
+                                files: Default::default(),
+                                content: None,
                             }),
                         ),
-                        Ok(lauf) => {
-                            let exit_ok = erwarteter_exit.passt(lauf.exit);
-                            let ausgabe_ok = ausgabe.as_ref().is_none_or(|e| {
-                                pruefen::ausgabe_passt(e, Some(&lauf.text()), &lauf.ausgabe)
+                        Ok(run) => {
+                            let exit_ok = expected_exit.matches(run.exit);
+                            let output_ok = output.as_ref().is_none_or(|e| {
+                                check::output_matches(e, Some(&run.text()), &run.output)
                             });
-                            let gut = exit_ok && ausgabe_ok;
-                            let wert = lauf.exit.map(|c| c.to_string());
-                            let t = if gut {
+                            let good = exit_ok && output_ok;
+                            let value = run.exit.map(|c| c.to_string());
+                            let t = if good {
                                 "ok".into()
                             } else if !exit_ok {
-                                format!("FEHL: Exit {}", wert.as_deref().unwrap_or("?"))
+                                format!("FAIL: exit {}", value.as_deref().unwrap_or("?"))
                             } else {
                                 format!(
-                                    "FEHL: Ausgabe passt nicht (erwartet: {})",
-                                    ausgabe.as_ref().map(|e| e.to_string()).unwrap_or_default()
+                                    "FAIL: output does not match (expected: {})",
+                                    output.as_ref().map(|e| e.to_string()).unwrap_or_default()
                                 )
                             };
-                            let hashes = pruefen::datei_hashes(&ctx.wurzel, &dateien)?;
+                            let hashes = check::file_hashes(&ctx.root, &files)?;
                             (
                                 t,
-                                Some(Ereignis::Pruefung {
-                                    beleg: h.clone(),
-                                    ok: gut,
-                                    wert,
-                                    dateien: hashes,
-                                    inhalt: Some(lauf.ausgabe),
+                                Some(Event::Check {
+                                    evidence: h.clone(),
+                                    ok: good,
+                                    value,
+                                    files: hashes,
+                                    content: Some(run.output),
                                 }),
                             )
                         }
                     }
                 }
             }
-            Nutzlast::Ableitung { .. } => unreachable!(),
+            Payload::Derivation { .. } => unreachable!(),
         };
-        let ausgefuehrt = pruefung.is_some();
-        zeilen.push(format!(
-            "Beleg #{nr} {}: {ergebnis}{}",
+        let checked = check.is_some();
+        lines.push(format!(
+            "evidence #{nr} {}: {result}{}",
             &h[..8],
-            grund
+            reason
                 .as_ref()
                 .map(|g| format!("  ({g})"))
                 .unwrap_or_default()
         ));
-        berichte.push(json!({ "nr": nr, "hash": h, "ergebnis": ergebnis, "geprueft": ausgefuehrt, "verfall": grund }));
-        ev.extend(pruefung);
+        reports.push(
+            json!({ "nr": nr, "hash": h, "result": result, "checked": checked, "expiry": reason }),
+        );
+        ev.extend(check);
     }
-    let n_pr = ev.len();
-    let n_fehl = ev
+    let n_checked = ev.len();
+    let n_failed = ev
         .iter()
-        .filter(|e| matches!(e, Ereignis::Pruefung { ok: false, .. }))
+        .filter(|e| matches!(e, Event::Check { ok: false, .. }))
         .count();
     if !ev.is_empty() {
-        ctx.anhaengen(&mut b, ev)?;
+        ctx.append(&mut b, ev)?;
     }
-    let nachher = zustaende(&b, ctx.jetzt);
-    let (t, j) = aenderungen(&b, &vorher, &nachher);
-    Ok(Antwort {
-        code: if a.streng && n_fehl > 0 {
-            crate::wache::CODE_FEHL
+    let after = states(&b, ctx.now);
+    let (t, j) = changes(&b, &before, &after);
+    Ok(Reply {
+        code: if a.strict && n_failed > 0 {
+            crate::watch::CODE_FAILED
         } else {
             0
         },
         text: format!(
-            "{} Beleg(e) betrachtet, {n_pr} geprüft, {n_fehl} fehlgeschlagen.\n{}\nZustandsänderungen ({}):\n{}",
-            zeilen.len(),
-            zeilen.join("\n"),
+            "{} evidence considered, {n_checked} checked, {n_failed} failed.\n{}\nState changes ({}):\n{}",
+            lines.len(),
+            lines.join("\n"),
             t.len(),
             t.join("\n")
         ),
-        json: json!({ "belege": berichte, "geprueft": n_pr, "fehlgeschlagen": n_fehl, "geaendert": j }),
+        json: json!({ "evidence": reports, "checked": n_checked, "failed": n_failed, "changed": j }),
     })
 }
 
 // ---------- why ----------
 
-pub fn why(ctx: &Ctx, aussage: &str) -> Ergebnis<Antwort> {
-    let b = Buch::oeffnen(&ctx.wurzel)?;
-    let h = aussage_ref(&b, aussage)?;
-    let z = zustaende(&b, ctx.jetzt);
-    let vf = Verfall::neu(&b, ctx.jetzt);
-    let mut besucht = HashSet::new();
+pub fn why(ctx: &Ctx, claim: &str) -> Result<Reply> {
+    let b = Ledger::open(&ctx.root)?;
+    let h = claim_ref(&b, claim)?;
+    let z = states(&b, ctx.now);
+    let vf = Expiry::new(&b, ctx.now);
+    let mut visited = HashSet::new();
     let mut text = vec![];
-    let j = why_knoten(&b, &z, &vf, &h, 0, &mut besucht, &mut text);
+    let j = why_node(&b, &z, &vf, &h, 0, &mut visited, &mut text);
     ok(text.join("\n"), j)
 }
 
-/// why-Baum als JSON für eine Aussage aus einem bereits geladenen Buch (serve).
-pub(crate) fn why_json(b: &Buch, z: &HashMap<Hash, Zustand>, vf: &Verfall, h: &Hash) -> Value {
-    why_knoten(b, z, vf, h, 0, &mut HashSet::new(), &mut vec![])
+/// why tree as JSON for a claim from an already loaded ledger (serve).
+pub(crate) fn why_json(b: &Ledger, z: &HashMap<Hash, State>, vf: &Expiry, h: &Hash) -> Value {
+    why_node(b, z, vf, h, 0, &mut HashSet::new(), &mut vec![])
 }
 
-fn belege_von<'a>(b: &'a Buch, a: &str) -> Vec<&'a Hash> {
+fn evidence_of<'a>(b: &'a Ledger, a: &str) -> Vec<&'a Hash> {
     let mut v: Vec<&Hash> = b
-        .objekte
+        .objects
         .iter()
-        .filter(|(_, o)| matches!(o, Objekt::Beleg { aussage, .. } if aussage == a))
+        .filter(|(_, o)| matches!(o, Object::Evidence { claim, .. } if claim == a))
         .map(|(h, _)| h)
         .collect();
-    v.sort_by_key(|h| b.nummer(h));
+    v.sort_by_key(|h| b.number(h));
     v
 }
 
-fn letzte<'a>(b: &'a Buch, h: &str, nur_ok: bool) -> Option<&'a Zeile> {
-    b.zeilen.iter().rev().find(|z| matches!(&z.ereignis, Ereignis::Pruefung { beleg, ok, .. } if beleg == h && (!nur_ok || *ok)))
+fn last_check<'a>(b: &'a Ledger, h: &str, only_ok: bool) -> Option<&'a Entry> {
+    b.entries.iter().rev().find(|z| {
+        matches!(&z.event, Event::Check { evidence, ok, .. } if evidence == h && (!only_ok || *ok))
+    })
 }
 
-fn storno_von<'a>(b: &'a Buch, h: &str) -> Option<&'a Zeile> {
-    b.zeilen
+fn retraction_of<'a>(b: &'a Ledger, h: &str) -> Option<&'a Entry> {
+    b.entries
         .iter()
-        .find(|z| matches!(&z.ereignis, Ereignis::Storno { objekt, .. } if objekt == h))
+        .find(|z| matches!(&z.event, Event::Retract { object, .. } if object == h))
 }
 
-fn why_knoten(
-    b: &Buch,
-    z: &HashMap<Hash, Zustand>,
-    vf: &Verfall,
+fn why_node(
+    b: &Ledger,
+    z: &HashMap<Hash, State>,
+    vf: &Expiry,
     h: &Hash,
-    tiefe: usize,
-    besucht: &mut HashSet<Hash>,
+    depth: usize,
+    visited: &mut HashSet<Hash>,
     text: &mut Vec<String>,
 ) -> Value {
     let zs = z[h];
-    let einr = "  ".repeat(tiefe);
-    text.push(format!("{einr}{}", aussage_zeile(b, h, &zs)));
-    if !besucht.insert(h.clone()) {
-        text.push(format!("{einr}  (siehe oben)"));
-        return json!({ "nr": b.nummer(h), "hash": h, "siehe_oben": true });
+    let ind = "  ".repeat(depth);
+    text.push(format!("{ind}{}", claim_line(b, h, &zs)));
+    if !visited.insert(h.clone()) {
+        text.push(format!("{ind}  (see above)"));
+        return json!({ "nr": b.number(h), "hash": h, "see_above": true });
     }
-    let gruende = gruende(b, &zs, vf, h);
-    for g in &gruende {
-        text.push(format!("{einr}  - {g}"));
+    let reasons = reasons(b, &zs, vf, h);
+    for g in &reasons {
+        text.push(format!("{ind}  - {g}"));
     }
-    let mut kinder = vec![];
-    if let Objekt::Aussage { beruht_auf, .. } = &b.objekte[h] {
-        for g in beruht_auf {
-            if z.get(g).is_some_and(Zustand::problem) {
-                text.push(format!("{einr}  beruht auf:"));
-                kinder.push(why_knoten(b, z, vf, g, tiefe + 2, besucht, text));
+    let mut children = vec![];
+    if let Object::Claim { depends_on, .. } = &b.objects[h] {
+        for g in depends_on {
+            if z.get(g).is_some_and(State::problem) {
+                text.push(format!("{ind}  depends on:"));
+                children.push(why_node(b, z, vf, g, depth + 2, visited, text));
             }
         }
     }
-    json!({ "nr": b.nummer(h), "hash": h, "text": text_von(b, h), "farbe": zs.farbe(), "zustand": zs, "gruende": gruende, "grundlagen_mit_problem": kinder })
+    json!({ "nr": b.number(h), "hash": h, "text": text_of(b, h), "color": zs.color(), "state": zs, "reasons": reasons, "premises_with_problems": children })
 }
 
-/// Gründe für den Zustand einer Aussage, ohne ihre Grundlagen (die zeigt `why` rekursiv).
-pub(crate) fn gruende(b: &Buch, zs: &Zustand, vf: &Verfall, h: &Hash) -> Vec<String> {
-    let mut gruende = vec![];
-    if zs.rot == Some(Rot::Storniert)
-        && let Some(s) = storno_von(b, h)
-        && let Ereignis::Storno { grund, .. } = &s.ereignis
+/// Reasons for the state of a claim, without its premises (`why` shows those recursively).
+pub(crate) fn reasons(b: &Ledger, zs: &State, vf: &Expiry, h: &Hash) -> Vec<String> {
+    let mut reasons = vec![];
+    if zs.red == Some(Red::Retracted)
+        && let Some(s) = retraction_of(b, h)
+        && let Event::Retract { reason, .. } = &s.event
     {
-        gruende.push(format!("storniert am {} von {}: {grund}", s.zeit, s.autor));
+        reasons.push(format!("retracted on {} by {}: {reason}", s.time, s.author));
     }
-    for bel in belege_von(b, h) {
-        let bnr = b.nummer(bel).unwrap_or(0);
-        let beschr = text_von(b, bel);
-        if let Some(s) = storno_von(b, bel) {
-            if let Ereignis::Storno { grund, .. } = &s.ereignis {
-                gruende.push(format!(
-                    "Beleg #{bnr} ({beschr}) storniert am {}: {grund}",
-                    s.zeit
+    for ev in evidence_of(b, h) {
+        let enr = b.number(ev).unwrap_or(0);
+        let desc = text_of(b, ev);
+        if let Some(s) = retraction_of(b, ev) {
+            if let Event::Retract { reason, .. } = &s.event {
+                reasons.push(format!(
+                    "evidence #{enr} ({desc}) retracted on {}: {reason}",
+                    s.time
                 ));
             }
             continue;
         }
-        let erwartet = match &b.objekte[bel] {
-            Objekt::Beleg {
-                nutzlast: Nutzlast::Quelle { erwartet, .. },
+        let expected = match &b.objects[ev] {
+            Object::Evidence {
+                payload: Payload::Source { expected, .. },
                 ..
-            } => format!(", erwartet {erwartet}"),
-            Objekt::Beleg {
-                nutzlast:
-                    Nutzlast::Befehl {
-                        erwarteter_exit,
-                        ausgabe,
+            } => format!(", expected {expected}"),
+            Object::Evidence {
+                payload:
+                    Payload::Command {
+                        expected_exit,
+                        output,
                         ..
                     },
                 ..
-            } => match ausgabe {
-                Some(e) => format!(", erwartet Exit {erwarteter_exit:?} und {e}"),
-                None => format!(", erwartet Exit {erwarteter_exit:?}"),
+            } => match output {
+                Some(e) => format!(", expected exit {expected_exit} and {e}"),
+                None => format!(", expected exit {expected_exit}"),
             },
             _ => String::new(),
         };
-        match letzte(b, bel, false) {
+        match last_check(b, ev, false) {
             Some(p) => {
-                if let Ereignis::Pruefung { ok, wert, .. } = &p.ereignis {
-                    let w = wert.as_deref().unwrap_or("-");
+                if let Event::Check { ok, value, .. } = &p.event {
+                    let w = value.as_deref().unwrap_or("-");
                     if *ok {
-                        gruende.push(format!(
-                            "Beleg #{bnr} ({beschr}): zuletzt erfolgreich geprüft am {}, Wert {w}",
-                            p.zeit
+                        reasons.push(format!(
+                            "evidence #{enr} ({desc}): last checked successfully on {}, value {w}",
+                            p.time
                         ));
                     } else {
-                        gruende.push(format!("Beleg #{bnr} ({beschr}): Prüfung am {} FEHLGESCHLAGEN, Wert {w}{erwartet}", p.zeit));
+                        reasons.push(format!(
+                            "evidence #{enr} ({desc}): check on {} FAILED, value {w}{expected}",
+                            p.time
+                        ));
                     }
                 }
             }
-            None => gruende.push(format!("Beleg #{bnr} ({beschr}): ohne Prüfung")),
+            None => reasons.push(format!("evidence #{enr} ({desc}): not checked")),
         }
-        if let Some(g) = vf.grund(bel) {
-            gruende.push(format!("Beleg #{bnr} fällig: {g}"));
+        if let Some(g) = vf.reason(ev) {
+            reasons.push(format!("evidence #{enr} stale: {g}"));
         }
     }
-    if zs.unbelegt {
-        gruende.push("kein aktiver Beleg".into());
+    if zs.unsupported {
+        reasons.push("no active evidence".into());
     }
-    gruende
+    reasons
 }
 
 // ---------- graph ----------
 
-/// `html = false`: DOT. Der Text der Antwort ist der Dateiinhalt.
-pub fn graph(ctx: &Ctx, html: bool) -> Ergebnis<Antwort> {
-    let b = Buch::oeffnen(&ctx.wurzel)?;
-    let z = zustaende(&b, ctx.jetzt);
-    let vf = Verfall::neu(&b, ctx.jetzt);
-    let inhalt = if html {
+/// `html = false`: DOT. The text of the reply is the file content.
+pub fn graph(ctx: &Ctx, html: bool) -> Result<Reply> {
+    let b = Ledger::open(&ctx.root)?;
+    let z = states(&b, ctx.now);
+    let vf = Expiry::new(&b, ctx.now);
+    let content = if html {
         crate::graph::html(&b, &z, &vf)
     } else {
         crate::graph::dot(&b, &z)
     };
     let n = z.len();
-    Ok(Antwort {
+    Ok(Reply {
         code: 0,
-        text: inhalt,
-        json: json!({ "aussagen": n, "format": if html { "html" } else { "dot" } }),
+        text: content,
+        json: json!({ "claims": n, "format": if html { "html" } else { "dot" } }),
     })
 }

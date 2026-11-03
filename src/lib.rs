@@ -1,16 +1,16 @@
-//! quipu: Git für Wissen. Append-only Buch aus Aussagen, Belegen und Abhängigkeiten.
-//! Vorgaben: docs/VORGABEN-v0.1.md
+//! quipu: git for knowledge. An append-only ledger of claims, evidence and dependencies.
+//! Spec: docs/SPEC-v0.1.md
 
-pub mod einrichten;
+pub mod check;
 pub mod eval;
+pub mod expiry;
 pub mod graph;
 pub mod hook;
 pub mod mcp;
 pub mod model;
 pub mod ops;
-pub mod pruefen;
 pub mod serve;
+pub mod setup;
 pub mod store;
-pub mod verfall;
-pub mod wache;
-pub mod zeit;
+pub mod time;
+pub mod watch;

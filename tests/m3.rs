@@ -1,5 +1,5 @@
-//! Akzeptanzkriterien M3: Hook-Beobachtungen, attach, MCP-Server (Protokoll beider Ären).
-//! Der Test mit echtem Client (Claude Code) steht in docs/SPIKE-hooks.md.
+//! Acceptance criteria M3: hook observations, attach, MCP server (protocol of both eras).
+//! The test with a real client (Claude Code) is in docs/SPIKE-hooks.md.
 
 use serde_json::{Value, json};
 use std::io::Write;
@@ -10,7 +10,7 @@ fn quipu(dir: &Path, args: &[&str], stdin: &str) -> (i32, String, String) {
     let mut c = Command::new(env!("CARGO_BIN_EXE_quipu"))
         .args(args)
         .current_dir(dir)
-        .env("QUIPU_AUTOR", "test")
+        .env("QUIPU_AUTHOR", "test")
         .env_remove("CLAUDE_CODE_SESSION_ID")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -34,15 +34,15 @@ fn j(dir: &Path, args: &[&str]) -> Value {
     serde_json::from_str(out.trim()).unwrap()
 }
 
-fn buch() -> tempfile::TempDir {
+fn ledger() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     assert_eq!(quipu(d.path(), &["init"], "").0, 0);
     d
 }
 
-fn hook_eingabe(dir: &Path, ereignis: &str, befehl: &str, extra: Value) -> String {
-    let mut p = json!({ "session_id": "sitzung-1234567890", "cwd": dir, "hook_event_name": ereignis, "tool_name": "Bash",
-                        "tool_input": { "command": befehl }, "tool_use_id": "toolu_1" });
+fn hook_input(dir: &Path, event: &str, command: &str, extra: Value) -> String {
+    let mut p = json!({ "session_id": "session-1234567890", "cwd": dir, "hook_event_name": event, "tool_name": "Bash",
+                        "tool_input": { "command": command }, "tool_use_id": "toolu_1" });
     for (k, v) in extra.as_object().unwrap() {
         p[k] = v.clone();
     }
@@ -50,9 +50,9 @@ fn hook_eingabe(dir: &Path, ereignis: &str, befehl: &str, extra: Value) -> Strin
 }
 
 #[test]
-fn hook_bucht_beobachtungen_und_attach_macht_belege() {
-    let d = buch();
-    let ok = hook_eingabe(
+fn hook_records_observations_and_attach_makes_evidence() {
+    let d = ledger();
+    let ok = hook_input(
         d.path(),
         "PostToolUse",
         "cargo test",
@@ -62,33 +62,33 @@ fn hook_bucht_beobachtungen_und_attach_macht_belege() {
     assert_eq!(
         (c, out.as_str()),
         (0, ""),
-        "Hook schreibt ohne Ergebnis nichts auf stdout"
+        "without a result the hook writes nothing to stdout"
     );
-    let fehl = hook_eingabe(
+    let fail = hook_input(
         d.path(),
         "PostToolUseFailure",
-        "ls fehlt",
-        json!({ "error": "Exit code 2\nls: fehlt: No such file", "is_interrupt": false }),
+        "ls missing",
+        json!({ "error": "Exit code 2\nls: missing: No such file", "is_interrupt": false }),
     );
-    quipu(d.path(), &["hook"], &fehl);
-    let ohne_code = hook_eingabe(
+    quipu(d.path(), &["hook"], &fail);
+    let no_code = hook_input(
         d.path(),
         "PostToolUseFailure",
-        "kaputt",
+        "broken",
         json!({ "error": "spawn failed" }),
     );
-    quipu(d.path(), &["hook"], &ohne_code);
+    quipu(d.path(), &["hook"], &no_code);
     quipu(
         d.path(),
         &["hook"],
-        &hook_eingabe(
+        &hook_input(
             d.path(),
             "PostToolUse",
             "quipu status",
             json!({ "tool_response": {} }),
         ),
     );
-    let b = j(d.path(), &["beobachtungen"]);
+    let b = j(d.path(), &["observations"]);
     let exits: Vec<Value> = b
         .as_array()
         .unwrap()
@@ -98,73 +98,73 @@ fn hook_bucht_beobachtungen_und_attach_macht_belege() {
     assert_eq!(
         exits,
         vec![json!(0), json!(2), Value::Null],
-        "eigene quipu-Aufrufe werden nicht beobachtet: {b}"
+        "quipu's own calls are not observed: {b}"
     );
-    let a = format!("#{}", j(d.path(), &["claim", "Tests laufen"])["nr"]);
+    let a = format!("#{}", j(d.path(), &["claim", "tests pass"])["nr"]);
     assert_eq!(j(d.path(), &["attach", "@1", &a])["ok"], true);
-    let n = format!("#{}", j(d.path(), &["claim", "Datei fehlt"])["nr"]);
+    let n = format!("#{}", j(d.path(), &["claim", "file is missing"])["nr"]);
     assert_eq!(
-        j(d.path(), &["attach", "@2", &n, "--exit", "ungleich0"])["ok"],
+        j(d.path(), &["attach", "@2", &n, "--exit", "nonzero"])["ok"],
         true
     );
     assert_eq!(
         j(d.path(), &["attach", "@3", &n])["ok"],
         false,
-        "unbekannter Exit passt zu nichts"
+        "an unknown exit matches nothing"
     );
-    // attach bucht mit erfasst_durch=hook, audit führt ohne Allowlist nicht aus
+    // attach records with channel=hook, audit does not run it without an allowlist
     let log = std::fs::read_to_string(d.path().join(".quipu/log.jsonl")).unwrap();
     assert!(
         log.lines()
-            .any(|l| l.contains("\"anheften\"") && l.contains("\"erfasst_durch\":\"hook\""))
+            .any(|l| l.contains("\"attach\"") && l.contains("\"channel\":\"hook\""))
     );
-    assert_eq!(j(d.path(), &["audit", "--alle", "--ja"])["geprueft"], 0);
-    // fsck kennt die neuen Ereignisse
+    assert_eq!(j(d.path(), &["audit", "--all", "--yes"])["checked"], 0);
+    // fsck knows the new events
     assert_eq!(quipu(d.path(), &["fsck"], "").0, 0);
 }
 
 #[test]
-fn hook_ohne_buch_und_mit_unsinn_stoert_nie() {
+fn hook_without_ledger_and_with_garbage_never_disturbs() {
     let d = tempfile::tempdir().unwrap();
     let (c, out, _) = quipu(
         d.path(),
         &["hook"],
-        &hook_eingabe(d.path(), "PostToolUse", "ls", json!({})),
+        &hook_input(d.path(), "PostToolUse", "ls", json!({})),
     );
     assert_eq!((c, out.as_str()), (0, ""));
-    let (c, out, _) = quipu(d.path(), &["hook"], "kein json");
+    let (c, out, _) = quipu(d.path(), &["hook"], "not json");
     assert_eq!((c, out.as_str()), (0, ""));
 }
 
 #[test]
-fn stop_hook_meldet_nicht_gruene_aussagen_der_sitzung() {
-    let d = buch();
+fn stop_hook_reports_non_green_claims_of_the_session() {
+    let d = ledger();
     j(
         d.path(),
         &[
-            "--autor",
-            "claude:sitzung-",
+            "--author",
+            "claude:session-",
             "claim",
-            "unbelegt aus dieser Sitzung",
+            "unsupported from this session",
         ],
     );
-    j(d.path(), &["claim", "von jemand anderem"]);
+    j(d.path(), &["claim", "from someone else"]);
     let stop =
-        json!({ "session_id": "sitzung-1234567890", "cwd": d.path(), "hook_event_name": "Stop" })
+        json!({ "session_id": "session-1234567890", "cwd": d.path(), "hook_event_name": "Stop" })
             .to_string();
     let (c, out, _) = quipu(d.path(), &["hook"], &stop);
     assert_eq!(c, 0);
     let v: Value = serde_json::from_str(out.trim()).unwrap();
     let m = v["systemMessage"].as_str().unwrap();
     assert!(
-        m.contains("unbelegt aus dieser Sitzung") && !m.contains("jemand anderem"),
+        m.contains("unsupported from this session") && !m.contains("someone else"),
         "{m}"
     );
 }
 
-fn mcp(dir: &Path, nachrichten: &[Value]) -> Vec<Value> {
-    let eingabe: String = nachrichten.iter().map(|n| n.to_string() + "\n").collect();
-    let (c, out, err) = quipu(dir, &["mcp"], &eingabe);
+fn mcp(dir: &Path, messages: &[Value]) -> Vec<Value> {
+    let input: String = messages.iter().map(|n| n.to_string() + "\n").collect();
+    let (c, out, err) = quipu(dir, &["mcp"], &input);
     assert_eq!(c, 0, "{err}");
     out.lines()
         .map(|l| serde_json::from_str(l).unwrap())
@@ -176,14 +176,14 @@ fn meta() -> Value {
 }
 
 #[test]
-fn mcp_modern_discover_und_werkzeuge() {
-    let d = buch();
+fn mcp_modern_discover_and_tools() {
+    let d = ledger();
     let r = mcp(
         d.path(),
         &[
             json!({ "jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": { "_meta": meta() } }),
             json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": { "_meta": meta() } }),
-            json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "_meta": meta(), "name": "claim", "arguments": { "text": "über MCP" } } }),
+            json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "_meta": meta(), "name": "claim", "arguments": { "text": "via MCP" } } }),
             json!({ "jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": { "_meta": meta(), "name": "status", "arguments": {} } }),
             json!({ "jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": { "_meta": meta(), "name": "run", "arguments": {} } }),
             json!({ "jsonrpc": "2.0", "id": 6, "method": "tools/list", "params": { "_meta": { "io.modelcontextprotocol/protocolVersion": "1900-01-01", "io.modelcontextprotocol/clientCapabilities": {} } } }),
@@ -192,24 +192,21 @@ fn mcp_modern_discover_und_werkzeuge() {
             json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 1 } }),
         ],
     );
-    assert_eq!(r.len(), 8, "Benachrichtigung ohne Antwort");
+    assert_eq!(r.len(), 8, "notification without reply");
     assert_eq!(r[0]["result"]["supportedVersions"], json!(["2026-07-28"]));
     assert_eq!(r[0]["result"]["resultType"], "complete");
-    let namen: Vec<&str> = r[1]["result"]["tools"]
+    let names: Vec<&str> = r[1]["result"]["tools"]
         .as_array()
         .unwrap()
         .iter()
         .map(|t| t["name"].as_str().unwrap())
         .collect();
-    assert!(
-        !namen.contains(&"run"),
-        "kein Werkzeug führt Befehle aus: {namen:?}"
-    );
+    assert!(!names.contains(&"run"), "no tool runs commands: {names:?}");
     assert_eq!(r[2]["result"]["isError"], false, "{}", r[2]);
     assert_eq!(r[2]["result"]["structuredContent"]["nr"], 1);
     assert_eq!(
-        r[3]["result"]["structuredContent"]["ergebnis"][0]["farbe"],
-        "grau"
+        r[3]["result"]["structuredContent"]["result"][0]["color"],
+        "grey"
     );
     assert_eq!(r[4]["result"]["isError"], true);
     assert_eq!(r[5]["error"]["code"], -32022);
@@ -221,17 +218,17 @@ fn mcp_modern_discover_und_werkzeuge() {
     );
     assert_eq!(
         r[6]["error"]["code"], -32602,
-        "ohne _meta und ohne initialize"
+        "without _meta and without initialize"
     );
-    assert_eq!(r[7]["error"]["code"], -32602, "clientCapabilities fehlt");
-    // Buchung über MCP trägt den Kanal mcp
+    assert_eq!(r[7]["error"]["code"], -32602, "clientCapabilities missing");
+    // A record via MCP carries the channel mcp
     let log = std::fs::read_to_string(d.path().join(".quipu/log.jsonl")).unwrap();
-    assert!(log.contains("\"erfasst_durch\":\"mcp\""));
+    assert!(log.contains("\"channel\":\"mcp\""));
 }
 
 #[test]
 fn mcp_legacy_initialize() {
-    let d = buch();
+    let d = ledger();
     let r = mcp(
         d.path(),
         &[
@@ -246,11 +243,11 @@ fn mcp_legacy_initialize() {
     assert!(r[1]["result"]["tools"].is_array());
     assert!(
         r[1]["result"].get("resultType").is_none(),
-        "legacy ohne resultType"
+        "legacy without resultType"
     );
     assert_eq!(
         r[2]["result"]["protocolVersion"], "2025-11-25",
-        "unbekannte Version ⇒ neueste Legacy-Version"
+        "unknown version ⇒ newest legacy version"
     );
     assert_eq!(r[3]["result"], json!({}));
 }

@@ -1,190 +1,197 @@
-//! Synthetisches Rückspielbuch (selbst erzeugte Daten) für den Vorversuch v0.2a und die Tests.
-//! Je Aussage ein Beleg: Fakten (Befehl oder Quelle) auf Ebene 1, Folgerungen (Ableitung) darüber.
-//! Einige Quellen verfallen nach zwei Stunden; am Ende schlagen Prüfungen fehl und Fakten werden storniert,
-//! damit die Zeitleiste Kaskaden zeigt.
+//! Synthetic replay ledger (self-generated data) for the v0.2a pilot and the tests.
+//! One piece of evidence per claim: facts (command or source) on level 1, conclusions (derivation) above.
+//! Some sources expire after two hours; at the end checks fail and facts are retracted,
+//! so the timeline shows cascades.
 
-use crate::model::{Ereignis, Exit, Extraktor, Herkunft, Kanal, Nutzlast, Objekt};
-use crate::store::{self, Buch, Ergebnis, fehler};
-use crate::zeit;
+use crate::model::{Channel, Event, Exit, Extractor, Object, Origin, Payload};
+use crate::store::{self, Ledger, Result, err};
+use crate::time;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-struct Zufall(u64);
+struct Rng(u64);
 
-impl Zufall {
-    fn n(&mut self, bis: usize) -> usize {
+impl Rng {
+    fn n(&mut self, below: usize) -> usize {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
-        (self.0 % bis as u64) as usize
+        (self.0 % below as u64) as usize
     }
 }
 
-const AGENTEN: [&str; 5] = ["agent-a", "agent-b", "agent-c", "agent-d", "mensch"];
-const THEMEN: [&str; 6] = ["kasse", "lager", "versand", "preise", "kunden", "berichte"];
+const AGENTS: [&str; 5] = ["agent-a", "agent-b", "agent-c", "agent-d", "human"];
+const TOPICS: [&str; 6] = [
+    "checkout",
+    "warehouse",
+    "shipping",
+    "prices",
+    "customers",
+    "reports",
+];
 
-struct Schreiber {
-    buch: Buch,
-    offen: Vec<Ereignis>,
-    buchungen: u64,
-    zeit: i64,
-    autor: &'static str,
+struct Writer {
+    ledger: Ledger,
+    pending: Vec<Event>,
+    records: u64,
+    time: i64,
+    author: &'static str,
 }
 
-impl Schreiber {
-    fn buche(&mut self, o: Objekt) -> Ergebnis<String> {
-        let (h, ev) = self.buch.speichere(o, self.buchungen)?;
-        self.buchungen += 1;
-        self.offen.push(ev);
+impl Writer {
+    fn record(&mut self, o: Object) -> Result<String> {
+        let (h, ev) = self.ledger.store(o, self.records)?;
+        self.records += 1;
+        self.pending.push(ev);
         Ok(h)
     }
-    fn ereignis(&mut self, e: Ereignis) {
-        self.offen.push(e);
+    fn event(&mut self, e: Event) {
+        self.pending.push(e);
     }
-    /// Schreibt offene Ereignisse als eine Zeit/Autor-Gruppe und rückt die Uhr vor.
-    fn fertig(&mut self) -> Ergebnis<()> {
-        let ev = std::mem::take(&mut self.offen);
+    /// Writes pending events as one time/author group and advances the clock.
+    fn flush(&mut self) -> Result<()> {
+        let ev = std::mem::take(&mut self.pending);
         if !ev.is_empty() {
-            let z = zeit::format(self.zeit);
-            self.buch.anhaengen(self.autor, Kanal::Cli, &z, ev)?;
+            let z = time::format(self.time);
+            self.ledger.append(self.author, Channel::Cli, &z, ev)?;
         }
-        self.buchungen = 0;
-        self.zeit += 600;
+        self.records = 0;
+        self.time += 600;
         Ok(())
     }
 }
 
-fn pruefung(beleg: &str, ok: bool) -> Ereignis {
-    Ereignis::Pruefung {
-        beleg: beleg.into(),
+fn check(evidence: &str, ok: bool) -> Event {
+    Event::Check {
+        evidence: evidence.into(),
         ok,
-        wert: Some(if ok { "0" } else { "1" }.into()),
-        dateien: BTreeMap::new(),
-        inhalt: None,
+        value: Some(if ok { "0" } else { "1" }.into()),
+        files: BTreeMap::new(),
+        content: None,
     }
 }
 
-/// Legt in `verz` ein Rückspielbuch mit etwa `knoten` Knoten an. Rückgabe: (Objekte, Log-Zeilen).
-pub fn erzeugen(verz: &Path, knoten: usize) -> Ergebnis<(usize, usize)> {
-    std::fs::create_dir_all(verz)?;
-    if !store::init(verz, true)? {
-        return fehler(format!("{}: Buch existiert schon", verz.display()));
+/// Creates a replay ledger with about `nodes` nodes in `dir`. Returns (objects, log lines).
+pub fn generate(dir: &Path, nodes: usize) -> Result<(usize, usize)> {
+    std::fs::create_dir_all(dir)?;
+    if !store::init(dir, true)? {
+        return err(format!("{}: ledger already exists", dir.display()));
     }
-    let (_sperre, buch) = store::sperren(verz)?;
-    let mut s = Schreiber {
-        buch,
-        offen: vec![],
-        buchungen: 0,
-        zeit: zeit::parse("2026-01-01").unwrap_or(0),
-        autor: AGENTEN[0],
+    let (_lock, ledger) = store::lock(dir)?;
+    let mut s = Writer {
+        ledger,
+        pending: vec![],
+        records: 0,
+        time: time::parse("2026-01-01").unwrap_or(0),
+        author: AGENTS[0],
     };
-    let mut r = Zufall(0x5EED_1234_ABCD);
-    let aussagen = knoten / 2;
-    let fakten = aussagen * 2 / 5;
-    // (hash, ebene, agent, beleg)
-    let mut liste: Vec<(String, u32, usize, String)> = vec![];
+    let mut r = Rng(0x5EED_1234_ABCD);
+    let claims = nodes / 2;
+    let facts = claims * 2 / 5;
+    // (hash, level, agent, evidence)
+    let mut list: Vec<(String, u32, usize, String)> = vec![];
     let mut agent = 0;
-    for i in 0..aussagen {
+    for i in 0..claims {
         if i % 20 == 0 {
-            s.fertig()?;
-            agent = r.n(AGENTEN.len());
-            s.autor = AGENTEN[agent];
+            s.flush()?;
+            agent = r.n(AGENTS.len());
+            s.author = AGENTS[agent];
         }
-        let thema = THEMEN[r.n(THEMEN.len())];
-        let (text, beruht_auf, ebene) = if i < fakten {
-            (format!("Fakt {i}: {thema} Wert {}", r.n(1000)), vec![], 1)
+        let topic = TOPICS[r.n(TOPICS.len())];
+        let (text, depends_on, level) = if i < facts {
+            (format!("Fact {i}: {topic} value {}", r.n(1000)), vec![], 1)
         } else {
             let k = 1 + r.n(3);
             let mut g: Vec<String> = vec![];
             let mut e = 1;
             for _ in 0..k {
-                // Jüngere Aussagen, meist vom selben Agenten, Ketten bis Ebene 6 (wie in echten Büchern flach)
-                let fremd = r.n(100) < 15;
-                let mut j = liste.len() - 1 - r.n(liste.len().min(800));
-                for versuch in 0..=30 {
-                    if liste[j].1 < 6 && (fremd || liste[j].2 == agent) {
+                // Recent claims, mostly by the same agent, chains up to level 6 (flat, as in real ledgers)
+                let foreign = r.n(100) < 15;
+                let mut j = list.len() - 1 - r.n(list.len().min(800));
+                for attempt in 0..=30 {
+                    if list[j].1 < 6 && (foreign || list[j].2 == agent) {
                         break;
                     }
-                    j = if versuch < 30 {
-                        liste.len() - 1 - r.n(liste.len().min(800))
+                    j = if attempt < 30 {
+                        list.len() - 1 - r.n(list.len().min(800))
                     } else {
-                        r.n(fakten) // kein passender Kandidat: ein Fakt
+                        r.n(facts) // no suitable candidate: a fact
                     };
                 }
-                g.push(liste[j].0.clone());
-                e = e.max(liste[j].1 + 1);
+                g.push(list[j].0.clone());
+                e = e.max(list[j].1 + 1);
             }
             g.sort();
             g.dedup();
             (
-                format!("Folgerung {i}: {thema} folgt aus {} Grundlagen", g.len()),
+                format!("Conclusion {i}: {topic} follows from {} premises", g.len()),
                 g,
                 e,
             )
         };
-        let h = s.buche(Objekt::Aussage {
+        let h = s.record(Object::Claim {
             text,
-            art: Some(thema.into()),
-            beruht_auf,
+            topic: Some(topic.into()),
+            depends_on,
         })?;
-        let nutzlast = if ebene > 1 {
-            Nutzlast::Ableitung {
-                regel: "synthetisch".into(),
+        let payload = if level > 1 {
+            Payload::Derivation {
+                rule: "synthetic".into(),
             }
         } else if r.n(2) == 0 {
-            Nutzlast::Befehl {
-                argv: vec!["pytest".into(), format!("tests/test_{thema}.py::t{i}")],
+            Payload::Command {
+                argv: vec!["pytest".into(), format!("tests/test_{topic}.py::t{i}")],
                 cwd: ".".into(),
-                erwarteter_exit: Exit::Code(0),
-                dateien: vec![],
-                ausgabe: None,
+                expected_exit: Exit::Code(0),
+                files: vec![],
+                output: None,
             }
         } else {
-            Nutzlast::Quelle {
-                url: format!("https://daten.example.org/{thema}/{i}.json"),
-                extraktor: Extraktor::Json {
-                    pfad: ".wert".into(),
-                    stufen: None,
-                    datum_tag: false,
+            Payload::Source {
+                url: format!("https://data.example.org/{topic}/{i}.json"),
+                extractor: Extractor::Json {
+                    path: ".value".into(),
+                    buckets: None,
+                    date_only: false,
                 },
-                erwartet: "\"ok\"".into(),
+                expected: "\"ok\"".into(),
             }
         };
-        let verfall = match &nutzlast {
-            Nutzlast::Quelle { .. } if r.n(10) == 0 => "ttl:2h",
-            Nutzlast::Quelle { .. } => "ttl:90d",
-            _ => "nie",
+        let expiry = match &payload {
+            Payload::Source { .. } if r.n(10) == 0 => "ttl:2h",
+            Payload::Source { .. } => "ttl:90d",
+            _ => "never",
         };
-        let ableitung = matches!(nutzlast, Nutzlast::Ableitung { .. });
-        let b = s.buche(Objekt::Beleg {
-            aussage: h.clone(),
-            nutzlast,
-            verfall: verfall.into(),
-            pruefmittel_von: Herkunft::Unbekannt,
+        let derivation = matches!(payload, Payload::Derivation { .. });
+        let b = s.record(Object::Evidence {
+            claim: h.clone(),
+            payload,
+            expiry: expiry.into(),
+            checker: Origin::Unknown,
         })?;
-        if !ableitung {
-            s.ereignis(pruefung(&b, true));
+        if !derivation {
+            s.event(check(&b, true));
         }
-        liste.push((h, ebene, agent, b));
+        list.push((h, level, agent, b));
     }
-    s.fertig()?;
-    // Später: einige Prüfungen schlagen fehl, einige Fakten werden storniert
-    s.autor = "mensch";
-    for k in 0..(aussagen / 160).max(3) {
-        let j = r.n(fakten);
-        s.ereignis(pruefung(&liste[j].3, false));
+    s.flush()?;
+    // Later: some checks fail, some facts are retracted
+    s.author = "human";
+    for k in 0..(claims / 160).max(3) {
+        let j = r.n(facts);
+        s.event(check(&list[j].3, false));
         if k % 3 == 2 {
-            s.fertig()?;
+            s.flush()?;
         }
     }
-    for _ in 0..(aussagen / 250).max(2) {
-        let j = r.n(fakten);
-        s.ereignis(Ereignis::Storno {
-            objekt: liste[j].0.clone(),
-            grund: "synthetisch: Grundlage zurückgezogen".into(),
+    for _ in 0..(claims / 250).max(2) {
+        let j = r.n(facts);
+        s.event(Event::Retract {
+            object: list[j].0.clone(),
+            reason: "synthetic: premise withdrawn".into(),
         });
-        s.fertig()?;
+        s.flush()?;
     }
-    s.fertig()?;
-    Ok((s.buch.objekte.len(), s.buch.zeilen.len()))
+    s.flush()?;
+    Ok((s.ledger.objects.len(), s.ledger.entries.len()))
 }

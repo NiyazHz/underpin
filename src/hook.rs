@@ -1,237 +1,241 @@
-//! Claude-Code-Hooks und Beobachtungen: Der Harness meldet ausgeführte Bash-Befehle, quipu bucht sie als
-//! `beobachtung`; `attach` macht daraus einen Befehlsbeleg. Siehe docs/SPIKE-hooks.md.
+//! Claude Code hooks and observations: the harness reports executed Bash commands, quipu records them as
+//! `observation`; `attach` turns one into command evidence. See docs/SPIKE-hooks.md.
 
-use crate::eval::Farbe;
-use crate::model::{Ereignis, Exit, Hash, Herkunft, Kanal, Nutzlast, Objekt, hash_bytes};
+use crate::check::{self, Fetch};
+use crate::eval::Color;
+use crate::model::{Channel, Event, Exit, Hash, Object, Origin, Payload, hash_bytes};
 use crate::ops::{
-    Antwort, AusgabeWunsch, Ctx, abgewiesen, aussage_json, aussage_ref, aussage_zeile,
-    buchungsnummer, verfall_pruefen, zustaende,
+    Ctx, OutputSpec, Reply, claim_json, claim_line, claim_ref, parse_expiry, record_nr, rejected,
+    states,
 };
-use crate::pruefen::{self, Abruf};
-use crate::store::{self, Buch, Ergebnis, Fehler};
-use crate::zeit;
+use crate::store::{self, Error, Ledger, Result};
+use crate::time;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
-pub fn autor_aus_sitzung(sitzung: Option<&str>) -> String {
-    match sitzung {
+pub fn author_from_session(session: Option<&str>) -> String {
+    match session {
         Some(s) => format!("claude:{}", s.chars().take(8).collect::<String>()),
         None => "claude".into(),
     }
 }
 
-/// Verarbeitet eine Hook-Eingabe (SessionStart, PostToolUse, PostToolUseFailure, Stop). Liefert optional JSON für stdout.
-/// Ohne Buch im cwd geschieht nichts.
-pub fn hook(payload: &Value) -> Ergebnis<Option<Value>> {
+/// Handles a hook input (SessionStart, PostToolUse, PostToolUseFailure, Stop). Optionally returns JSON for stdout.
+/// Without a ledger in cwd nothing happens.
+pub fn hook(payload: &Value) -> Result<Option<Value>> {
     let cwd = match payload["cwd"].as_str() {
         Some(c) => PathBuf::from(c),
         None => std::env::current_dir()?,
     };
-    let Some(wurzel) = store::finde_wurzel(&cwd) else {
+    let Some(root) = store::find_root(&cwd) else {
         return Ok(None);
     };
-    let sitzung = payload["session_id"].as_str().map(String::from);
-    let ereignis = payload["hook_event_name"].as_str().unwrap_or("");
-    if ereignis == "Stop" {
-        return stop_bericht(&wurzel, sitzung.as_deref());
+    let session = payload["session_id"].as_str().map(String::from);
+    let event = payload["hook_event_name"].as_str().unwrap_or("");
+    if event == "Stop" {
+        return stop_report(&root, session.as_deref());
     }
-    if ereignis == "SessionStart" {
-        let b = Buch::oeffnen(&wurzel)?;
-        return Ok(sitzungsstart(&b, zeit::jetzt_sekunden()).map(|t| {
+    if event == "SessionStart" {
+        let b = Ledger::open(&root)?;
+        return Ok(session_start(&b, time::now_secs()).map(|t| {
             json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": t } })
         }));
     }
-    if payload["tool_name"] != "Bash" || !matches!(ereignis, "PostToolUse" | "PostToolUseFailure") {
+    if payload["tool_name"] != "Bash" || !matches!(event, "PostToolUse" | "PostToolUseFailure") {
         return Ok(None);
     }
-    let befehl = payload["tool_input"]["command"]
+    let command = payload["tool_input"]["command"]
         .as_str()
         .unwrap_or("")
         .to_string();
-    if befehl.trim().is_empty() || befehl.trim_start().starts_with("quipu ") {
+    if command.trim().is_empty() || command.trim_start().starts_with("quipu ") {
         return Ok(None);
     }
-    let hintergrund = payload["tool_input"]["run_in_background"] == true;
-    let (exit, ausgabe, text) = if ereignis == "PostToolUse" {
-        // Erfolg ⇒ Exit 0 (die Antwort selbst enthält keinen Exit-Code)
+    let background = payload["tool_input"]["run_in_background"] == true;
+    let (exit, output, text) = if event == "PostToolUse" {
+        // Success ⇒ exit 0 (the response itself carries no exit code)
         let r = &payload["tool_response"];
         let (out, err) = (
             r["stdout"].as_str().unwrap_or(""),
             r["stderr"].as_str().unwrap_or(""),
         );
-        let mut alles = out.as_bytes().to_vec();
-        alles.push(0);
-        alles.extend_from_slice(err.as_bytes());
-        let unterbrochen = r["interrupted"] == true;
+        let mut all = out.as_bytes().to_vec();
+        all.push(0);
+        all.extend_from_slice(err.as_bytes());
+        let interrupted = r["interrupted"] == true;
         (
-            (!hintergrund && !unterbrochen).then_some(0),
-            hash_bytes(&alles),
-            pruefen::ausgabe_text(out.as_bytes(), err.as_bytes()),
+            (!background && !interrupted).then_some(0),
+            hash_bytes(&all),
+            check::output_text(out.as_bytes(), err.as_bytes()),
         )
     } else {
-        // Erste Zeile "Exit code N"; fehlt sie, wurde die Shell nicht gestartet
-        let fehler = payload["error"].as_str().unwrap_or("");
-        let code = fehler
+        // First line "Exit code N"; if it is missing, the shell was not started
+        let error = payload["error"].as_str().unwrap_or("");
+        let code = error
             .lines()
             .next()
             .and_then(|l| l.strip_prefix("Exit code "))
             .and_then(|n| n.trim().parse().ok());
-        // Für den Abgleich ohne die Zeile "Exit code N"
-        let rest = fehler.split_once('\n').map(|(_, r)| r).unwrap_or("");
+        // For matching without the line "Exit code N"
+        let rest = error.split_once('\n').map(|(_, r)| r).unwrap_or("");
         (
             if payload["is_interrupt"] == true {
                 None
             } else {
                 code
             },
-            hash_bytes(fehler.as_bytes()),
+            hash_bytes(error.as_bytes()),
             rest.to_string(),
         )
     };
-    // Nur nach Zustimmung (konfig ausgaben_merken); Fehler beim Ablegen stören die Beobachtung nicht
-    if store::konfig(&wurzel).is_ok_and(|k| k.ausgaben_merken)
-        && let Err(e) = pruefen::ausgabe_merken(&wurzel, &ausgabe, &text)
+    // Only after consent (config keep_outputs); errors while storing do not disturb the observation
+    if store::config(&root).is_ok_and(|k| k.keep_outputs)
+        && let Err(e) = check::keep_output(&root, &output, &text)
     {
-        eprintln!("quipu: Ausgabe nicht abgelegt: {e}");
+        eprintln!("quipu: output not stored: {e}");
     }
     let rel = cwd
-        .strip_prefix(&wurzel)
+        .strip_prefix(&root)
         .map(|p| p.to_string_lossy().to_string())
         .unwrap_or_default();
     let cwd = if rel.is_empty() { ".".into() } else { rel };
     let ctx = Ctx {
-        wurzel: wurzel.clone(),
-        autor: autor_aus_sitzung(sitzung.as_deref()),
-        kanal: Kanal::Hook,
-        jetzt: zeit::jetzt_sekunden(),
-        zeit_gesetzt: false,
-        abruf: Abruf::Netz,
+        root: root.clone(),
+        author: author_from_session(session.as_deref()),
+        channel: Channel::Hook,
+        now: time::now_secs(),
+        time_set: false,
+        fetch: Fetch::Net,
     };
-    let (_s, mut b) = store::sperren(&wurzel)?;
-    ctx.anhaengen(
+    let (_l, mut b) = store::lock(&root)?;
+    ctx.append(
         &mut b,
-        vec![Ereignis::Beobachtung {
-            befehl,
+        vec![Event::Observation {
+            command,
             cwd,
             exit,
-            ausgabe,
-            sitzung,
+            output,
+            session,
         }],
     )?;
     Ok(None)
 }
 
-pub const UEBERSICHT_ZEILEN: usize = 15;
+pub const SUMMARY_LINES: usize = 15;
 
-/// Übersicht für den Sitzungsstart: rote (widerlegte), fällige und gefährdete Aussagen, höchstens 15 Zeilen.
-/// Stornierte und graue fehlen (Stornieren ist eine Entscheidung, kein Alarm). `None`, wenn nichts zu melden ist.
-pub fn sitzungsstart(b: &Buch, jetzt: i64) -> Option<String> {
-    use crate::eval::Rot;
-    let z = zustaende(b, jetzt);
-    let rang = |s: &crate::eval::Zustand| match () {
-        _ if s.rot == Some(Rot::Widerlegt) => Some(0),
-        _ if s.rot.is_some() => None,
-        _ if s.faellig => Some(1),
-        _ if s.gefaehrdet => Some(2),
+/// Summary at session start: red (refuted), stale and at-risk claims, at most 15 lines.
+/// Retracted and grey claims are left out (retracting is a decision, not an alarm). `None` if there is nothing to report.
+pub fn session_start(b: &Ledger, now: i64) -> Option<String> {
+    use crate::eval::Red;
+    let z = states(b, now);
+    let rank = |s: &crate::eval::State| match () {
+        _ if s.red == Some(Red::Refuted) => Some(0),
+        _ if s.red.is_some() => None,
+        _ if s.stale => Some(1),
+        _ if s.at_risk => Some(2),
         _ => None,
     };
-    let mut liste: Vec<(usize, usize, &Hash)> = z
+    let mut list: Vec<(usize, usize, &Hash)> = z
         .iter()
-        .filter_map(|(h, s)| Some((rang(s)?, b.nummer(h).unwrap_or(0), h)))
+        .filter_map(|(h, s)| Some((rank(s)?, b.number(h).unwrap_or(0), h)))
         .collect();
-    if liste.is_empty() {
+    if list.is_empty() {
         return None;
     }
-    liste.sort();
-    let zahl = |r| liste.iter().filter(|x| x.0 == r).count();
+    list.sort();
+    let count = |r| list.iter().filter(|x| x.0 == r).count();
     let mut t = vec![format!(
-        "quipu: {} widerlegt, {} fällig, {} gefährdet (von {} Aussagen). Nicht ungeprüft darauf weiterbauen.",
-        zahl(0),
-        zahl(1),
-        zahl(2),
+        "quipu: {} refuted, {} stale, {} at-risk (of {} claims). Do not build on them unchecked.",
+        count(0),
+        count(1),
+        count(2),
         z.len()
     )];
-    // Kopf + Einträge + Schluss ≤ 15; passt nicht alles, ersetzt eine Zeile „… und N weitere“ den letzten Eintrag
-    let platz = UEBERSICHT_ZEILEN - 2;
-    let zeigen = if liste.len() <= platz {
-        liste.len()
+    // Header + entries + footer ≤ 15; if not everything fits, a line "… and N more" replaces the last entry
+    let room = SUMMARY_LINES - 2;
+    let show = if list.len() <= room {
+        list.len()
     } else {
-        platz - 1
+        room - 1
     };
-    for (_, nr, h) in &liste[..zeigen] {
+    for (_, nr, h) in &list[..show] {
         let s = &z[*h];
-        let text = crate::ops::text_von(b, h);
-        let kurz: String = text.chars().take(90).collect();
-        let kurz = if kurz.len() < text.len() {
-            format!("{kurz}…")
+        let text = crate::ops::text_of(b, h);
+        let short: String = text.chars().take(90).collect();
+        let short = if short.len() < text.len() {
+            format!("{short}…")
         } else {
-            kurz
+            short
         };
-        let farbe = format!("{:?}", s.farbe()).to_lowercase();
-        t.push(format!("#{nr} {farbe} [{}] {kurz}", s.beschreibung()));
-    }
-    if zeigen < liste.len() {
         t.push(format!(
-            "… und {} weitere (quipu status)",
-            liste.len() - zeigen
+            "#{nr} {} [{}] {short}",
+            s.color().name(),
+            s.describe()
         ));
     }
-    t.push("Begründung: quipu why #n · neu prüfen: quipu audit".into());
+    if show < list.len() {
+        t.push(format!("… and {} more (quipu status)", list.len() - show));
+    }
+    t.push("Reasons: quipu why #n · re-check: quipu audit".into());
     Some(t.join("\n"))
 }
 
-/// Stop-Hook: nicht-grüne Aussagen dieser Sitzung als Hinweis (blockiert nicht).
-fn stop_bericht(wurzel: &Path, sitzung: Option<&str>) -> Ergebnis<Option<Value>> {
-    if sitzung.is_none() {
+/// Stop hook: claims of this session that are not green, as a notice (does not block).
+fn stop_report(root: &Path, session: Option<&str>) -> Result<Option<Value>> {
+    if session.is_none() {
         return Ok(None);
     }
-    let autor = autor_aus_sitzung(sitzung);
-    let b = Buch::oeffnen(wurzel)?;
-    let z = zustaende(&b, zeit::jetzt_sekunden());
-    let mut offen: Vec<&Hash> = b
-        .zeilen
+    let author = author_from_session(session);
+    let b = Ledger::open(root)?;
+    let z = states(&b, time::now_secs());
+    let mut open: Vec<&Hash> = b
+        .entries
         .iter()
-        .filter(|l| l.autor == autor)
-        .filter_map(|l| match &l.ereignis {
-            Ereignis::Buchung { objekt, .. }
-                if z.get(objekt).is_some_and(|s| s.farbe() != Farbe::Gruen) =>
+        .filter(|l| l.author == author)
+        .filter_map(|l| match &l.event {
+            Event::Record { object, .. }
+                if z.get(object).is_some_and(|s| s.color() != Color::Green) =>
             {
-                Some(objekt)
+                Some(object)
             }
             _ => None,
         })
         .collect();
-    offen.sort_by_key(|h| b.nummer(h));
-    offen.dedup();
-    if offen.is_empty() {
+    open.sort_by_key(|h| b.number(h));
+    open.dedup();
+    if open.is_empty() {
         return Ok(None);
     }
-    let liste: Vec<String> = offen.iter().map(|h| aussage_zeile(&b, h, &z[*h])).collect();
-    Ok(Some(
-        json!({ "systemMessage": format!("quipu: {} Aussage(n) dieser Sitzung nicht grün:\n{}", liste.len(), liste.join("\n")) }),
-    ))
+    let list: Vec<String> = open.iter().map(|h| claim_line(&b, h, &z[*h])).collect();
+    Ok(Some(json!({
+        "systemMessage": format!(
+            "quipu: {} claim(s) from this session not green:\n{}",
+            list.len(),
+            list.join("\n")
+        )
+    })))
 }
 
-pub fn beobachtungen(ctx: &Ctx, anzahl: usize) -> Ergebnis<Antwort> {
-    let b = Buch::oeffnen(&ctx.wurzel)?;
-    let start = b.beobachtungen.len().saturating_sub(anzahl);
+pub fn observations(ctx: &Ctx, limit: usize) -> Result<Reply> {
+    let b = Ledger::open(&ctx.root)?;
+    let start = b.observations.len().saturating_sub(limit);
     let (mut t, mut j) = (vec![], vec![]);
-    for (i, &zi) in b.beobachtungen.iter().enumerate().skip(start) {
-        let z = &b.zeilen[zi];
-        if let Ereignis::Beobachtung {
-            befehl, cwd, exit, ..
-        } = &z.ereignis
+    for (i, &zi) in b.observations.iter().enumerate().skip(start) {
+        let z = &b.entries[zi];
+        if let Event::Observation {
+            command, cwd, exit, ..
+        } = &z.event
         {
             let ex = exit.map(|c| c.to_string()).unwrap_or("?".into());
             t.push(format!(
-                "@{:<4} exit={ex:<3} {}  ({cwd})  {befehl}",
+                "@{:<4} exit={ex:<3} {}  ({cwd})  {command}",
                 i + 1,
-                z.zeit
+                z.time
             ));
-            j.push(json!({ "id": format!("@{}", i + 1), "zeit": z.zeit, "befehl": befehl, "cwd": cwd, "exit": exit }));
+            j.push(json!({ "id": format!("@{}", i + 1), "time": z.time, "command": command, "cwd": cwd, "exit": exit }));
         }
     }
-    Ok(Antwort {
+    Ok(Reply {
         code: 0,
         text: t.join("\n"),
         json: json!(j),
@@ -239,130 +243,129 @@ pub fn beobachtungen(ctx: &Ctx, anzahl: usize) -> Ergebnis<Antwort> {
 }
 
 pub struct AttachArgs {
-    pub beobachtung: String,
-    pub aussage: String,
+    pub observation: String,
+    pub claim: String,
     pub exit: Exit,
-    pub dateien: Vec<String>,
-    pub verfall: Option<String>,
-    pub pruefmittel: Herkunft,
-    pub ausgabe: Option<AusgabeWunsch>,
+    pub files: Vec<String>,
+    pub expiry: Option<String>,
+    pub checker: Origin,
+    pub output: Option<OutputSpec>,
 }
 
-/// Heftet eine Beobachtung als Befehlsbeleg an. Die Buchung gilt als `erfasst_durch=hook`, egal über
-/// welchen Kanal angeheftet wird: Ausgeführt hat den Befehl der Harness, nicht quipu. Datei-Hashes werden
-/// beim Anheften erhoben, nicht zum Zeitpunkt der Beobachtung.
-pub fn attach(ctx: &Ctx, a: AttachArgs) -> Ergebnis<Antwort> {
-    let verfall = verfall_pruefen(a.verfall.as_deref().unwrap_or(if a.dateien.is_empty() {
+/// Attaches an observation as command evidence. The record counts as `channel=hook` no matter
+/// which channel attaches it: the harness ran the command, not quipu. File hashes are taken
+/// when attaching, not at the time of the observation.
+pub fn attach(ctx: &Ctx, a: AttachArgs) -> Result<Reply> {
+    let expiry = parse_expiry(a.expiry.as_deref().unwrap_or(if a.files.is_empty() {
         "ttl:7d"
     } else {
-        "dateien"
+        "files"
     }))?;
-    let (_s, mut b) = store::sperren(&ctx.wurzel)?;
-    let n: usize = a.beobachtung.trim_start_matches('@').parse().map_err(|_| {
-        Fehler(format!(
-            "Beobachtung als @n angeben, nicht {}",
-            a.beobachtung
-        ))
-    })?;
+    let (_l, mut b) = store::lock(&ctx.root)?;
+    let n: usize = a
+        .observation
+        .trim_start_matches('@')
+        .parse()
+        .map_err(|_| Error(format!("give the observation as @n, not {}", a.observation)))?;
     let zi = *b
-        .beobachtungen
+        .observations
         .get(n.wrapping_sub(1))
-        .ok_or_else(|| Fehler(format!("unbekannte Beobachtung @{n}")))?;
-    let Ereignis::Beobachtung {
-        befehl,
+        .ok_or_else(|| Error(format!("unknown observation @{n}")))?;
+    let Event::Observation {
+        command,
         cwd,
         exit,
-        ausgabe,
+        output,
         ..
-    } = b.zeilen[zi].ereignis.clone()
+    } = b.entries[zi].event.clone()
     else {
         unreachable!()
     };
-    let zeilen_hash = b.zeilen_hash[zi].clone();
-    let aussage = aussage_ref(&b, &a.aussage)?;
-    let erwartung = a.ausgabe.as_ref().map(|w| w.erwartung(&ausgabe));
-    if let Some(e) = &erwartung {
-        if exit != Some(0) && matches!(a.ausgabe, Some(AusgabeWunsch::Gleich)) {
-            return Ok(abgewiesen(
+    let entry_hash = b.entry_hashes[zi].clone();
+    let claim = claim_ref(&b, &a.claim)?;
+    let expectation = a.output.as_ref().map(|w| w.expectation(&output));
+    if let Some(e) = &expectation {
+        if exit != Some(0) && matches!(a.output, Some(OutputSpec::Same)) {
+            return Ok(rejected(
                 format!(
-                    "@{n} endete nicht mit Exit 0; ihr Ausgabe-Hash ist nicht vergleichbar (quipu run nutzen)"
+                    "@{n} did not end with exit 0; its output hash is not comparable (use quipu run)"
                 ),
-                "ausgabe nicht vergleichbar",
+                "output not comparable",
             ));
         }
-        let text = match a.ausgabe {
-            Some(AusgabeWunsch::Gleich) => None,
-            _ => match pruefen::ausgabe_lesen(&ctx.wurzel, &ausgabe) {
+        let text = match a.output {
+            Some(OutputSpec::Same) => None,
+            _ => match check::read_output(&ctx.root, &output) {
                 Some(t) => Some(t),
                 None => {
-                    return Ok(abgewiesen(
+                    return Ok(rejected(
                         format!(
-                            "Ausgabe von @{n} liegt nicht vor (Zwischenspeicher aus oder verdrängt); Abgleich mit quipu run"
+                            "output of @{n} is not available (cache off or evicted); match it with quipu run"
                         ),
-                        "ausgabe nicht vorhanden",
+                        "output not available",
                     ));
                 }
             },
         };
-        if !pruefen::ausgabe_passt(e, text.as_deref(), &ausgabe) {
-            return Ok(abgewiesen(
-                format!("{e} trifft auf @{n} nicht zu"),
-                "ausgabe passt nicht",
+        if !check::output_matches(e, text.as_deref(), &output) {
+            return Ok(rejected(
+                format!("{e} does not hold for @{n}"),
+                "output does not match",
             ));
         }
     }
-    let hashes = pruefen::datei_hashes_buchen(&ctx.wurzel, &a.dateien)?;
-    let gut = a.exit.passt(exit);
-    let beleg = Objekt::Beleg {
-        aussage: aussage.clone(),
-        nutzlast: Nutzlast::Befehl {
-            argv: vec!["sh".into(), "-c".into(), befehl],
+    let hashes = check::file_hashes_for_record(&ctx.root, &a.files)?;
+    let good = a.exit.matches(exit);
+    let evidence = Object::Evidence {
+        claim: claim.clone(),
+        payload: Payload::Command {
+            argv: vec!["sh".into(), "-c".into(), command],
             cwd,
-            erwarteter_exit: a.exit,
-            dateien: a.dateien,
-            ausgabe: erwartung,
+            expected_exit: a.exit,
+            files: a.files,
+            output: expectation,
         },
-        verfall,
-        pruefmittel_von: a.pruefmittel,
+        expiry,
+        checker: a.checker,
     };
     let hook_ctx = Ctx {
-        wurzel: ctx.wurzel.clone(),
-        autor: ctx.autor.clone(),
-        kanal: Kanal::Hook,
-        jetzt: ctx.jetzt,
-        zeit_gesetzt: ctx.zeit_gesetzt,
-        abruf: Abruf::Netz,
+        root: ctx.root.clone(),
+        author: ctx.author.clone(),
+        channel: Channel::Hook,
+        now: ctx.now,
+        time_set: ctx.time_set,
+        fetch: Fetch::Net,
     };
-    let (h, e) = b.speichere(beleg, 0)?;
-    let nr = buchungsnummer(&e);
+    let (h, e) = b.store(evidence, 0)?;
+    let nr = record_nr(&e);
     let ev = vec![
         e,
-        Ereignis::Anheften {
-            beobachtung: zeilen_hash,
-            beleg: h.clone(),
+        Event::Attach {
+            observation: entry_hash,
+            evidence: h.clone(),
         },
-        Ereignis::Pruefung {
-            beleg: h.clone(),
-            ok: gut,
-            wert: exit.map(|c| c.to_string()),
-            dateien: hashes,
-            inhalt: Some(ausgabe),
+        Event::Check {
+            evidence: h.clone(),
+            ok: good,
+            value: exit.map(|c| c.to_string()),
+            files: hashes,
+            content: Some(output),
         },
     ];
-    hook_ctx.anhaengen(&mut b, ev)?;
-    let z = zustaende(&b, ctx.jetzt)[&aussage];
-    let pr = if gut {
-        "passt"
+    hook_ctx.append(&mut b, ev)?;
+    let z = states(&b, ctx.now)[&claim];
+    let pr = if good {
+        "matches"
     } else {
-        "passt NICHT zum erwarteten Exit"
+        "does NOT match the expected exit"
     };
-    Ok(Antwort {
+    Ok(Reply {
         code: 0,
         text: format!(
-            "Beleg #{nr} {} aus @{n}: Exit {pr}\n{}",
+            "evidence #{nr} {} from @{n}: exit {pr}\n{}",
             &h[..8],
-            aussage_zeile(&b, &aussage, &z)
+            claim_line(&b, &claim, &z)
         ),
-        json: json!({ "nr": nr, "hash": h, "ok": gut, "aussage": aussage_json(&b, &aussage, &z) }),
+        json: json!({ "nr": nr, "hash": h, "ok": good, "claim": claim_json(&b, &claim, &z) }),
     })
 }

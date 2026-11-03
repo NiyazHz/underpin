@@ -1,7 +1,7 @@
 use clap::{Parser, Subcommand};
-use quipu_ledger::model::{Extraktor, Kanal};
-use quipu_ledger::ops::{self, Antwort, AuditArgs, AusgabeWunsch, Ctx, RunArgs};
-use quipu_ledger::store::{self, Ergebnis, Fehler};
+use quipu_ledger::model::{Channel, Extractor};
+use quipu_ledger::ops::{self, AuditArgs, Ctx, OutputSpec, Reply, RunArgs};
+use quipu_ledger::store::{self, Error, Result};
 use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -10,259 +10,264 @@ use std::process::ExitCode;
 #[command(
     name = "quipu",
     version,
-    about = "Git für Wissen: Aussagen, Belege, Abhängigkeiten"
+    about = "Git for knowledge: claims, evidence, dependencies"
 )]
 struct Cli {
-    /// Ausgabe als JSON
+    /// Output as JSON
     #[arg(long, global = true)]
     json: bool,
-    /// Autor der Buchung (Standard: $QUIPU_AUTOR, sonst $USER)
+    /// Author of the record (default: $QUIPU_AUTHOR, else $USER)
     #[arg(long, global = true)]
-    autor: Option<String>,
-    /// Uhrzeit setzen (nur Rückspielbuch), RFC 3339 oder YYYY-MM-DD
-    #[arg(long, global = true, env = "QUIPU_JETZT")]
-    jetzt: Option<String>,
-    /// Quellen aus Archiv statt Netz (nur Rückspielbuch)
-    #[arg(long, global = true, env = "QUIPU_ARCHIV")]
-    archiv: Option<PathBuf>,
+    author: Option<String>,
+    /// Set the clock (replay ledger only), RFC 3339 or YYYY-MM-DD
+    #[arg(long, global = true, env = "QUIPU_NOW")]
+    now: Option<String>,
+    /// Read sources from an archive instead of the network (replay ledger only)
+    #[arg(long, global = true, env = "QUIPU_ARCHIVE")]
+    archive: Option<PathBuf>,
     #[command(subcommand)]
-    befehl: Befehl,
+    command: Cmd,
 }
 
 #[derive(Subcommand)]
-enum Befehl {
-    /// Buch im aktuellen Verzeichnis anlegen
+enum Cmd {
+    /// Create a ledger in the current directory
     Init {
-        /// Rückspielbuch: erlaubt --jetzt und --archiv
+        /// Replay ledger: allows --now and --archive
         #[arg(long)]
-        rueckspiel: bool,
-        /// projektlokale .mcp.json und .claude/settings.json (Hooks) zusammenführen; zeigt erst einen Diff
+        replay: bool,
+        /// Merge the project-local .mcp.json and .claude/settings.json (hooks); shows a diff first
         #[arg(long)]
         claude: bool,
-        /// mit --claude: wirklich schreiben
+        /// with --claude: actually write
         #[arg(long, requires = "claude")]
-        ja: bool,
-        /// mit --claude: Pfad dieser Binary statt `quipu` eintragen (wenn der PATH fehlt, z. B. fish)
+        yes: bool,
+        /// with --claude: register the path of this binary instead of `quipu` (if PATH is missing, e.g. fish)
         #[arg(long, requires = "claude")]
-        absolut: bool,
-        /// mit --claude: Hook legt Befehlsausgaben ab (für attach mit Ausgabe-Abgleich). Risiko: Ausgaben können Geheimnisse enthalten
+        absolute: bool,
+        /// with --claude: the hook stores command outputs (for attach with output matching). Risk: outputs may contain secrets
         #[arg(long, requires = "claude")]
-        ausgaben_merken: bool,
+        keep_outputs: bool,
     },
-    /// Aussage buchen
+    /// Record a claim
     Claim {
         text: String,
-        /// Grundlagen, durch Komma getrennt (#n oder Hash-Präfix)
+        /// Premises, comma-separated (#n or hash prefix)
         #[arg(long, value_delimiter = ',')]
-        auf: Vec<String>,
+        on: Vec<String>,
+        /// Topic (free tag)
         #[arg(long)]
-        art: Option<String>,
-        /// nicht buchen, wenn eine Grundlage nicht grün ist (Exit 2)
+        topic: Option<String>,
+        /// Do not record if a premise is not green (exit 2)
         #[arg(long)]
-        streng: bool,
+        strict: bool,
     },
-    /// Befehl ausführen und als Beleg buchen
+    /// Run a command and record it as evidence
     Run {
-        aussage: String,
-        /// Erwarteter Exit-Code: Zahl oder `ungleich0`
+        claim: String,
+        /// Expected exit code: a number or `nonzero`
         #[arg(long, default_value = "0")]
         exit: String,
-        /// Dateimuster, deren Hashes zum Beleg gehören (Verfall `dateien`); mehrere mit Komma oder wiederholt
+        /// File patterns whose hashes belong to the evidence (expiry `files`); several with commas or repeated
         #[arg(long, value_delimiter = ',')]
-        dateien: Vec<String>,
+        files: Vec<String>,
+        /// never | files | ttl:<n>[dhms] | until:<date> (default ttl:7d, with --files: files)
         #[arg(long)]
-        verfall: Option<String>,
-        #[arg(long, default_value = "unbekannt")]
-        pruefmittel: String,
+        expiry: Option<String>,
+        /// Who wrote the check: self | other | unknown
+        #[arg(long, default_value = "unknown")]
+        checker: String,
         #[command(flatten)]
-        ausgabe: AusgabeOpt,
+        output: OutputOpt,
         #[arg(last = true, required = true)]
         argv: Vec<String>,
     },
-    /// Quelle abrufen und als Beleg buchen
+    /// Fetch a source and record it as evidence
     Cite {
-        aussage: String,
+        claim: String,
         url: String,
+        /// Verbatim quote that must appear in the content (whitespace collapsed)
         #[arg(
             long,
-            conflicts_with = "json_pfad",
-            required_unless_present = "json_pfad"
+            conflicts_with = "json_path",
+            required_unless_present = "json_path"
         )]
-        zitat: Option<String>,
-        #[arg(long = "json-pfad", value_name = "PFAD")]
-        json_pfad: Option<String>,
-        #[arg(long, value_delimiter = ',', requires = "json_pfad")]
-        stufen: Vec<f64>,
-        #[arg(long, requires = "json_pfad")]
-        datum_tag: bool,
+        quote: Option<String>,
+        /// JSON path such as .tag_name or .[0].commit.committer.date
+        #[arg(long = "json-path", value_name = "PATH")]
+        json_path: Option<String>,
+        /// Map a number to an interval, e.g. 1000,5000,20000
+        #[arg(long, value_delimiter = ',', requires = "json_path")]
+        buckets: Vec<f64>,
+        /// Cut an ISO timestamp down to the date
+        #[arg(long, requires = "json_path")]
+        date_only: bool,
+        /// never | ttl:<n>[dhms] | until:<date> (default ttl:30d)
         #[arg(long)]
-        verfall: Option<String>,
-        #[arg(long, default_value = "unbekannt")]
-        pruefmittel: String,
+        expiry: Option<String>,
+        /// Who wrote the check: self | other | unknown
+        #[arg(long, default_value = "unknown")]
+        checker: String,
     },
-    /// Ableitungsbeleg buchen (Aussage braucht Grundlagen)
+    /// Record derivation evidence (the claim needs premises)
     Derive {
-        aussage: String,
+        claim: String,
         #[arg(long)]
-        regel: String,
-        /// Standard nie; bis:<datum> für zeitgebundene Folgerungen
+        rule: String,
+        /// Default never; until:<date> for conclusions bound to a date
         #[arg(long)]
-        verfall: Option<String>,
-        /// nicht buchen, wenn eine Grundlage nicht grün ist (Exit 2)
+        expiry: Option<String>,
+        /// Do not record if a premise is not green (exit 2)
         #[arg(long)]
-        streng: bool,
+        strict: bool,
     },
-    /// Aussage oder einzelnen Beleg stornieren
+    /// Retract a claim or a single piece of evidence
     Retract {
-        objekt: String,
+        object: String,
         #[arg(long)]
-        grund: String,
+        reason: String,
     },
-    /// Belege neu prüfen (Standard: nur fällige)
+    /// Re-check evidence (default: only stale)
     Audit {
-        /// alle aktiven Belege statt nur fälliger
-        #[arg(long, conflicts_with = "faellig")]
-        alle: bool,
-        /// nur fällige (Standard)
+        /// all active evidence instead of only stale evidence
+        #[arg(long, conflicts_with = "stale")]
+        all: bool,
+        /// only stale evidence (default)
         #[arg(long)]
-        faellig: bool,
-        /// nichts ausführen oder abrufen, nur berichten
+        stale: bool,
+        /// do not run or fetch anything, only report
         #[arg(long)]
-        trocken: bool,
-        /// Befehle aus CLI-Belegen ohne Rückfrage ausführen (nie für mcp/hook-Belege)
-        #[arg(long, conflicts_with = "nur_erlaubt")]
-        ja: bool,
-        /// nur Befehle aus .quipu/erlaubt ausführen, nie nachfragen (Git-Hook, watch)
+        dry_run: bool,
+        /// run commands from CLI evidence without asking (never for mcp/hook evidence)
+        #[arg(long, conflicts_with = "allowed_only")]
+        yes: bool,
+        /// only run commands from .quipu/allow, never ask (git hook, watch)
         #[arg(long)]
-        nur_erlaubt: bool,
-        /// Quellen nicht abrufen
+        allowed_only: bool,
+        /// do not fetch sources
         #[arg(long)]
-        ohne_netz: bool,
-        /// Exit 1, wenn eine Prüfung fehlschlägt
+        offline: bool,
+        /// exit 3 if a check fails
         #[arg(long)]
-        streng: bool,
+        strict: bool,
     },
-    /// Begründung eines Zustands
-    Why { aussage: String },
-    /// Vom Hook beobachtete Befehle (@n)
-    Beobachtungen {
+    /// Explain a state
+    Why { claim: String },
+    /// Commands observed by the hook (@n)
+    Observations {
         #[arg(long, default_value = "20")]
-        anzahl: usize,
+        limit: usize,
     },
-    /// Beobachtung @n als Befehlsbeleg an eine Aussage heften
+    /// Attach observation @n as command evidence to a claim
     Attach {
-        beobachtung: String,
-        aussage: String,
+        observation: String,
+        claim: String,
         #[arg(long, default_value = "0")]
         exit: String,
-        /// Dateimuster wie bei `run`
+        /// File patterns as in `run`
         #[arg(long, value_delimiter = ',')]
-        dateien: Vec<String>,
+        files: Vec<String>,
         #[arg(long)]
-        verfall: Option<String>,
-        #[arg(long, default_value = "unbekannt")]
-        pruefmittel: String,
+        expiry: Option<String>,
+        #[arg(long, default_value = "unknown")]
+        checker: String,
         #[command(flatten)]
-        ausgabe: AusgabeOpt,
+        output: OutputOpt,
     },
-    /// Graph als DOT oder eigenständige HTML-Datei
+    /// Graph as DOT or as a self-contained HTML file
     Graph {
         #[arg(long, conflicts_with = "html", required_unless_present = "html")]
         dot: bool,
         #[arg(long)]
         html: bool,
-        /// in Datei schreiben statt auf stdout
+        /// write to a file instead of stdout
         #[arg(long, short = 'o')]
-        ausgabe: Option<PathBuf>,
+        output: Option<PathBuf>,
     },
-    /// MCP-Server über stdio (für Claude Code u. a.)
+    /// MCP server over stdio (for Claude Code and others)
     Mcp,
-    /// Web-Oberfläche auf 127.0.0.1 (nur lesend)
+    /// Web UI on 127.0.0.1 (read-only)
     Serve {
-        /// Port (0: frei wählen)
+        /// Port (0: pick a free one)
         #[arg(long, default_value = "7878")]
         port: u16,
     },
-    /// Claude-Code-Hook: liest die Hook-Eingabe von stdin (SessionStart, PostToolUse, PostToolUseFailure, Stop)
+    /// Claude Code hook: reads the hook input from stdin (SessionStart, PostToolUse, PostToolUseFailure, Stop)
     Hook,
-    /// Hooks außerhalb von Claude Code einrichten
+    /// Set up hooks outside Claude Code
     Hooks {
         #[command(subcommand)]
-        was: HooksBefehl,
+        what: HooksCmd,
     },
-    /// Arbeitsbaum beobachten und fällige Belege neu prüfen (nur Allowlist)
+    /// Watch the working tree and re-check stale evidence (allowlist only)
     Watch {
-        /// so lange muss der Baum nach einer Änderung still sein
+        /// how long the tree must be quiet after a change
         #[arg(long, default_value = "2s")]
-        ruhe: String,
-        /// Quellen nicht abrufen
+        settle: String,
+        /// do not fetch sources
         #[arg(long)]
-        ohne_netz: bool,
+        offline: bool,
     },
-    /// Zwischenspeicher für Befehlsausgaben
+    /// Cache for command outputs
     Cache {
         #[command(subcommand)]
-        was: CacheBefehl,
+        what: CacheCmd,
     },
-    /// Zustände aller oder einer Aussage
-    Status { aussage: Option<String> },
-    /// Objekt und seine Ereignisse
-    Show { objekt: String },
-    /// Ereignisse in Reihenfolge
+    /// States of all claims or of one claim
+    Status { claim: Option<String> },
+    /// An object and its events
+    Show { object: String },
+    /// Events in order
     Log,
-    /// Unversehrtheit von Objekten und Log prüfen
+    /// Check the integrity of objects and log
     Fsck,
 }
 
 #[derive(Subcommand)]
-enum HooksBefehl {
-    /// pre-commit-Hook: `quipu audit --nur-erlaubt` vor jedem Commit
+enum HooksCmd {
+    /// pre-commit hook: `quipu audit --allowed-only` before every commit
     InstallGit {
-        /// Commit abbrechen, wenn eine Prüfung fehlschlägt (Standard: nur melden)
+        /// abort the commit if a check fails (default: report only)
         #[arg(long)]
-        blockieren: bool,
+        block: bool,
     },
 }
 
 #[derive(Subcommand)]
-enum CacheBefehl {
-    /// alle abgelegten Ausgaben löschen
-    Leeren,
+enum CacheCmd {
+    /// delete all stored outputs
+    Clear,
 }
 
-/// Höchstens eine Erwartung an die Ausgabe (run, attach)
+/// At most one output expectation (run, attach)
 #[derive(clap::Args)]
-struct AusgabeOpt {
-    /// Ausgabe (stdout + stderr) muss den Text enthalten (Leerraum zusammengefasst)
+struct OutputOpt {
+    /// Output (stdout + stderr) must contain the text (whitespace collapsed)
     #[arg(long, value_name = "TEXT")]
-    ausgabe_enthaelt: Option<String>,
-    /// Ausgabe muss auf das Muster passen (zeilenweise ^ und $)
-    #[arg(long, value_name = "MUSTER")]
-    ausgabe_regex: Option<String>,
-    /// Ausgabe muss gleich bleiben (Hash beim Buchen)
+    output_contains: Option<String>,
+    /// Output must match the pattern (^ and $ per line)
+    #[arg(long, value_name = "PATTERN")]
+    output_regex: Option<String>,
+    /// Output must stay the same (hash at recording time)
     #[arg(long)]
-    ausgabe_gleich: bool,
+    output_same: bool,
 }
 
-impl AusgabeOpt {
-    fn wunsch(self) -> Result<Option<AusgabeWunsch>, Fehler> {
-        AusgabeWunsch::aus(
-            self.ausgabe_enthaelt,
-            self.ausgabe_regex,
-            self.ausgabe_gleich,
-        )
+impl OutputOpt {
+    fn spec(self) -> Result<Option<OutputSpec>> {
+        OutputSpec::from_options(self.output_contains, self.output_regex, self.output_same)
     }
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.json;
-    let hook = matches!(cli.befehl, Befehl::Hook);
-    match ausfuehren(cli) {
+    let hook = matches!(cli.command, Cmd::Hook);
+    match execute(cli) {
         Ok(a) => {
             let mut o = std::io::stdout().lock();
             let _ = if hook {
-                // Hook: nur JSON oder gar nichts auf stdout
+                // Hook: only JSON or nothing at all on stdout
                 if a.text.is_empty() {
                     Ok(())
                 } else {
@@ -275,247 +280,240 @@ fn main() -> ExitCode {
             };
             ExitCode::from(a.code)
         }
-        Err(Fehler(m)) => {
+        Err(Error(m)) => {
             eprintln!("quipu: {m}");
             ExitCode::from(if hook { 0 } else { 1 })
         }
     }
 }
 
-fn ausfuehren(cli: Cli) -> Ergebnis<Antwort> {
-    let hier = std::env::current_dir()?;
-    if let Befehl::Init {
-        rueckspiel,
+fn execute(cli: Cli) -> Result<Reply> {
+    let here = std::env::current_dir()?;
+    if let Cmd::Init {
+        replay,
         claude: true,
-        ja,
-        absolut,
-        ausgaben_merken,
-    } = cli.befehl
+        yes,
+        absolute,
+        keep_outputs,
+    } = cli.command
     {
-        return quipu_ledger::einrichten::init_claude(
-            &hier,
-            quipu_ledger::einrichten::Optionen {
-                rueckspiel,
-                ja,
-                absolut,
-                ausgaben_merken,
+        return quipu_ledger::setup::init_claude(
+            &here,
+            quipu_ledger::setup::Options {
+                replay,
+                yes,
+                absolute,
+                keep_outputs,
             },
         );
     }
-    if let Befehl::Init { rueckspiel, .. } = cli.befehl {
-        let neu = store::init(&hier, rueckspiel)?;
-        let t = if neu {
-            "Buch angelegt"
+    if let Cmd::Init { replay, .. } = cli.command {
+        let new = store::init(&here, replay)?;
+        let t = if new {
+            "ledger created"
         } else {
-            "Buch existiert bereits, nichts geändert"
+            "ledger already exists, nothing changed"
         };
-        return Ok(Antwort {
+        return Ok(Reply {
             code: 0,
-            text: format!("{t}: {}", hier.join(store::VERZ).display()),
-            json: serde_json::json!({ "neu": neu }),
+            text: format!("{t}: {}", here.join(store::DIR).display()),
+            json: serde_json::json!({ "new": new }),
         });
     }
-    if let Befehl::Hook = cli.befehl {
-        // Ein Hook darf Claude Code nie stören: Fehler nur auf stderr, Exit immer 0 (siehe main)
-        let mut eingabe = String::new();
-        std::io::Read::read_to_string(&mut std::io::stdin(), &mut eingabe)?;
+    if let Cmd::Hook = cli.command {
+        // A hook must never disturb Claude Code: errors only on stderr, exit always 0 (see main)
+        let mut input = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut input)?;
         let payload: serde_json::Value =
-            serde_json::from_str(&eingabe).map_err(|e| Fehler(format!("Hook-Eingabe: {e}")))?;
-        let aus = quipu_ledger::hook::hook(&payload)?;
-        return Ok(Antwort {
+            serde_json::from_str(&input).map_err(|e| Error(format!("hook input: {e}")))?;
+        let out = quipu_ledger::hook::hook(&payload)?;
+        return Ok(Reply {
             code: 0,
-            text: aus.as_ref().map(|v| v.to_string()).unwrap_or_default(),
-            json: aus.unwrap_or(serde_json::Value::Null),
+            text: out.as_ref().map(|v| v.to_string()).unwrap_or_default(),
+            json: out.unwrap_or(serde_json::Value::Null),
         });
     }
-    if let Befehl::Mcp = cli.befehl {
-        let sitzung = std::env::var("CLAUDE_CODE_SESSION_ID").ok();
-        let autor = cli
-            .autor
+    if let Cmd::Mcp = cli.command {
+        let session = std::env::var("CLAUDE_CODE_SESSION_ID").ok();
+        let author = cli
+            .author
             .clone()
-            .unwrap_or_else(|| quipu_ledger::hook::autor_aus_sitzung(sitzung.as_deref()));
-        quipu_ledger::mcp::Server::neu(hier, autor, cli.jetzt, cli.archiv).laufen()?;
+            .unwrap_or_else(|| quipu_ledger::hook::author_from_session(session.as_deref()));
+        quipu_ledger::mcp::Server::new(here, author, cli.now, cli.archive).run()?;
         std::process::exit(0);
     }
-    let autor = cli
-        .autor
-        .or_else(|| std::env::var("QUIPU_AUTOR").ok())
+    let author = cli
+        .author
+        .or_else(|| std::env::var("QUIPU_AUTHOR").ok())
         .or_else(|| std::env::var("USER").ok())
-        .unwrap_or_else(|| "unbekannt".into());
-    let ctx = Ctx::oeffnen(&hier, autor, Kanal::Cli, cli.jetzt, cli.archiv)?;
-    match cli.befehl {
-        Befehl::Init { .. } => unreachable!(),
-        Befehl::Claim {
+        .unwrap_or_else(|| "unknown".into());
+    let ctx = Ctx::open(&here, author, Channel::Cli, cli.now, cli.archive)?;
+    match cli.command {
+        Cmd::Init { .. } => unreachable!(),
+        Cmd::Claim {
             text,
-            auf,
-            art,
-            streng,
-        } => ops::claim(&ctx, text, &auf, art, streng),
-        Befehl::Run {
-            aussage,
+            on,
+            topic,
+            strict,
+        } => ops::claim(&ctx, text, &on, topic, strict),
+        Cmd::Run {
+            claim,
             exit,
-            dateien,
-            verfall,
-            pruefmittel,
-            ausgabe,
+            files,
+            expiry,
+            checker,
+            output,
             argv,
         } => {
-            let cwd = hier
-                .strip_prefix(&ctx.wurzel)
+            let cwd = here
+                .strip_prefix(&ctx.root)
                 .map(|p| p.to_string_lossy().to_string())
                 .unwrap_or_default();
             let cwd = if cwd.is_empty() { ".".to_string() } else { cwd };
             let args = RunArgs {
-                aussage,
-                exit: ops::exit_aus(&exit)?,
-                dateien,
-                verfall,
-                pruefmittel: ops::herkunft(&pruefmittel)?,
+                claim,
+                exit: ops::parse_exit(&exit)?,
+                files,
+                expiry,
+                checker: ops::parse_checker(&checker)?,
                 cwd,
                 argv,
-                ausgabe: ausgabe.wunsch()?,
+                output: output.spec()?,
             };
-            let (a, ausgabe) = ops::run(&ctx, args)?;
-            let _ = std::io::stderr().write_all(&ausgabe);
+            let (a, output) = ops::run(&ctx, args)?;
+            let _ = std::io::stderr().write_all(&output);
             Ok(a)
         }
-        Befehl::Cite {
-            aussage,
+        Cmd::Cite {
+            claim,
             url,
-            zitat,
-            json_pfad,
-            stufen,
-            datum_tag,
-            verfall,
-            pruefmittel,
+            quote,
+            json_path,
+            buckets,
+            date_only,
+            expiry,
+            checker,
         } => {
-            let x = match (zitat, json_pfad) {
-                (Some(text), _) => Extraktor::Zitat { text },
-                (None, Some(pfad)) => Extraktor::Json {
-                    pfad,
-                    stufen: (!stufen.is_empty()).then_some(stufen),
-                    datum_tag,
+            let x = match (quote, json_path) {
+                (Some(text), _) => Extractor::Quote { text },
+                (None, Some(path)) => Extractor::Json {
+                    path,
+                    buckets: (!buckets.is_empty()).then_some(buckets),
+                    date_only,
                 },
-                (None, None) => return Err(Fehler("--zitat oder --json-pfad nötig".into())),
+                (None, None) => return Err(Error("--quote or --json-path required".into())),
             };
-            ops::cite(
-                &ctx,
-                &aussage,
-                url,
-                x,
-                verfall,
-                ops::herkunft(&pruefmittel)?,
-            )
+            ops::cite(&ctx, &claim, url, x, expiry, ops::parse_checker(&checker)?)
         }
-        Befehl::Derive {
-            aussage,
-            regel,
-            verfall,
-            streng,
-        } => ops::derive(&ctx, &aussage, regel, verfall, streng),
-        Befehl::Retract { objekt, grund } => ops::retract(&ctx, &objekt, grund),
-        Befehl::Audit {
-            alle,
-            faellig: _,
-            trocken,
-            ja,
-            nur_erlaubt,
-            ohne_netz,
-            streng,
+        Cmd::Derive {
+            claim,
+            rule,
+            expiry,
+            strict,
+        } => ops::derive(&ctx, &claim, rule, expiry, strict),
+        Cmd::Retract { object, reason } => ops::retract(&ctx, &object, reason),
+        Cmd::Audit {
+            all,
+            stale: _,
+            dry_run,
+            yes,
+            allowed_only,
+            offline,
+            strict,
         } => {
-            let mut frage = |befehl: &str| {
+            let mut ask = |command: &str| {
                 if !std::io::stdin().is_terminal() {
                     return false;
                 }
-                eprint!("Ausführen? {befehl}  [j/N] ");
+                eprint!("Run? {command}  [y/N] ");
                 let mut s = String::new();
-                std::io::stdin().read_line(&mut s).is_ok() && matches!(s.trim(), "j" | "J" | "ja")
+                std::io::stdin().read_line(&mut s).is_ok() && matches!(s.trim(), "y" | "Y" | "yes")
             };
             ops::audit(
                 &ctx,
                 AuditArgs {
-                    alle,
-                    trocken,
-                    ja,
-                    nur_erlaubt,
-                    ohne_netz,
-                    streng,
+                    all,
+                    dry_run,
+                    yes,
+                    allowed_only,
+                    offline,
+                    strict,
                 },
-                &mut frage,
+                &mut ask,
             )
         }
-        Befehl::Why { aussage } => ops::why(&ctx, &aussage),
-        Befehl::Beobachtungen { anzahl } => quipu_ledger::hook::beobachtungen(&ctx, anzahl),
-        Befehl::Attach {
-            beobachtung,
-            aussage,
+        Cmd::Why { claim } => ops::why(&ctx, &claim),
+        Cmd::Observations { limit } => quipu_ledger::hook::observations(&ctx, limit),
+        Cmd::Attach {
+            observation,
+            claim,
             exit,
-            dateien,
-            verfall,
-            pruefmittel,
-            ausgabe,
+            files,
+            expiry,
+            checker,
+            output,
         } => {
             let args = quipu_ledger::hook::AttachArgs {
-                beobachtung,
-                aussage,
-                exit: ops::exit_aus(&exit)?,
-                dateien,
-                verfall,
-                pruefmittel: ops::herkunft(&pruefmittel)?,
-                ausgabe: ausgabe.wunsch()?,
+                observation,
+                claim,
+                exit: ops::parse_exit(&exit)?,
+                files,
+                expiry,
+                checker: ops::parse_checker(&checker)?,
+                output: output.spec()?,
             };
             quipu_ledger::hook::attach(&ctx, args)
         }
-        Befehl::Graph {
+        Cmd::Graph {
             dot: _,
             html,
-            ausgabe,
+            output,
         } => {
             let a = ops::graph(&ctx, html)?;
-            match ausgabe {
+            match output {
                 Some(p) => {
                     std::fs::write(&p, &a.text)?;
-                    Ok(Antwort {
+                    Ok(Reply {
                         code: 0,
-                        text: format!("geschrieben: {}", p.display()),
+                        text: format!("written: {}", p.display()),
                         json: a.json,
                     })
                 }
                 None => Ok(a),
             }
         }
-        Befehl::Serve { port } => {
-            quipu_ledger::serve::starten(quipu_ledger::serve::Optionen {
-                wurzel: ctx.wurzel.clone(),
+        Cmd::Serve { port } => {
+            quipu_ledger::serve::start(quipu_ledger::serve::Options {
+                root: ctx.root.clone(),
                 port,
-                jetzt_fest: ctx.zeit_gesetzt.then_some(ctx.jetzt),
+                fixed_now: ctx.time_set.then_some(ctx.now),
             })?;
-            Ok(Antwort {
+            Ok(Reply {
                 code: 0,
                 text: String::new(),
                 json: serde_json::Value::Null,
             })
         }
-        Befehl::Hooks {
-            was: HooksBefehl::InstallGit { blockieren },
-        } => quipu_ledger::wache::install_git(&ctx.wurzel, blockieren),
-        Befehl::Watch { ruhe, ohne_netz } => {
-            match quipu_ledger::wache::watch(&ctx, &ruhe, ohne_netz)? {}
+        Cmd::Hooks {
+            what: HooksCmd::InstallGit { block },
+        } => quipu_ledger::watch::install_git(&ctx.root, block),
+        Cmd::Watch { settle, offline } => {
+            match quipu_ledger::watch::watch(&ctx, &settle, offline)? {}
         }
-        Befehl::Cache {
-            was: CacheBefehl::Leeren,
+        Cmd::Cache {
+            what: CacheCmd::Clear,
         } => {
-            let n = quipu_ledger::pruefen::cache_leeren(&ctx.wurzel)?;
-            Ok(Antwort {
+            let n = quipu_ledger::check::clear_cache(&ctx.root)?;
+            Ok(Reply {
                 code: 0,
-                text: format!("{n} abgelegte Ausgabe(n) gelöscht"),
-                json: serde_json::json!({ "geloescht": n }),
+                text: format!("{n} stored output(s) deleted"),
+                json: serde_json::json!({ "deleted": n }),
             })
         }
-        Befehl::Mcp | Befehl::Hook => unreachable!(),
-        Befehl::Status { aussage } => ops::status(&ctx, aussage.as_deref()),
-        Befehl::Show { objekt } => ops::show(&ctx, &objekt),
-        Befehl::Log => ops::log(&ctx),
-        Befehl::Fsck => ops::fsck(&ctx),
+        Cmd::Mcp | Cmd::Hook => unreachable!(),
+        Cmd::Status { claim } => ops::status(&ctx, claim.as_deref()),
+        Cmd::Show { object } => ops::show(&ctx, &object),
+        Cmd::Log => ops::log(&ctx),
+        Cmd::Fsck => ops::fsck(&ctx),
     }
 }

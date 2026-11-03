@@ -1,4 +1,4 @@
-//! Akzeptanzkriterien M1 (docs/VORGABEN-v0.1.md §4), gegen das gebaute Binary.
+//! Acceptance criteria M1 (docs/SPEC-v0.1.md §4), against the built binary.
 
 use serde_json::Value;
 use std::io::{Read, Write};
@@ -6,22 +6,22 @@ use std::net::TcpListener;
 use std::path::Path;
 use std::process::Command;
 
-struct Buch(tempfile::TempDir);
+struct Ledger(tempfile::TempDir);
 
-impl Buch {
-    fn neu() -> Buch {
-        let b = Buch(tempfile::tempdir().unwrap());
-        assert_eq!(b.roh(&["init"]).0, 0);
+impl Ledger {
+    fn new() -> Ledger {
+        let b = Ledger(tempfile::tempdir().unwrap());
+        assert_eq!(b.raw(&["init"]).0, 0);
         b
     }
-    fn pfad(&self) -> &Path {
+    fn path(&self) -> &Path {
         self.0.path()
     }
-    fn roh(&self, args: &[&str]) -> (i32, String, String) {
+    fn raw(&self, args: &[&str]) -> (i32, String, String) {
         let o = Command::new(env!("CARGO_BIN_EXE_quipu"))
             .args(args)
-            .current_dir(self.pfad())
-            .env("QUIPU_AUTOR", "test")
+            .current_dir(self.path())
+            .env("QUIPU_AUTHOR", "test")
             .output()
             .unwrap();
         (
@@ -33,26 +33,26 @@ impl Buch {
     fn j(&self, args: &[&str]) -> Value {
         let mut a = vec!["--json"];
         a.extend_from_slice(args);
-        let (c, out, err) = self.roh(&a);
+        let (c, out, err) = self.raw(&a);
         assert_eq!(c, 0, "{args:?}: {err}");
         serde_json::from_str(out.trim()).unwrap_or_else(|e| panic!("{args:?}: {e}: {out}"))
     }
-    fn claim(&self, text: &str, auf: &[&str]) -> String {
-        let auf = auf.join(",");
+    fn claim(&self, text: &str, on: &[&str]) -> String {
+        let on = on.join(",");
         let mut a = vec!["claim", text];
-        if !auf.is_empty() {
-            a.extend(["--auf", &auf]);
+        if !on.is_empty() {
+            a.extend(["--on", &on]);
         }
         format!("#{}", self.j(&a)["nr"])
     }
-    fn farbe(&self, r: &str) -> String {
-        self.j(&["status", r])[0]["farbe"]
+    fn color(&self, r: &str) -> String {
+        self.j(&["status", r])[0]["color"]
             .as_str()
             .unwrap()
             .to_string()
     }
-    fn log_zeilen(&self) -> usize {
-        std::fs::read_to_string(self.pfad().join(".quipu/log.jsonl"))
+    fn log_lines(&self) -> usize {
+        std::fs::read_to_string(self.path().join(".quipu/log.jsonl"))
             .unwrap()
             .lines()
             .count()
@@ -60,74 +60,74 @@ impl Buch {
 }
 
 #[test]
-fn init_zweimal_ueberschreibt_nichts() {
-    let b = Buch::neu();
+fn init_twice_overwrites_nothing() {
+    let b = Ledger::new();
     b.claim("x", &[]);
-    let vorher = std::fs::read(b.pfad().join(".quipu/log.jsonl")).unwrap();
-    assert_eq!(b.j(&["init"])["neu"], false);
+    let before = std::fs::read(b.path().join(".quipu/log.jsonl")).unwrap();
+    assert_eq!(b.j(&["init"])["new"], false);
     assert_eq!(
-        std::fs::read(b.pfad().join(".quipu/log.jsonl")).unwrap(),
-        vorher
+        std::fs::read(b.path().join(".quipu/log.jsonl")).unwrap(),
+        before
     );
 }
 
 #[test]
-fn claim_inhaltsadressiert_und_grundlagen_geprueft() {
-    let b = Buch::neu();
-    let a = b.j(&["claim", "gleich"]);
-    let c = b.j(&["claim", "gleich"]);
+fn claim_content_addressed_and_premises_checked() {
+    let b = Ledger::new();
+    let a = b.j(&["claim", "same"]);
+    let c = b.j(&["claim", "same"]);
     assert_eq!(a["hash"], c["hash"]);
     assert_eq!((a["nr"].as_u64(), c["nr"].as_u64()), (Some(1), Some(2)));
-    assert_eq!(b.log_zeilen(), 2);
-    let (code, _, err) = b.roh(&["claim", "y", "--auf", "#9"]);
+    assert_eq!(b.log_lines(), 2);
+    let (code, _, err) = b.raw(&["claim", "y", "--on", "#9"]);
     assert_eq!(code, 1, "{err}");
-    // Reihenfolge der Grundlagen ändert den Hash nicht
+    // The order of the premises does not change the hash
     let x = b.claim("x", &[]);
     let y = b.claim("y", &[]);
-    let h1 = b.j(&["claim", "z", "--auf", &format!("{x},{y}")])["hash"].clone();
-    let h2 = b.j(&["claim", "z", "--auf", &format!("{y},{x}")])["hash"].clone();
+    let h1 = b.j(&["claim", "z", "--on", &format!("{x},{y}")])["hash"].clone();
+    let h2 = b.j(&["claim", "z", "--on", &format!("{y},{x}")])["hash"].clone();
     assert_eq!(h1, h2);
 }
 
 #[test]
-fn run_erwarteter_exit_und_negative_aussagen() {
-    let b = Buch::neu();
-    let a = b.claim("true klappt", &[]);
-    assert_eq!(b.farbe(&a), "grau");
+fn run_expected_exit_and_negative_claims() {
+    let b = Ledger::new();
+    let a = b.claim("true works", &[]);
+    assert_eq!(b.color(&a), "grey");
     let r = b.j(&["run", &a, "--", "true"]);
     assert_eq!(r["ok"], true);
-    assert_eq!(b.farbe(&a), "gruen");
-    let f = b.claim("false klappt", &[]);
+    assert_eq!(b.color(&a), "green");
+    let f = b.claim("false works", &[]);
     assert_eq!(b.j(&["run", &f, "--", "false"])["ok"], false);
-    assert_eq!(b.farbe(&f), "rot");
-    let n = b.claim("sh scheitert mit 3", &[]);
+    assert_eq!(b.color(&f), "red");
+    let n = b.claim("sh fails with 3", &[]);
     assert_eq!(
         b.j(&["run", &n, "--exit", "3", "--", "sh", "-c", "exit 3"])["ok"],
         true
     );
-    let u = b.claim("ls auf fehlende Datei scheitert", &[]);
+    let u = b.claim("ls on a missing file fails", &[]);
     assert_eq!(
-        b.j(&["run", &u, "--exit", "ungleich0", "--", "ls", "fehlt.txt"])["ok"],
+        b.j(&["run", &u, "--exit", "nonzero", "--", "ls", "missing.txt"])["ok"],
         true
     );
-    assert_eq!(b.farbe(&u), "gruen");
-    // Pruefung speichert Exit-Code und Datei-Hashes
-    std::fs::write(b.pfad().join("d.txt"), "inhalt").unwrap();
-    let d = b.claim("mit Datei", &[]);
-    let beleg = b.j(&["run", &d, "--dateien", "*.txt", "--", "true"]);
-    let show = b.j(&["show", beleg["hash"].as_str().unwrap()]);
-    let p = &show["ereignisse"][1]["ereignis"];
-    assert_eq!(p["wert"], "0");
-    assert!(p["dateien"]["d.txt"].is_string(), "{show}");
-    assert_eq!(show["objekt"]["verfall"], "dateien");
+    assert_eq!(b.color(&u), "green");
+    // The check stores exit code and file hashes
+    std::fs::write(b.path().join("d.txt"), "content").unwrap();
+    let d = b.claim("with file", &[]);
+    let ev = b.j(&["run", &d, "--files", "*.txt", "--", "true"]);
+    let show = b.j(&["show", ev["hash"].as_str().unwrap()]);
+    let p = &show["events"][1]["event"];
+    assert_eq!(p["value"], "0");
+    assert!(p["files"]["d.txt"].is_string(), "{show}");
+    assert_eq!(show["object"]["expiry"], "files");
 }
 
-/// Minimaler HTTP-Server für genau so viele Anfragen, wie Antworten gegeben werden.
-fn server(antworten: Vec<&'static str>) -> String {
+/// Minimal HTTP server for exactly as many requests as responses are given.
+fn server(responses: Vec<&'static str>) -> String {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", l.local_addr().unwrap());
     std::thread::spawn(move || {
-        for body in antworten {
+        for body in responses {
             let (mut s, _) = l.accept().unwrap();
             let mut buf = [0u8; 4096];
             let _ = s.read(&mut buf);
@@ -142,116 +142,116 @@ fn server(antworten: Vec<&'static str>) -> String {
 }
 
 #[test]
-fn cite_zitat_und_json_extraktor() {
-    let b = Buch::neu();
+fn cite_quote_and_json_extractor() {
+    let b = Ledger::new();
     let url = server(vec![
-        "<p>Version   1.2 ist   aktuell</p>",
-        "nichts",
+        "<p>Version   1.2 is   current</p>",
+        "nothing",
         r#"{"stargazers_count": 12345, "tag_name": "v2"}"#,
     ]);
-    let a = b.claim("Version 1.2 aktuell", &[]);
-    let r = b.j(&["cite", &a, &url, "--zitat", "Version 1.2 ist aktuell"]);
+    let a = b.claim("version 1.2 is current", &[]);
+    let r = b.j(&["cite", &a, &url, "--quote", "Version 1.2 is current"]);
     assert_eq!(r["ok"], true);
-    assert_eq!(b.farbe(&a), "gruen");
-    let vorher = b.log_zeilen();
-    let (code, _, err) = b.roh(&["cite", &a, &url, "--zitat", "fehlt"]);
+    assert_eq!(b.color(&a), "green");
+    let before = b.log_lines();
+    let (code, _, err) = b.raw(&["cite", &a, &url, "--quote", "missing"]);
     assert_eq!(code, 2, "{err}");
     assert_eq!(
-        b.log_zeilen(),
-        vorher,
-        "abgewiesenes Zitat darf nichts buchen"
+        b.log_lines(),
+        before,
+        "a rejected quote must not record anything"
     );
-    let s = b.claim("5k bis 20k Sterne", &[]);
+    let s = b.claim("5k to 20k stars", &[]);
     let r = b.j(&[
         "cite",
         &s,
         &url,
-        "--json-pfad",
+        "--json-path",
         ".stargazers_count",
-        "--stufen",
+        "--buckets",
         "1000,5000,20000",
     ]);
     let show = b.j(&["show", r["hash"].as_str().unwrap()]);
-    assert_eq!(show["objekt"]["erwartet"], "5000..20000");
-    let (code, _, _) = b.roh(&["cite", &s, "file:///etc/passwd", "--zitat", "root"]);
+    assert_eq!(show["object"]["expected"], "5000..20000");
+    let (code, _, _) = b.raw(&["cite", &s, "file:///etc/passwd", "--quote", "root"]);
     assert_eq!(code, 1);
 }
 
 #[test]
-fn derive_braucht_grundlagen() {
-    let b = Buch::neu();
-    let a = b.claim("Basis", &[]);
-    assert_eq!(b.roh(&["derive", &a, "--regel", "r"]).0, 1);
-    let c = b.claim("Folgerung", &[&a]);
-    b.j(&["derive", &c, "--regel", "folgt aus Basis"]);
+fn derive_needs_premises() {
+    let b = Ledger::new();
+    let a = b.claim("base", &[]);
+    assert_eq!(b.raw(&["derive", &a, "--rule", "r"]).0, 1);
+    let c = b.claim("conclusion", &[&a]);
+    b.j(&["derive", &c, "--rule", "follows from base"]);
     assert_eq!(
-        b.farbe(&c),
-        "gelb",
-        "unbelegte Grundlage ⇒ Folgerung gefährdet"
+        b.color(&c),
+        "amber",
+        "unsupported premise ⇒ conclusion at risk"
     );
     b.j(&["run", &a, "--", "true"]);
-    assert_eq!(b.farbe(&c), "gruen");
+    assert_eq!(b.color(&c), "green");
 }
 
 #[test]
-fn storno_kaskade_aendert_nur_abhaengige() {
-    let b = Buch::neu();
+fn retraction_cascade_changes_only_dependents() {
+    let b = Ledger::new();
     let a = b.claim("A", &[]);
     b.j(&["run", &a, "--", "true"]);
     let bb = b.claim("B", &[&a]);
-    b.j(&["derive", &bb, "--regel", "aus A"]);
+    b.j(&["derive", &bb, "--rule", "from A"]);
     let c = b.claim("C", &[&bb]);
-    b.j(&["derive", &c, "--regel", "aus B"]);
-    let d = b.claim("D unabhängig", &[]);
+    b.j(&["derive", &c, "--rule", "from B"]);
+    let d = b.claim("D independent", &[]);
     b.j(&["run", &d, "--", "true"]);
     for x in [&a, &bb, &c, &d] {
-        assert_eq!(b.farbe(x), "gruen");
+        assert_eq!(b.color(x), "green");
     }
-    let r = b.j(&["retract", &a, "--grund", "Test"]);
-    let geaendert: Vec<String> = r["geaendert"]
+    let r = b.j(&["retract", &a, "--reason", "test"]);
+    let changed: Vec<String> = r["changed"]
         .as_array()
         .unwrap()
         .iter()
         .map(|g| format!("#{}", g["nr"]))
         .collect();
-    assert_eq!(geaendert, vec![a.clone(), bb.clone(), c.clone()]);
-    assert_eq!(b.farbe(&a), "rot");
-    assert_eq!(b.farbe(&bb), "gelb");
-    assert_eq!(b.farbe(&c), "gelb");
-    assert_eq!(b.farbe(&d), "gruen");
+    assert_eq!(changed, vec![a.clone(), bb.clone(), c.clone()]);
+    assert_eq!(b.color(&a), "red");
+    assert_eq!(b.color(&bb), "amber");
+    assert_eq!(b.color(&c), "amber");
+    assert_eq!(b.color(&d), "green");
 }
 
 #[test]
-fn storno_eines_falschen_belegs() {
-    let b = Buch::neu();
+fn retracting_wrong_evidence() {
+    let b = Ledger::new();
     let a = b.claim("A", &[]);
     b.j(&["run", &a, "--", "true"]);
-    let falsch = b.j(&["run", &a, "--", "false"]);
+    let wrong = b.j(&["run", &a, "--", "false"]);
     assert_eq!(
-        b.farbe(&a),
-        "rot",
-        "Und-Regel: ein fehlgeschlagener Beleg macht rot"
+        b.color(&a),
+        "red",
+        "and rule: one failed piece of evidence makes it red"
     );
     b.j(&[
         "retract",
-        falsch["hash"].as_str().unwrap(),
-        "--grund",
-        "falscher Befehl",
+        wrong["hash"].as_str().unwrap(),
+        "--reason",
+        "wrong command",
     ]);
-    assert_eq!(b.farbe(&a), "gruen");
+    assert_eq!(b.color(&a), "green");
 }
 
 #[test]
-fn fsck_erkennt_gekipptes_byte() {
-    for ziel in ["objekt", "log"] {
-        let b = Buch::neu();
+fn fsck_detects_flipped_byte() {
+    for target in ["object", "log"] {
+        let b = Ledger::new();
         let a = b.claim("A", &[]);
         b.j(&["run", &a, "--", "true"]);
-        assert_eq!(b.roh(&["fsck"]).0, 0);
-        let p = if ziel == "log" {
-            b.pfad().join(".quipu/log.jsonl")
+        assert_eq!(b.raw(&["fsck"]).0, 0);
+        let p = if target == "log" {
+            b.path().join(".quipu/log.jsonl")
         } else {
-            let d = std::fs::read_dir(b.pfad().join(".quipu/objects"))
+            let d = std::fs::read_dir(b.path().join(".quipu/objects"))
                 .unwrap()
                 .next()
                 .unwrap()
@@ -261,15 +261,15 @@ fn fsck_erkennt_gekipptes_byte() {
         let mut bytes = std::fs::read(&p).unwrap();
         bytes[5] ^= 0x01;
         std::fs::write(&p, bytes).unwrap();
-        let (code, out, _) = b.roh(&["fsck"]);
-        assert_eq!(code, 1, "{ziel}: {out}");
+        let (code, out, _) = b.raw(&["fsck"]);
+        assert_eq!(code, 1, "{target}: {out}");
         assert!(
-            out.contains(if ziel == "log" {
-                "log.jsonl Zeile"
+            out.contains(if target == "log" {
+                "log.jsonl line"
             } else {
-                "Objekt"
+                "object"
             }),
-            "{ziel}: {out}"
+            "{target}: {out}"
         );
     }
 }

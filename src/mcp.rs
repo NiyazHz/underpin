@@ -1,16 +1,16 @@
-//! MCP-Server über stdio, von Hand geschrieben (kein async-Stapel nötig: ein Prozess, eine Anfrage nach der anderen).
+//! MCP server over stdio, hand-written (no async stack needed: one process, one request after another).
 //!
-//! Dual-era nach Spezifikation 2026-07-28 (basic/versioning):
-//! - modern: jede Anfrage trägt `_meta["io.modelcontextprotocol/protocolVersion"]` und `clientCapabilities`;
-//!   `server/discover` ist Pflicht; Ergebnisse tragen `resultType`.
-//! - legacy (≤ 2025-11-25): `initialize`-Handshake, danach Anfragen ohne `_meta`.
+//! Dual-era per specification 2026-07-28 (basic/versioning):
+//! - modern: every request carries `_meta["io.modelcontextprotocol/protocolVersion"]` and `clientCapabilities`;
+//!   `server/discover` is required; results carry `resultType`.
+//! - legacy (≤ 2025-11-25): `initialize` handshake, then requests without `_meta`.
 //!
-//! Kein Werkzeug führt Befehle aus (VORGABEN §4). Befehlsbelege entstehen nur über Hook-Beobachtungen (`attach`).
+//! No tool runs commands (SPEC §4). Command evidence only comes from hook observations (`attach`).
 
 use crate::hook::{self, AttachArgs};
-use crate::model::{Exit, Extraktor, Kanal};
-use crate::ops::{self, Antwort, AusgabeWunsch, Ctx};
-use crate::store::{Ergebnis, Fehler};
+use crate::model::{Channel, Exit, Extractor};
+use crate::ops::{self, Ctx, OutputSpec, Reply};
+use crate::store::{Error, Result};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
@@ -20,80 +20,84 @@ pub const LEGACY: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-1
 const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 const META_CAPS: &str = "io.modelcontextprotocol/clientCapabilities";
 
-const ANLEITUNG: &str = "quipu ist ein append-only Buch aus Aussagen, Belegen und Abhängigkeiten. \
-Buche jede Aussage mit claim (Grundlagen in `auf` als #n). Belege sie: Quellen mit cite (zitat oder json_pfad), \
-Folgerungen mit derive, ausgeführte Befehle mit attach (erst beobachtungen aufrufen, dann @n anheften). \
-status und why zeigen Zustände (grün gültig, gelb fällig/gefährdet, grau unbelegt, rot storniert/widerlegt). \
-Beginnt eine Antwort mit WARNUNG, baust du auf nicht grünen Grundlagen auf: erst neu prüfen lassen, dann weiterbauen. \
-Behauptet eine Aussage etwas über die Ausgabe eines Befehls, prüfe sie beim attach mit ausgabe_enthaelt oder ausgabe_regex. \
-Grün heißt belegt und nachprüfbar, nicht wahr.";
+const INSTRUCTIONS: &str = "quipu is an append-only ledger of claims, evidence and dependencies. \
+Record every claim with claim (premises in `on` as #n). Back it with evidence: sources with cite (quote or json_path), \
+conclusions with derive, executed commands with attach (call observations first, then attach @n). \
+status and why show states (green verified, amber stale/at-risk, grey unsupported, red retracted/refuted). \
+If a reply starts with WARNING, you are building on premises that are not green: have them re-checked first, then continue. \
+If a claim says something about a command's output, check it on attach with output_contains or output_regex. \
+Green means backed and re-checkable, not true.";
 
 pub struct Server {
-    pub hier: PathBuf,
-    pub autor: String,
-    pub jetzt: Option<String>,
-    pub archiv: Option<PathBuf>,
-    /// Version aus `initialize`, falls ein Legacy-Client verbunden ist
+    pub here: PathBuf,
+    pub author: String,
+    pub now: Option<String>,
+    pub archive: Option<PathBuf>,
+    /// Version from `initialize` if a legacy client is connected
     legacy: Option<String>,
 }
 
 impl Server {
-    pub fn neu(
-        hier: PathBuf,
-        autor: String,
-        jetzt: Option<String>,
-        archiv: Option<PathBuf>,
+    pub fn new(
+        here: PathBuf,
+        author: String,
+        now: Option<String>,
+        archive: Option<PathBuf>,
     ) -> Server {
         Server {
-            hier,
-            autor,
-            jetzt,
-            archiv,
+            here,
+            author,
+            now,
+            archive,
             legacy: None,
         }
     }
 
-    /// Liest Zeilen von stdin, bis die Eingabe endet.
-    pub fn laufen(&mut self) -> std::io::Result<()> {
+    /// Reads lines from stdin until the input ends.
+    pub fn run(&mut self) -> std::io::Result<()> {
         let stdin = std::io::stdin();
         let mut out = std::io::stdout().lock();
-        // Optionaler Mitschnitt zur Fehlersuche: jede Nachricht in beide Richtungen als Zeile
-        let mut mitschnitt = std::env::var_os("QUIPU_MCP_MITSCHNITT").and_then(|p| {
+        // Optional trace for debugging: every message in both directions as one line
+        let mut trace = std::env::var_os("QUIPU_MCP_TRACE").and_then(|p| {
             std::fs::OpenOptions::new()
                 .create(true)
                 .append(true)
                 .open(p)
                 .ok()
         });
-        if let Some(m) = mitschnitt.as_mut() {
-            // Kommt die Sitzungs-ID des Clients an? (für Autor claude:<sitzung>)
-            let _ = writeln!(m, "# CLAUDE_CODE_SESSION_ID={:?}", std::env::var("CLAUDE_CODE_SESSION_ID").ok());
+        if let Some(m) = trace.as_mut() {
+            // Does the client's session ID arrive? (for author claude:<session>)
+            let _ = writeln!(
+                m,
+                "# CLAUDE_CODE_SESSION_ID={:?}",
+                std::env::var("CLAUDE_CODE_SESSION_ID").ok()
+            );
         }
-        for zeile in stdin.lock().lines() {
-            let zeile = zeile?;
-            if zeile.trim().is_empty() {
+        for line in stdin.lock().lines() {
+            let line = line?;
+            if line.trim().is_empty() {
                 continue;
             }
-            if let Some(m) = mitschnitt.as_mut() {
-                let _ = writeln!(m, "-> {zeile}");
+            if let Some(m) = trace.as_mut() {
+                let _ = writeln!(m, "-> {line}");
             }
-            if let Some(antwort) = self.verarbeite(&zeile) {
-                writeln!(out, "{antwort}")?;
+            if let Some(reply) = self.handle(&line) {
+                writeln!(out, "{reply}")?;
                 out.flush()?;
-                if let Some(m) = mitschnitt.as_mut() {
-                    let _ = writeln!(m, "<- {antwort}");
+                if let Some(m) = trace.as_mut() {
+                    let _ = writeln!(m, "<- {reply}");
                 }
             }
         }
         Ok(())
     }
 
-    /// Eine JSON-RPC-Nachricht; `None` bei Benachrichtigungen.
-    pub fn verarbeite(&mut self, zeile: &str) -> Option<Value> {
-        let msg: Value = match serde_json::from_str(zeile) {
+    /// One JSON-RPC message; `None` for notifications.
+    pub fn handle(&mut self, line: &str) -> Option<Value> {
+        let msg: Value = match serde_json::from_str(line) {
             Ok(v) => v,
             Err(e) => {
-                return Some(fehler_antwort(
+                return Some(error_reply(
                     Value::Null,
                     -32700,
                     &format!("Parse error: {e}"),
@@ -102,16 +106,16 @@ impl Server {
             }
         };
         let id = msg.get("id").cloned();
-        let methode = msg["method"].as_str().unwrap_or("");
+        let method = msg["method"].as_str().unwrap_or("");
         let Some(id) = id.filter(|i| !i.is_null()) else {
-            return None; // Benachrichtigung (notifications/initialized, cancelled, …): keine Antwort
+            return None; // notification (notifications/initialized, cancelled, …): no reply
         };
         let params = msg.get("params").cloned().unwrap_or(json!({}));
         let meta = &params["_meta"];
-        if methode == "initialize" {
-            let gewuenscht = params["protocolVersion"].as_str().unwrap_or("");
-            let v = if LEGACY.contains(&gewuenscht) {
-                gewuenscht
+        if method == "initialize" {
+            let wanted = params["protocolVersion"].as_str().unwrap_or("");
+            let v = if LEGACY.contains(&wanted) {
+                wanted
             } else {
                 LEGACY[0]
             };
@@ -120,55 +124,55 @@ impl Server {
                 "protocolVersion": v,
                 "capabilities": { "tools": {} },
                 "serverInfo": server_info(),
-                "instructions": ANLEITUNG,
+                "instructions": INSTRUCTIONS,
             }}));
         }
         let modern = match meta.get(META_VERSION).and_then(Value::as_str) {
             Some(MODERN) => {
                 if meta.get(META_CAPS).is_none() {
-                    return Some(fehler_antwort(
+                    return Some(error_reply(
                         id,
                         -32602,
-                        "Invalid params: _meta clientCapabilities fehlt",
+                        "Invalid params: _meta clientCapabilities missing",
                         None,
                     ));
                 }
                 true
             }
             Some(v) => {
-                let mut unterstuetzt = vec![MODERN];
-                unterstuetzt.extend(LEGACY);
-                return Some(fehler_antwort(
+                let mut supported = vec![MODERN];
+                supported.extend(LEGACY);
+                return Some(error_reply(
                     id,
                     -32022,
                     "Unsupported protocol version",
-                    Some(json!({ "supported": unterstuetzt, "requested": v })),
+                    Some(json!({ "supported": supported, "requested": v })),
                 ));
             }
             None if self.legacy.is_some() => false,
             None => {
-                return Some(fehler_antwort(
+                return Some(error_reply(
                     id,
                     -32602,
                     &format!(
-                        "Invalid params: _meta[\"{META_VERSION}\"] fehlt (oder zuerst initialize senden)"
+                        "Invalid params: _meta[\"{META_VERSION}\"] missing (or send initialize first)"
                     ),
                     None,
                 ));
             }
         };
-        let ergebnis = match methode {
+        let result = match method {
             "server/discover" if modern => Ok(json!({
                 "supportedVersions": [MODERN],
                 "capabilities": { "tools": {} },
-                "instructions": ANLEITUNG,
+                "instructions": INSTRUCTIONS,
             })),
             "ping" => Ok(json!({})),
-            "tools/list" => Ok(json!({ "tools": werkzeuge() })),
-            "tools/call" => Ok(self.aufruf(&params)),
-            _ => Err((-32601, format!("Method not found: {methode}"))),
+            "tools/list" => Ok(json!({ "tools": tools() })),
+            "tools/call" => Ok(self.call(&params)),
+            _ => Err((-32601, format!("Method not found: {method}"))),
         };
-        Some(match ergebnis {
+        Some(match result {
             Ok(mut r) => {
                 if modern {
                     r["resultType"] = json!("complete");
@@ -176,40 +180,40 @@ impl Server {
                 }
                 json!({ "jsonrpc": "2.0", "id": id, "result": r })
             }
-            Err((code, m)) => fehler_antwort(id, code, &m, None),
+            Err((code, m)) => error_reply(id, code, &m, None),
         })
     }
 
-    /// Werkzeugfehler sind Ergebnisse mit `isError`, keine Protokollfehler.
-    fn aufruf(&self, params: &Value) -> Value {
+    /// Tool errors are results with `isError`, not protocol errors.
+    fn call(&self, params: &Value) -> Value {
         let name = params["name"].as_str().unwrap_or("");
         let args = params.get("arguments").cloned().unwrap_or(json!({}));
-        match self.werkzeug(name, &args) {
+        match self.tool(name, &args) {
             Ok(a) => {
-                let strukturiert = if a.json.is_object() {
+                let structured = if a.json.is_object() {
                     a.json.clone()
                 } else {
-                    json!({ "ergebnis": a.json })
+                    json!({ "result": a.json })
                 };
-                json!({ "content": [{ "type": "text", "text": a.text }], "structuredContent": strukturiert, "isError": a.code != 0 })
+                json!({ "content": [{ "type": "text", "text": a.text }], "structuredContent": structured, "isError": a.code != 0 })
             }
-            Err(Fehler(m)) => {
+            Err(Error(m)) => {
                 json!({ "content": [{ "type": "text", "text": format!("quipu: {m}") }], "isError": true })
             }
         }
     }
 
-    fn werkzeug(&self, name: &str, a: &Value) -> Ergebnis<Antwort> {
-        let ctx = Ctx::oeffnen(
-            &self.hier,
-            self.autor.clone(),
-            Kanal::Mcp,
-            self.jetzt.clone(),
-            self.archiv.clone(),
+    fn tool(&self, name: &str, a: &Value) -> Result<Reply> {
+        let ctx = Ctx::open(
+            &self.here,
+            self.author.clone(),
+            Channel::Mcp,
+            self.now.clone(),
+            self.archive.clone(),
         )?;
         let s = |k: &str| a[k].as_str().map(String::from);
-        let pflicht = |k: &str| s(k).ok_or_else(|| Fehler(format!("Argument `{k}` fehlt")));
-        let liste = |k: &str| -> Vec<String> {
+        let required = |k: &str| s(k).ok_or_else(|| Error(format!("argument `{k}` missing")));
+        let list = |k: &str| -> Vec<String> {
             a[k].as_array()
                 .map(|v| {
                     v.iter()
@@ -218,79 +222,75 @@ impl Server {
                 })
                 .unwrap_or_default()
         };
-        let pm = || ops::herkunft(a["pruefmittel"].as_str().unwrap_or("unbekannt"));
+        let checker = || ops::parse_checker(a["checker"].as_str().unwrap_or("unknown"));
         match name {
             "claim" => ops::claim(
                 &ctx,
-                pflicht("text")?,
-                &liste("auf"),
-                s("art"),
-                a["streng"] == true,
+                required("text")?,
+                &list("on"),
+                s("topic"),
+                a["strict"] == true,
             ),
             "cite" => {
-                let x = match (s("zitat"), s("json_pfad")) {
-                    (Some(text), None) => Extraktor::Zitat { text },
-                    (None, Some(pfad)) => {
-                        let stufen: Vec<f64> = a["stufen"]
+                let x = match (s("quote"), s("json_path")) {
+                    (Some(text), None) => Extractor::Quote { text },
+                    (None, Some(path)) => {
+                        let buckets: Vec<f64> = a["buckets"]
                             .as_array()
                             .map(|v| v.iter().filter_map(Value::as_f64).collect())
                             .unwrap_or_default();
-                        Extraktor::Json {
-                            pfad,
-                            stufen: (!stufen.is_empty()).then_some(stufen),
-                            datum_tag: a["datum_tag"] == true,
+                        Extractor::Json {
+                            path,
+                            buckets: (!buckets.is_empty()).then_some(buckets),
+                            date_only: a["date_only"] == true,
                         }
                     }
                     _ => {
-                        return Err(Fehler(
-                            "genau eines von `zitat` oder `json_pfad` angeben".into(),
-                        ));
+                        return Err(Error("give exactly one of `quote` or `json_path`".into()));
                     }
                 };
                 ops::cite(
                     &ctx,
-                    &pflicht("aussage")?,
-                    pflicht("url")?,
+                    &required("claim")?,
+                    required("url")?,
                     x,
-                    s("verfall"),
-                    pm()?,
+                    s("expiry"),
+                    checker()?,
                 )
             }
             "derive" => ops::derive(
                 &ctx,
-                &pflicht("aussage")?,
-                pflicht("regel")?,
-                s("verfall"),
-                a["streng"] == true,
+                &required("claim")?,
+                required("rule")?,
+                s("expiry"),
+                a["strict"] == true,
             ),
-            "beobachtungen" => {
-                hook::beobachtungen(&ctx, a["anzahl"].as_u64().unwrap_or(20) as usize)
-            }
+            "observations" => hook::observations(&ctx, a["limit"].as_u64().unwrap_or(20) as usize),
             "attach" => {
                 let exit = match &a["exit"] {
                     Value::Number(n) => Exit::Code(n.as_i64().unwrap_or(0) as i32),
-                    Value::String(t) => ops::exit_aus(t)?,
+                    Value::String(t) => ops::parse_exit(t)?,
                     _ => Exit::Code(0),
                 };
                 let args = AttachArgs {
-                    beobachtung: pflicht("beobachtung")?,
-                    aussage: pflicht("aussage")?,
+                    observation: required("observation")?,
+                    claim: required("claim")?,
                     exit,
-                    dateien: liste("dateien"),
-                    verfall: s("verfall"),
-                    pruefmittel: pm()?,
-                    ausgabe: AusgabeWunsch::aus(
-                        s("ausgabe_enthaelt"),
-                        s("ausgabe_regex"),
-                        a["ausgabe_gleich"] == true,
+                    files: list("files"),
+                    expiry: s("expiry"),
+                    checker: checker()?,
+                    output: OutputSpec::from_options(
+                        s("output_contains"),
+                        s("output_regex"),
+                        a["output_same"] == true,
                     )?,
                 };
                 hook::attach(&ctx, args)
             }
-            "retract" => ops::retract(&ctx, &pflicht("objekt")?, pflicht("grund")?),
-            "status" => ops::status(&ctx, s("aussage").as_deref()),
-            "why" => ops::why(&ctx, &pflicht("aussage")?),
-            _ => Err(Fehler(format!("unbekanntes Werkzeug: {name}"))),
+            "retract" => ops::retract(&ctx, &required("object")?, required("reason")?),
+            "status" => ops::status(&ctx, s("claim").as_deref()),
+            "why" => ops::why(&ctx, &required("claim")?),
+            _ => Err(Error(format!("unknown tool: {name}"))),
         }
     }
 }
@@ -299,7 +299,7 @@ fn server_info() -> Value {
     json!({ "name": "quipu", "version": env!("CARGO_PKG_VERSION") })
 }
 
-fn fehler_antwort(id: Value, code: i64, m: &str, data: Option<Value>) -> Value {
+fn error_reply(id: Value, code: i64, m: &str, data: Option<Value>) -> Value {
     let mut e = json!({ "code": code, "message": m });
     if let Some(d) = data {
         e["data"] = d;
@@ -307,40 +307,42 @@ fn fehler_antwort(id: Value, code: i64, m: &str, data: Option<Value>) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": e })
 }
 
-fn werkzeuge() -> Value {
+fn tools() -> Value {
     let s = |d: &str| json!({ "type": "string", "description": d });
-    let pm = json!({ "type": "string", "enum": ["selbst", "fremd", "unbekannt"], "description": "Wer hat das Prüfmittel erstellt? Wird nur protokolliert." });
-    let verfall = s("nie | ttl:<n>[dhms] | bis:<YYYY-MM-DD> | dateien (nur attach)");
+    let checker = json!({ "type": "string", "enum": ["self", "other", "unknown"], "description": "Who wrote the check? Only recorded." });
+    let expiry = s("never | ttl:<n>[dhms] | until:<YYYY-MM-DD> | files (attach only)");
+    let strict =
+        json!({ "type": "boolean", "description": "do not record if a premise is not green" });
     json!([
-        { "name": "claim", "description": "Aussage buchen. Liefert #n.",
+        { "name": "claim", "description": "Record a claim. Returns #n.",
           "inputSchema": { "type": "object", "required": ["text"], "properties": {
-            "text": s("Die Aussage"), "auf": { "type": "array", "items": { "type": "string" }, "description": "Grundlagen als #n" }, "art": s("Aufgabenart (freier Tag)"),
-            "streng": { "type": "boolean", "description": "nicht buchen, wenn eine Grundlage nicht grün ist" } } } },
-        { "name": "cite", "description": "Quelle abrufen und als Beleg buchen. quipu ruft selbst ab und extrahiert; abgewiesen, wenn der Extraktor nicht greift.",
-          "inputSchema": { "type": "object", "required": ["aussage", "url"], "properties": {
-            "aussage": s("#n"), "url": s("http(s)-URL"), "zitat": s("wörtliches Zitat im Inhalt"),
-            "json_pfad": s("JSON-Pfad wie .tag_name oder .[0].commit.committer.date"),
-            "stufen": { "type": "array", "items": { "type": "number" }, "description": "Zahl auf Intervall abbilden, z. B. [1000,5000,20000]" },
-            "datum_tag": { "type": "boolean", "description": "ISO-Zeitstempel auf das Datum kürzen" },
-            "verfall": verfall, "pruefmittel": pm } } },
-        { "name": "derive", "description": "Ableitungsbeleg für eine Aussage mit Grundlagen.",
-          "inputSchema": { "type": "object", "required": ["aussage", "regel"], "properties": { "aussage": s("#n"), "regel": s("Warum folgt die Aussage aus ihren Grundlagen?"), "verfall": s("Standard nie; bis:<YYYY-MM-DD> für Aussagen, die durch Zeitablauf falsch werden"),
-            "streng": { "type": "boolean", "description": "nicht buchen, wenn eine Grundlage nicht grün ist" } } } },
-        { "name": "beobachtungen", "description": "Vom Hook beobachtete Shell-Befehle (neueste zuletzt) mit Exit-Code, als @n.",
-          "inputSchema": { "type": "object", "properties": { "anzahl": { "type": "integer", "description": "Standard 20" } } } },
-        { "name": "attach", "description": "Beobachtung @n als Befehlsbeleg an Aussage #n heften. Für negative Aussagen exit setzen (Zahl oder \"ungleich0\").",
-          "inputSchema": { "type": "object", "required": ["beobachtung", "aussage"], "properties": {
-            "beobachtung": s("@n"), "aussage": s("#n"), "exit": { "type": ["integer", "string"], "description": "erwarteter Exit, Standard 0" },
-            "dateien": { "type": "array", "items": { "type": "string" }, "description": "Dateimuster; Beleg verfällt, wenn sie sich ändern" },
-            "ausgabe_enthaelt": s("Ausgabe (stdout + stderr) muss diesen Text enthalten"),
-            "ausgabe_regex": s("Ausgabe muss auf dieses Muster passen (zeilenweise ^ und $)"),
-            "ausgabe_gleich": { "type": "boolean", "description": "Ausgabe muss gleich bleiben (Hash)" },
-            "verfall": verfall, "pruefmittel": pm } } },
-        { "name": "retract", "description": "Aussage oder Beleg stornieren. Meldet alle Aussagen, deren Zustand sich ändert.",
-          "inputSchema": { "type": "object", "required": ["objekt", "grund"], "properties": { "objekt": s("#n"), "grund": s("Begründung") } } },
-        { "name": "status", "description": "Zustände aller oder einer Aussage.",
-          "inputSchema": { "type": "object", "properties": { "aussage": s("#n (optional)") } } },
-        { "name": "why", "description": "Begründung eines Zustands bis zur Ursache.",
-          "inputSchema": { "type": "object", "required": ["aussage"], "properties": { "aussage": s("#n") } } }
+            "text": s("The claim"), "on": { "type": "array", "items": { "type": "string" }, "description": "Premises as #n" }, "topic": s("Topic (free tag)"),
+            "strict": strict } } },
+        { "name": "cite", "description": "Fetch a source and record it as evidence. quipu fetches and extracts itself; rejected if the extractor does not apply.",
+          "inputSchema": { "type": "object", "required": ["claim", "url"], "properties": {
+            "claim": s("#n"), "url": s("http(s) URL"), "quote": s("verbatim quote in the content"),
+            "json_path": s("JSON path such as .tag_name or .[0].commit.committer.date"),
+            "buckets": { "type": "array", "items": { "type": "number" }, "description": "map a number to an interval, e.g. [1000,5000,20000]" },
+            "date_only": { "type": "boolean", "description": "cut an ISO timestamp down to the date" },
+            "expiry": expiry, "checker": checker } } },
+        { "name": "derive", "description": "Record derivation evidence for a claim with premises.",
+          "inputSchema": { "type": "object", "required": ["claim", "rule"], "properties": { "claim": s("#n"), "rule": s("Why does the claim follow from its premises?"), "expiry": s("default never; until:<YYYY-MM-DD> for claims that become false with time"),
+            "strict": strict } } },
+        { "name": "observations", "description": "Shell commands observed by the hook (newest last) with exit code, as @n.",
+          "inputSchema": { "type": "object", "properties": { "limit": { "type": "integer", "description": "default 20" } } } },
+        { "name": "attach", "description": "Attach observation @n as command evidence to claim #n. For negative claims set exit (a number or \"nonzero\").",
+          "inputSchema": { "type": "object", "required": ["observation", "claim"], "properties": {
+            "observation": s("@n"), "claim": s("#n"), "exit": { "type": ["integer", "string"], "description": "expected exit, default 0" },
+            "files": { "type": "array", "items": { "type": "string" }, "description": "file patterns; the evidence goes stale when they change" },
+            "output_contains": s("output (stdout + stderr) must contain this text"),
+            "output_regex": s("output must match this pattern (^ and $ per line)"),
+            "output_same": { "type": "boolean", "description": "output must stay the same (hash)" },
+            "expiry": expiry, "checker": checker } } },
+        { "name": "retract", "description": "Retract a claim or a piece of evidence. Reports all claims whose state changes.",
+          "inputSchema": { "type": "object", "required": ["object", "reason"], "properties": { "object": s("#n"), "reason": s("Reason") } } },
+        { "name": "status", "description": "States of all claims or of one claim.",
+          "inputSchema": { "type": "object", "properties": { "claim": s("#n (optional)") } } },
+        { "name": "why", "description": "Explains a state down to its cause.",
+          "inputSchema": { "type": "object", "required": ["claim"], "properties": { "claim": s("#n") } } }
     ])
 }

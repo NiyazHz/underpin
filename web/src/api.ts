@@ -1,91 +1,91 @@
-// Typen und Abrufe der lesenden JSON-API von `quipu serve` (siehe src/serve/mod.rs).
+// Types and requests of the read-only JSON API of `quipu serve` (see src/serve/mod.rs).
 
-export type Gruppierung = "autor" | "quelle" | "art";
+export type Grouping = "author" | "source" | "topic";
 
 export interface Graph {
-  stand: { zeilen: number; jetzt: string; rueckspiel: boolean };
-  gruppen: string[];
-  autoren: string[];
-  knoten: {
+  snapshot: { lines: number; now: string; replay: boolean };
+  groups: string[];
+  authors: string[];
+  nodes: {
     hash: string[];
     nr: number[];
-    typ: ("aussage" | "befehl" | "quelle" | "ableitung")[];
+    type: ("claim" | "command" | "source" | "derivation")[];
     text: string[];
-    farbe: number[];
-    ebene: number[];
-    gruppe: number[];
-    autor: number[];
-    zeile: number[];
-    zeit: string[];
+    color: number[];
+    level: number[];
+    group: number[];
+    author: number[];
+    line: number[];
+    time: string[];
   };
-  kanten: number[];
+  edges: number[];
   pos: number[];
 }
 
-export interface Fokus {
-  mitte: number;
-  knoten: number[];
-  kanten: number[];
+export interface Focus {
+  center: number;
+  nodes: number[];
+  edges: number[];
   pos: number[];
 }
 
-export interface WhyKnoten {
+export interface WhyNode {
   nr: number;
   hash: string;
   text?: string;
-  farbe?: string;
-  gruende?: string[];
-  siehe_oben?: boolean;
-  grundlagen_mit_problem?: WhyKnoten[];
+  color?: string;
+  reasons?: string[];
+  see_above?: boolean;
+  premises_with_problems?: WhyNode[];
 }
 
-export interface LogZeile {
-  zeit: string;
-  autor: string;
-  erfasst_durch: string;
-  ereignis: { art: string; [k: string]: unknown };
+export interface LogEntry {
+  time: string;
+  author: string;
+  channel: string;
+  event: { kind: string; [k: string]: unknown };
 }
 
-export interface Knoten {
+export interface NodeDetail {
   index: number;
   hash: string;
   nr: number;
-  typ: string;
+  type: string;
   text: string;
-  objekt: unknown;
-  farbe: string;
-  zustand: string;
-  gruende: string[];
-  why: WhyKnoten | null;
-  grundlagen: number[];
-  belege: number[];
-  folgerungen: number[];
-  autor: string;
-  historie: { index: number; zeile: LogZeile }[];
+  object: unknown;
+  color: string;
+  state: string;
+  reasons: string[];
+  why: WhyNode | null;
+  premises: number[];
+  evidence: number[];
+  conclusions: number[];
+  author: string;
+  history: { index: number; entry: LogEntry }[];
 }
 
-export interface Schritt {
-  bis: number;
-  zeit: string;
-  autor: string;
-  arten: string[];
-  aenderungen: [number, number][];
+export interface Step {
+  until: number;
+  time: string;
+  author: string;
+  kinds: string[];
+  changes: [number, number][];
 }
 
-export interface Zeitleiste {
-  zeilen: number;
-  schritte: Schritt[];
-  hinweis: string;
+export interface Timeline {
+  lines: number;
+  steps: Step[];
+  note: string;
 }
 
-async function hole<T>(pfad: string): Promise<T> {
-  const r = await fetch(pfad, { headers: { Accept: "application/json" } });
+async function get<T>(path: string): Promise<T> {
+  const r = await fetch(path, { headers: { Accept: "application/json" } });
   if (!r.ok) {
     let m = `${r.status}`;
     try {
-      m = (await r.json()).fehler ?? m;
+      m = (await r.json()).error ?? m;
     } catch {
-      /* kein JSON */
+      /* not JSON */
     }
     throw new Error(m);
   }
@@ -94,21 +94,21 @@ async function hole<T>(pfad: string): Promise<T> {
 
 const q = encodeURIComponent;
 export const api = {
-  graph: (g: Gruppierung) => hole<Graph>(`/api/graph?gruppe=${g}`),
-  fokus: (id: string, tiefe: number) => hole<Fokus>(`/api/fokus?id=${q(id)}&tiefe=${tiefe}`),
-  knoten: (id: string) => hole<Knoten>(`/api/knoten?id=${q(id)}`),
-  zeitleiste: () => hole<Zeitleiste>("/api/zeitleiste"),
+  graph: (g: Grouping) => get<Graph>(`/api/graph?group=${g}`),
+  focus: (id: string, depth: number) => get<Focus>(`/api/focus?id=${q(id)}&depth=${depth}`),
+  node: (id: string) => get<NodeDetail>(`/api/node?id=${q(id)}`),
+  timeline: () => get<Timeline>("/api/timeline"),
 };
 
-/** Farbcodes wie im Server: 0 grün, 1 gelb, 2 grau, 3 rot, 255 noch nicht gebucht. Werte stehen in index.css. */
-export const FARBVARS = ["--z-gruen", "--z-gelb", "--z-grau", "--z-rot"];
-export const FARBEN = FARBVARS.map((v) => `var(${v})`);
+/** Color codes as on the server: 0 green, 1 amber, 2 grey, 3 red, 255 not recorded yet. Values live in index.css. */
+export const COLOR_VARS = ["--s-green", "--s-amber", "--s-grey", "--s-red"];
+export const COLORS = COLOR_VARS.map((v) => `var(${v})`);
 
-/** Wert einer CSS-Farbvariable als sRGB 0..1 (für WebGL); nur #rrggbb. */
-export function cssFarbe(name: string, ersatz = "#808080"): [number, number, number] {
+/** Value of a CSS color variable as sRGB 0..1 (for WebGL); #rrggbb only. */
+export function cssColor(name: string, fallback = "#808080"): [number, number, number] {
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const hex = /^#[0-9a-f]{6}$/i.test(v) ? v : ersatz;
+  const hex = /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;
   return [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255) as [number, number, number];
 }
-export const FARBNAMEN = ["gültig", "fällig/gefährdet", "unbelegt", "storniert/widerlegt"];
-export const FARBE_AUS_NAME: Record<string, number> = { gruen: 0, gelb: 1, grau: 2, rot: 3 };
+export const COLOR_NAMES = ["verified", "stale/at-risk", "unsupported", "retracted/refuted"];
+export const COLOR_FROM_NAME: Record<string, number> = { green: 0, amber: 1, grey: 2, red: 3 };

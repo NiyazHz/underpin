@@ -1,190 +1,190 @@
-// Oberfläche von `quipu serve`: Kopfzeile (Zähler/Filter, Suche, Gruppierung, Ansicht), Szene, Seitenleiste, Zeitleiste.
+// UI of `quipu serve`: header (counters/filters, search, grouping, view), scene, sidebar, timeline.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Network, Rotate3d, Scan } from "lucide-react";
-import { api, FARBEN, FARBNAMEN, type Graph, type Gruppierung } from "./api";
-import Szene3D, { type Puls } from "./Szene3D";
-import Szene2D from "./Szene2D";
-import Seitenleiste from "./Seitenleiste";
-import Zeitleiste, { type Abspiel } from "./Zeitleiste";
+import { api, COLORS, COLOR_NAMES, type Graph, type Grouping } from "./api";
+import Scene3D, { type Pulse } from "./Scene3D";
+import Scene2D from "./Scene2D";
+import Sidebar from "./Sidebar";
+import Timeline, { type Playback } from "./Timeline";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { nachbarn, umfeld, whyKanten } from "./nachbarn";
+import { neighbors, surroundings, whyEdges } from "./neighbors";
 
 const PARAM = new URLSearchParams(location.search);
 const FPS = PARAM.has("fps");
-/** Höchstens so viele Nachbarn der Auswahl werden in 3D beschriftet. */
-const MARKEN = 8;
+/** At most this many neighbors of the selection get a label in 3D. */
+const LABELS = 8;
 
 export default function App() {
-  const [gruppe, setGruppe] = useState<Gruppierung>("autor");
+  const [group, setGroup] = useState<Grouping>("author");
   const [graph, setGraph] = useState<Graph | null>(null);
-  const [fehler, setFehler] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(false);
-  const [ansicht, setAnsicht] = useState<"3d" | "2d">("3d");
-  const [auswahl, setAuswahl] = useState<number | null>(null);
-  const [flug, setFlug] = useState<{ i: number; n: number } | null>(null);
+  const [view, setView] = useState<"3d" | "2d">("3d");
+  const [selected, setSelected] = useState<number | null>(null);
+  const [flight, setFlight] = useState<{ i: number; n: number } | null>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const [drehen, setDrehen] = useState(PARAM.has("drehen"));
-  const [uebersicht, setUebersicht] = useState(0);
-  const [suche, setSuche] = useState("");
-  const [farbFilter, setFarbFilter] = useState([true, true, true, true]);
-  const [autor, setAutor] = useState(-1);
-  const [zeitraum, setZeitraum] = useState<[number, number]>([0, Number.MAX_SAFE_INTEGER]);
-  const [abspiel, setAbspielRoh] = useState<Abspiel | null>(null);
-  const [laedtZl, setLaedtZl] = useState(false);
-  const sucheRef = useRef<HTMLInputElement>(null);
+  const [rotate, setRotate] = useState(PARAM.has("rotate"));
+  const [overview, setOverview] = useState(0);
+  const [search, setSearch] = useState("");
+  const [colorFilter, setColorFilter] = useState([true, true, true, true]);
+  const [author, setAuthor] = useState(-1);
+  const [range, setRange] = useState<[number, number]>([0, Number.MAX_SAFE_INTEGER]);
+  const [playback, setPlaybackRaw] = useState<Playback | null>(null);
+  const [loadingTl, setLoadingTl] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  const laden = useCallback(() => {
+  const load = useCallback(() => {
     api
-      .graph(gruppe)
-      .then((g) => (setGraph(g), setFehler(null)))
-      .catch((e) => setFehler(String(e.message)));
-  }, [gruppe]);
-  useEffect(laden, [laden]);
+      .graph(group)
+      .then((g) => (setGraph(g), setError(null)))
+      .catch((e) => setError(String(e.message)));
+  }, [group]);
+  useEffect(load, [load]);
 
-  // Live-Updates: der Server meldet Log-Änderungen (und jede Minute einen Takt für zeitlichen Verfall)
+  // Live updates: the server reports log changes (and a tick every minute for time-based expiry)
   useEffect(() => {
-    const es = new EventSource("/api/ereignisse");
+    const es = new EventSource("/api/events");
     let t: ReturnType<typeof setTimeout> | undefined;
-    const neu = () => (clearTimeout(t), (t = setTimeout(laden, 250)));
-    es.addEventListener("stand", neu);
-    es.addEventListener("takt", neu);
+    const reload = () => (clearTimeout(t), (t = setTimeout(load, 250)));
+    es.addEventListener("snapshot", reload);
+    es.addEventListener("tick", reload);
     es.onopen = () => setLive(true);
     es.onerror = () => setLive(false);
     return () => (es.close(), clearTimeout(t));
-  }, [laden]);
+  }, [load]);
 
-  const n = graph?.knoten.nr.length ?? 0;
-  const hashAuswahl = auswahl !== null && graph ? graph.knoten.hash[auswahl] : null;
+  const n = graph?.nodes.nr.length ?? 0;
+  const selectedHash = selected !== null && graph ? graph.nodes.hash[selected] : null;
 
-  // Abspielen: Farben aus den Änderungen der Schritte 0..schritt. Beim Schritt um eins vor läuft der
-  // Farbwechsel als Welle nach Ebene von unten nach oben (Puls); berechnet im selben Durchlauf, damit nichts aufblitzt.
-  const kumuliert = useRef<{ zl: unknown; schritt: number; farben: Uint8Array } | null>(null);
-  const { farben, puls } = useMemo((): { farben: Uint8Array; puls: Puls | null } => {
-    if (!graph) return { farben: new Uint8Array(), puls: null };
-    if (!abspiel) return { farben: Uint8Array.from(graph.knoten.farbe), puls: null };
-    let k = kumuliert.current;
-    if (!k || k.zl !== abspiel.zl || k.schritt > abspiel.schritt || k.farben.length !== n)
-      k = { zl: abspiel.zl, schritt: -1, farben: new Uint8Array(n).fill(255) };
-    const f = Uint8Array.from(k.farben);
-    for (let s = k.schritt + 1; s <= abspiel.schritt; s++) for (const [i, c] of abspiel.zl.schritte[s].aenderungen) if (i < n) f[i] = c;
-    let p: Puls | null = null;
-    const aend = abspiel.zl.schritte[abspiel.schritt].aenderungen.filter(([i]) => i < n);
-    if (abspiel.schritt === k.schritt + 1 && aend.length > 0) {
-      const e0 = Math.min(...aend.map(([i]) => graph.knoten.ebene[i]));
+  // Playback: colors from the changes of steps 0..step. When stepping forward by one, the color change
+  // runs as a wave by level from bottom to top (pulse); computed in the same pass, so nothing flashes.
+  const accumulated = useRef<{ tl: unknown; step: number; colors: Uint8Array } | null>(null);
+  const { colors, pulse } = useMemo((): { colors: Uint8Array; pulse: Pulse | null } => {
+    if (!graph) return { colors: new Uint8Array(), pulse: null };
+    if (!playback) return { colors: Uint8Array.from(graph.nodes.color), pulse: null };
+    let k = accumulated.current;
+    if (!k || k.tl !== playback.tl || k.step > playback.step || k.colors.length !== n)
+      k = { tl: playback.tl, step: -1, colors: new Uint8Array(n).fill(255) };
+    const f = Uint8Array.from(k.colors);
+    for (let s = k.step + 1; s <= playback.step; s++) for (const [i, c] of playback.tl.steps[s].changes) if (i < n) f[i] = c;
+    let p: Pulse | null = null;
+    const changed = playback.tl.steps[playback.step].changes.filter(([i]) => i < n);
+    if (playback.step === k.step + 1 && changed.length > 0) {
+      const e0 = Math.min(...changed.map(([i]) => graph.nodes.level[i]));
       const t0 = performance.now();
-      const takt = Math.min(140, 1000 / abspiel.tempo / 4);
+      const beat = Math.min(140, 1000 / playback.speed / 4);
       const start = new Map<number, number>();
-      const alt = new Map<number, number>();
-      for (const [i] of aend) {
-        start.set(i, t0 + Math.min(graph.knoten.ebene[i] - e0, 12) * takt);
-        alt.set(i, k.farben[i]);
+      const old = new Map<number, number>();
+      for (const [i] of changed) {
+        start.set(i, t0 + Math.min(graph.nodes.level[i] - e0, 12) * beat);
+        old.set(i, k.colors[i]);
       }
-      p = { knoten: aend.map(([i]) => i), start, alt, ende: Math.max(...start.values()) + 900 };
+      p = { nodes: changed.map(([i]) => i), start, old, end: Math.max(...start.values()) + 900 };
     }
-    kumuliert.current = { zl: abspiel.zl, schritt: abspiel.schritt, farben: f };
-    return { farben: f, puls: p };
-  }, [graph, abspiel?.zl, abspiel?.schritt, n]);
+    accumulated.current = { tl: playback.tl, step: playback.step, colors: f };
+    return { colors: f, pulse: p };
+  }, [graph, playback?.tl, playback?.step, n]);
 
-  const setAbspiel = useCallback((f: (a: Abspiel) => Abspiel) => setAbspielRoh((a) => (a ? f(a) : a)), []);
+  const setPlayback = useCallback((f: (a: Playback) => Playback) => setPlaybackRaw((a) => (a ? f(a) : a)), []);
   useEffect(() => {
-    if (!abspiel?.laeuft) return;
+    if (!playback?.running) return;
     const t = setInterval(
-      () => setAbspiel((a) => (a.schritt >= a.zl.schritte.length - 1 ? { ...a, laeuft: false } : { ...a, schritt: a.schritt + 1 })),
-      1000 / abspiel.tempo,
+      () => setPlayback((a) => (a.step >= a.tl.steps.length - 1 ? { ...a, running: false } : { ...a, step: a.step + 1 })),
+      1000 / playback.speed,
     );
     return () => clearInterval(t);
-  }, [abspiel?.laeuft, abspiel?.tempo, setAbspiel]);
-  const starte = () => {
-    setLaedtZl(true);
+  }, [playback?.running, playback?.speed, setPlayback]);
+  const startPlayback = () => {
+    setLoadingTl(true);
     api
-      .zeitleiste()
-      .then((zl) => setAbspielRoh({ zl, schritt: 0, laeuft: true, tempo: zl.schritte.length > 300 ? 30 : 5 }))
-      .catch((e) => setFehler(String(e.message)))
-      .finally(() => setLaedtZl(false));
+      .timeline()
+      .then((tl) => setPlaybackRaw({ tl, step: 0, running: true, speed: tl.steps.length > 300 ? 30 : 5 }))
+      .catch((e) => setError(String(e.message)))
+      .finally(() => setLoadingTl(false));
   };
 
-  const bis = abspiel ? abspiel.zl.schritte[abspiel.schritt].bis : Infinity;
-  const sichtbar = useMemo(() => {
+  const until = playback ? playback.tl.steps[playback.step].until : Infinity;
+  const visible = useMemo(() => {
     const s = new Uint8Array(n);
     if (!graph) return s;
-    const k = graph.knoten;
+    const k = graph.nodes;
     for (let i = 0; i < n; i++) {
-      const f = farben[i];
-      s[i] = +(f !== 255 && farbFilter[f] && (autor < 0 || k.autor[i] === autor) && k.zeile[i] >= zeitraum[0] && k.zeile[i] <= zeitraum[1] && k.zeile[i] < bis);
+      const f = colors[i];
+      s[i] = +(f !== 255 && colorFilter[f] && (author < 0 || k.author[i] === author) && k.line[i] >= range[0] && k.line[i] <= range[1] && k.line[i] < until);
     }
     return s;
-  }, [graph, n, farben, farbFilter, autor, zeitraum, bis]);
+  }, [graph, n, colors, colorFilter, author, range, until]);
 
-  const treffer = useMemo(() => {
-    const q = suche.trim().toLowerCase();
+  const hits = useMemo(() => {
+    const q = search.trim().toLowerCase();
     if (!graph || !q) return [];
-    const k = graph.knoten;
+    const k = graph.nodes;
     const nr = q.startsWith("#") ? Number(q.slice(1)) : NaN;
-    const aus: number[] = [];
-    for (let i = 0; i < n && aus.length < 500; i++)
-      if (sichtbar[i] && (k.nr[i] === nr || k.text[i].toLowerCase().includes(q) || k.hash[i].startsWith(q))) aus.push(i);
-    return aus;
-  }, [graph, n, suche, sichtbar]);
+    const out: number[] = [];
+    for (let i = 0; i < n && out.length < 500; i++)
+      if (visible[i] && (k.nr[i] === nr || k.text[i].toLowerCase().includes(q) || k.hash[i].startsWith(q))) out.push(i);
+    return out;
+  }, [graph, n, search, visible]);
 
-  const nb = useMemo(() => (graph ? nachbarn(graph) : null), [graph]);
-  const hoverOk = hover !== null && hover < n && sichtbar[hover] === 1 && ansicht === "3d" ? hover : null;
-  // Abdunkeln nur bei Suche (Treffer bleiben hell) oder Auswahl (ihr Umfeld bleibt hell), nie beim Hover:
-  // der Knoten unter dem Zeiger und seine Nachbarn werden in der Szene nur hervorgehoben.
-  const hervor = useMemo(() => {
-    if (suche.trim()) return new Set(treffer);
-    if (!graph || !nb || auswahl === null) return null;
-    return umfeld(graph, nb, auswahl);
-  }, [suche, treffer, auswahl, graph, nb]);
-  const fluss = useMemo(
-    () => (graph && nb && auswahl !== null && !suche.trim() ? whyKanten(graph, nb, farben, auswahl) : null),
-    [graph, nb, farben, auswahl, suche],
+  const nb = useMemo(() => (graph ? neighbors(graph) : null), [graph]);
+  const hoverOk = hover !== null && hover < n && visible[hover] === 1 && view === "3d" ? hover : null;
+  // Dim only on search (hits stay bright) or selection (its surroundings stay bright), never on hover:
+  // the node under the pointer and its neighbors are only emphasized in the scene.
+  const highlight = useMemo(() => {
+    if (search.trim()) return new Set(hits);
+    if (!graph || !nb || selected === null) return null;
+    return surroundings(graph, nb, selected);
+  }, [search, hits, selected, graph, nb]);
+  const flow = useMemo(
+    () => (graph && nb && selected !== null && !search.trim() ? whyEdges(graph, nb, colors, selected) : null),
+    [graph, nb, colors, selected, search],
   );
-  // Beschriftung: Knoten unter dem Zeiger und Auswahl ausführlich, direkte Nachbarn der Auswahl kurz
-  const marken = useMemo(() => {
-    const aus: { i: number; haupt: boolean }[] = [];
-    if (!graph || !nb) return aus;
-    if (hoverOk !== null) aus.push({ i: hoverOk, haupt: true });
-    if (auswahl !== null && auswahl < n && sichtbar[auswahl]) {
-      if (auswahl !== hoverOk) aus.push({ i: auswahl, haupt: true });
-      const nah = [...nb.rein[auswahl].map((e) => graph.kanten[2 * e]), ...nb.raus[auswahl].map((e) => graph.kanten[2 * e + 1])];
-      // nicht grüne zuerst: sie erklären den Zustand
-      nah.sort((a, b) => +(farben[a] === 0) - +(farben[b] === 0));
-      for (const j of nah.slice(0, MARKEN)) if (sichtbar[j] && j !== hoverOk) aus.push({ i: j, haupt: false });
+  // Labels: node under the pointer and the selection in detail, direct neighbors of the selection short
+  const labels = useMemo(() => {
+    const out: { i: number; main: boolean }[] = [];
+    if (!graph || !nb) return out;
+    if (hoverOk !== null) out.push({ i: hoverOk, main: true });
+    if (selected !== null && selected < n && visible[selected]) {
+      if (selected !== hoverOk) out.push({ i: selected, main: true });
+      const near = [...nb.incoming[selected].map((e) => graph.edges[2 * e]), ...nb.outgoing[selected].map((e) => graph.edges[2 * e + 1])];
+      // non-green first: they explain the state
+      near.sort((a, b) => +(colors[a] === 0) - +(colors[b] === 0));
+      for (const j of near.slice(0, LABELS)) if (visible[j] && j !== hoverOk) out.push({ i: j, main: false });
     }
-    return aus;
-  }, [graph, nb, auswahl, hoverOk, sichtbar, farben, n]);
+    return out;
+  }, [graph, nb, selected, hoverOk, visible, colors, n]);
 
-  const waehle = useCallback((i: number) => setAuswahl(i), []);
-  const fokus = useCallback((i: number) => (setAuswahl(i), setFlug((f) => ({ i, n: (f?.n ?? 0) + 1 }))), []);
+  const select = useCallback((i: number) => setSelected(i), []);
+  const focus = useCallback((i: number) => (setSelected(i), setFlight((f) => ({ i, n: (f?.n ?? 0) + 1 }))), []);
 
   useEffect(() => {
     const t = (e: KeyboardEvent) => {
-      const imFeld = (e.target as HTMLElement).tagName === "INPUT";
-      if (e.key === "/" && !imFeld) (e.preventDefault(), sucheRef.current?.focus());
-      else if (e.key === "Escape") (setSuche(""), setAuswahl(null), sucheRef.current?.blur());
-      else if (e.key === " " && !imFeld && abspiel) (e.preventDefault(), setAbspiel((a) => ({ ...a, laeuft: !a.laeuft })));
-      else if ((e.key === "r" || e.key === "R") && !imFeld && !e.ctrlKey && !e.metaKey) setDrehen((d) => !d);
-      else if (e.key === "Home" && !imFeld) setUebersicht((u) => u + 1);
+      const inField = (e.target as HTMLElement).tagName === "INPUT";
+      if (e.key === "/" && !inField) (e.preventDefault(), searchRef.current?.focus());
+      else if (e.key === "Escape") (setSearch(""), setSelected(null), searchRef.current?.blur());
+      else if (e.key === " " && !inField && playback) (e.preventDefault(), setPlayback((a) => ({ ...a, running: !a.running })));
+      else if ((e.key === "r" || e.key === "R") && !inField && !e.ctrlKey && !e.metaKey) setRotate((d) => !d);
+      else if (e.key === "Home" && !inField) setOverview((u) => u + 1);
     };
     window.addEventListener("keydown", t);
     return () => window.removeEventListener("keydown", t);
-  }, [abspiel, setAbspiel]);
+  }, [playback, setPlayback]);
 
-  // Auswahl über neue Stände hinweg am Hash festhalten
+  // Keep the selection across new snapshots by its hash
   useEffect(() => {
-    if (graph && hashAuswahl && graph.knoten.hash[auswahl!] !== hashAuswahl) {
-      const i = graph.knoten.hash.indexOf(hashAuswahl);
-      setAuswahl(i >= 0 ? i : null);
+    if (graph && selectedHash && graph.nodes.hash[selected!] !== selectedHash) {
+      const i = graph.nodes.hash.indexOf(selectedHash);
+      setSelected(i >= 0 ? i : null);
     }
   }, [graph]);
 
   if (!graph || !nb)
-    return <div className="szene-grund flex h-full items-center justify-center text-muted">{fehler ? `Fehler: ${fehler}` : "lädt Graph …"}</div>;
+    return <div className="scene-bg flex h-full items-center justify-center text-muted">{error ? `Error: ${error}` : "loading graph …"}</div>;
 
-  const zaehler = [0, 0, 0, 0];
-  for (let i = 0; i < n; i++) if (farben[i] !== 255 && graph.knoten.typ[i] === "aussage") zaehler[farben[i]]++;
+  const counts = [0, 0, 0, 0];
+  for (let i = 0; i < n; i++) if (colors[i] !== 255 && graph.nodes.type[i] === "claim") counts[colors[i]]++;
 
   return (
     <div className="flex h-full flex-col">
@@ -192,39 +192,36 @@ export default function App() {
         <div className="mr-1 flex items-center gap-2">
           <Logo />
           <b className="text-[15px] font-semibold tracking-tight">quipu</b>
-          <span
-            className={cn("size-1.5 rounded-full", live ? "bg-[var(--z-gruen)]" : "bg-[var(--z-grau)]")}
-            title={live ? "live verbunden" : "nicht verbunden"}
-          />
+          <span className={cn("size-1.5 rounded-full", live ? "bg-[var(--s-green)]" : "bg-[var(--s-grey)]")} title={live ? "live connection" : "not connected"} />
         </div>
-        <div className="flex flex-wrap gap-1" title="Aussagen je Zustand; klicken blendet aus/ein">
-          {FARBNAMEN.map((name, f) => (
+        <div className="flex flex-wrap gap-1" title="Claims per state; click to hide/show">
+          {COLOR_NAMES.map((name, f) => (
             <button
               key={f}
-              onClick={() => setFarbFilter((ff) => ff.map((x, k) => (k === f ? !x : x)))}
+              onClick={() => setColorFilter((ff) => ff.map((x, k) => (k === f ? !x : x)))}
               className={cn(
                 "flex h-7 items-center gap-1.5 rounded-full border bg-background px-2.5 text-xs transition-opacity hover:bg-accent",
-                !farbFilter[f] && "opacity-40 line-through",
+                !colorFilter[f] && "opacity-40 line-through",
               )}
             >
-              <span className="size-2 rounded-full" style={{ background: FARBEN[f] }} />
+              <span className="size-2 rounded-full" style={{ background: COLORS[f] }} />
               <span className="text-muted">{name}</span>
-              <span className="font-medium tabular-nums">{zaehler[f]}</span>
+              <span className="font-medium tabular-nums">{counts[f]}</span>
             </button>
           ))}
         </div>
         <div className="relative min-w-48 flex-1">
-          <Input ref={sucheRef} placeholder="Suche: Text, #n oder Hash" value={suche} onChange={(e) => setSuche(e.target.value)} />
-          {!suche && <kbd className="pointer-events-none absolute top-1.5 right-2 rounded border px-1.5 text-[11px] text-muted">/</kbd>}
-          {suche.trim() && (
+          <Input ref={searchRef} placeholder="Search: text, #n or hash" value={search} onChange={(e) => setSearch(e.target.value)} />
+          {!search && <kbd className="pointer-events-none absolute top-1.5 right-2 rounded border px-1.5 text-[11px] text-muted">/</kbd>}
+          {search.trim() && (
             <ul className="absolute z-20 mt-1.5 max-h-80 w-full overflow-y-auto rounded-lg border bg-panel py-1 text-sm shadow-xl">
-              {treffer.length === 0 && <li className="px-3 py-2 text-muted">kein Treffer</li>}
-              {treffer.slice(0, 50).map((i) => (
+              {hits.length === 0 && <li className="px-3 py-2 text-muted">no match</li>}
+              {hits.slice(0, 50).map((i) => (
                 <li key={i}>
-                  <button className="flex w-full items-start gap-2 px-3 py-1.5 text-left hover:bg-accent" onClick={() => (fokus(i), setSuche(""))}>
-                    <span className="mt-1.5 size-2 shrink-0 rounded-full" style={{ background: FARBEN[farben[i]] }} />
+                  <button className="flex w-full items-start gap-2 px-3 py-1.5 text-left hover:bg-accent" onClick={() => (focus(i), setSearch(""))}>
+                    <span className="mt-1.5 size-2 shrink-0 rounded-full" style={{ background: COLORS[colors[i]] }} />
                     <span>
-                      <span className="text-muted tabular-nums">#{graph.knoten.nr[i]}</span> {graph.knoten.text[i]}
+                      <span className="text-muted tabular-nums">#{graph.nodes.nr[i]}</span> {graph.nodes.text[i]}
                     </span>
                   </button>
                 </li>
@@ -232,56 +229,56 @@ export default function App() {
             </ul>
           )}
         </div>
-        <select className="h-8 rounded-lg border bg-panel px-2 text-sm" value={autor} onChange={(e) => setAutor(Number(e.target.value))} title="Agent">
-          <option value={-1}>alle Agenten</option>
-          {graph.autoren.map((a, i) => (
+        <select className="h-8 rounded-lg border bg-panel px-2 text-sm" value={author} onChange={(e) => setAuthor(Number(e.target.value))} title="Agent">
+          <option value={-1}>all agents</option>
+          {graph.authors.map((a, i) => (
             <option key={i} value={i}>
               {a}
             </option>
           ))}
         </select>
-        <select className="h-8 rounded-lg border bg-panel px-2 text-sm" value={gruppe} onChange={(e) => setGruppe(e.target.value as Gruppierung)} title="Gruppierung in der Ebene (3D)">
-          <option value="autor">gruppiert nach Agent</option>
-          <option value="quelle">nach Quelle</option>
-          <option value="art">nach Thema</option>
+        <select className="h-8 rounded-lg border bg-panel px-2 text-sm" value={group} onChange={(e) => setGroup(e.target.value as Grouping)} title="Grouping in the plane (3D)">
+          <option value="author">grouped by agent</option>
+          <option value="source">by source</option>
+          <option value="topic">by topic</option>
         </select>
         <div className="flex rounded-lg border bg-background p-0.5">
-          <Button variant={ansicht === "3d" ? "default" : "ghost"} size="sm" onClick={() => setAnsicht("3d")} title="3D-Überblick">
+          <Button variant={view === "3d" ? "default" : "ghost"} size="sm" onClick={() => setView("3d")} title="3D overview">
             <Box /> 3D
           </Button>
-          <Button variant={ansicht === "2d" ? "default" : "ghost"} size="sm" onClick={() => setAnsicht("2d")} title="2D: Grundlagen und Folgerungen der Auswahl">
+          <Button variant={view === "2d" ? "default" : "ghost"} size="sm" onClick={() => setView("2d")} title="2D: premises and conclusions of the selection">
             <Network /> 2D
           </Button>
         </div>
       </header>
-      {fehler && <div className="bg-[color-mix(in_srgb,var(--z-rot)_15%,transparent)] px-4 py-1 text-sm">Fehler: {fehler}</div>}
+      {error && <div className="bg-[color-mix(in_srgb,var(--s-red)_15%,transparent)] px-4 py-1 text-sm">Error: {error}</div>}
       <main className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <div className="relative min-h-0 flex-1">
-          {ansicht === "3d" ? (
-            <Szene3D
+        <div className="relative min-h-0 min-w-0 flex-1">
+          {view === "3d" ? (
+            <Scene3D
               graph={graph}
               nb={nb}
-              farben={farben}
-              sichtbar={sichtbar}
-              auswahl={auswahl}
-              hervor={hervor}
+              colors={colors}
+              visible={visible}
+              selected={selected}
+              highlight={highlight}
               hover={hoverOk}
-              fluss={fluss}
-              marken={marken}
-              puls={puls}
-              flug={flug}
-              uebersicht={uebersicht}
-              drehen={drehen}
+              flow={flow}
+              labels={labels}
+              pulse={pulse}
+              flight={flight}
+              overview={overview}
+              rotate={rotate}
               fps={FPS}
-              passung={gruppe}
-              onWaehle={waehle}
-              onFokus={fokus}
+              fitKey={group}
+              onSelect={select}
+              onFocus={focus}
               onHover={setHover}
             />
           ) : (
-            <Szene2D graph={graph} farben={farben} sichtbar={sichtbar} auswahl={auswahl} flug={flug} onWaehle={waehle} onFokus={fokus} />
+            <Scene2D graph={graph} colors={colors} visible={visible} selected={selected} flight={flight} onSelect={select} onFocus={focus} />
           )}
-          {ansicht === "3d" && (
+          {view === "3d" && (
             <>
               <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col gap-1.5 rounded-lg border bg-panel/90 px-3 py-2 text-xs text-muted shadow-sm">
                 <div className="flex items-center gap-3">
@@ -289,29 +286,29 @@ export default function App() {
                     <svg viewBox="-1 -1 2 2" className="size-2.5">
                       <circle r="1" fill="currentColor" />
                     </svg>
-                    Aussage
+                    claim
                   </span>
                   <span className="flex items-center gap-1.5">
                     <svg viewBox="-1 -1 2 2" className="size-2.5">
                       <path d="M0,-1 L1,0 L0,1 L-1,0 Z" fill="currentColor" />
                     </svg>
-                    Beleg
+                    evidence
                   </span>
-                  <span>Größe: Zahl der Folgerungen</span>
+                  <span>size: number of conclusions</span>
                 </div>
-                <div>Unten Belege, oben Folgerungen · farbige Kanten: Kaskade</div>
-                <div className="hidden sm:block">Klick wählt · Doppelklick fliegt hin · Ziehen dreht · Rad zoomt</div>
+                <div>evidence at the bottom, conclusions on top · colored edges: cascade</div>
+                <div className="hidden sm:block">click selects · double click flies there · drag rotates · wheel zooms</div>
               </div>
               <div className="absolute right-3 bottom-3 flex gap-1 rounded-lg border bg-panel/90 p-1 shadow-sm">
-                <Button variant="ghost" size="icon" title="Übersicht (Pos1)" onClick={() => setUebersicht((u) => u + 1)}>
+                <Button variant="ghost" size="icon" title="Overview (Home)" onClick={() => setOverview((u) => u + 1)}>
                   <Scan />
                 </Button>
                 <Button
-                  variant={drehen ? "default" : "ghost"}
+                  variant={rotate ? "default" : "ghost"}
                   size="icon"
-                  title={drehen ? "Rotation aus (R)" : "Rotation an (R)"}
-                  aria-pressed={drehen}
-                  onClick={() => setDrehen((d) => !d)}
+                  title={rotate ? "Rotation off (R)" : "Rotation on (R)"}
+                  aria-pressed={rotate}
+                  onClick={() => setRotate((d) => !d)}
                 >
                   <Rotate3d />
                 </Button>
@@ -319,35 +316,35 @@ export default function App() {
             </>
           )}
         </div>
-        {auswahl !== null && (
+        {selected !== null && (
           <div className="h-[45%] border-t md:h-auto md:w-[400px] md:border-t-0 md:border-l">
-            <Seitenleiste graph={graph} farben={farben} auswahl={auswahl} abspielen={abspiel !== null} onWaehle={fokus} onFokus={fokus} onSchliessen={() => setAuswahl(null)} />
+            <Sidebar graph={graph} colors={colors} selected={selected} playing={playback !== null} onSelect={focus} onFocus={focus} onClose={() => setSelected(null)} />
           </div>
         )}
       </main>
-      <Zeitleiste
+      <Timeline
         graph={graph}
-        abspiel={abspiel}
-        zeitraum={[zeitraum[0], Math.min(zeitraum[1], Math.max(graph.stand.zeilen - 1, 0))]}
-        setZeitraum={(z) => setZeitraum([z[0], z[1] >= graph.stand.zeilen - 1 ? Number.MAX_SAFE_INTEGER : z[1]])}
-        starte={starte}
-        setAbspiel={setAbspiel}
-        beende={() => setAbspielRoh(null)}
-        laedt={laedtZl}
+        playback={playback}
+        range={[range[0], Math.min(range[1], Math.max(graph.snapshot.lines - 1, 0))]}
+        setRange={(z) => setRange([z[0], z[1] >= graph.snapshot.lines - 1 ? Number.MAX_SAFE_INTEGER : z[1]])}
+        start={startPlayback}
+        setPlayback={setPlayback}
+        stop={() => setPlaybackRaw(null)}
+        loading={loadingTl}
       />
     </div>
   );
 }
 
-/** Zeichen: drei Knotenschnüre (Quipu). */
+/** Logo: three knotted cords (quipu). */
 function Logo() {
   return (
     <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
       <path d="M2 4 H18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
       <path d="M5 4 V15 M10 4 V17 M15 4 V13" stroke="var(--muted)" strokeWidth="1.2" strokeLinecap="round" />
-      <circle cx="5" cy="9" r="1.8" fill="var(--z-gruen)" />
-      <circle cx="10" cy="12" r="1.8" fill="var(--z-gelb)" />
-      <circle cx="15" cy="8" r="1.8" fill="var(--z-rot)" />
+      <circle cx="5" cy="9" r="1.8" fill="var(--s-green)" />
+      <circle cx="10" cy="12" r="1.8" fill="var(--s-amber)" />
+      <circle cx="15" cy="8" r="1.8" fill="var(--s-red)" />
     </svg>
   );
 }

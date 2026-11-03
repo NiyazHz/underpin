@@ -47,7 +47,46 @@ export interface LogEntry {
   event: { kind: string; [k: string]: unknown };
 }
 
+export interface Retraction {
+  time: string;
+  author: string;
+  reason: string;
+}
+
+/** One piece of evidence with its current status (server: serve/data.rs `evidence_info`). */
+export interface EvidenceInfo {
+  nr: number;
+  hash: string;
+  kind: "command" | "source" | "derivation";
+  label: string;
+  status: "ok" | "derived" | "unchecked" | "failed" | "expired" | "files_changed" | "retracted";
+  expiry: string;
+  expires: string | null;
+  checked: string | null;
+  last_ok: string | null;
+  value: string | null;
+  expected: string;
+  files: string | null;
+  retraction: Retraction | null;
+}
+
+/** A claim with a problem of its own below (or at) the selected claim. */
+export interface RootCause {
+  nr: number;
+  hash: string;
+  text: string;
+  color: string;
+  state: string;
+  retraction: Retraction | null;
+  /** only the evidence that is not fine */
+  evidence: EvidenceInfo[];
+}
+
 export interface NodeDetail {
+  evidence_info: EvidenceInfo[];
+  root_causes: RootCause[];
+  /** claims that depend on this node, directly or further up */
+  dependents: number;
   index: number;
   hash: string;
   nr: number;

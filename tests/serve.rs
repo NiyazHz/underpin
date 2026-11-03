@@ -1,6 +1,6 @@
 //! Acceptance v0.2a (`quipu serve`): only 127.0.0.1, Host header, no write paths, read-only, escaping, SSE, paths.
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
@@ -246,8 +246,17 @@ fn api_content_and_escaping() {
     assert_eq!(d["text"], EVIL);
     assert_eq!(d["premises"].as_array().unwrap().len(), 1);
     assert_eq!(d["color"], "green");
+    // Structured explanation for the sidebar
+    assert_eq!(d["evidence_info"][0]["status"], "derived");
+    assert_eq!(d["root_causes"], json!([]), "green: no causes");
+    assert_eq!(d["dependents"], 0);
+    let fact = json(&s, "/api/node?id=%231");
+    assert_eq!(fact["evidence_info"][0]["status"], "ok");
+    assert_eq!(fact["evidence_info"][0]["kind"], "command");
+    assert_eq!(fact["dependents"], 1);
     let st = json(&s, "/api/node?id=%235");
     assert_eq!(st["color"], "red");
+    assert_eq!(st["root_causes"][0]["retraction"]["reason"], "wrong");
     assert_eq!(get(&s, "/api/node?id=%2399").0, 404);
     assert_eq!(get(&s, "/api/graph?group=%3Cx%3E").0, 400);
     let f = json(&s, "/api/focus?id=%231&depth=2");

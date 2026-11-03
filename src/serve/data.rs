@@ -4,7 +4,7 @@
 use crate::eval::{self, Color, Red, State};
 use crate::expiry::Expiry;
 use crate::model::{Event, Hash, Object, Payload};
-use crate::ops::{concerns, reasons, text_of, why_json};
+use crate::ops::{concerns, evidence_of, last_check, reasons, retraction_of, text_of, why_json};
 use crate::store::Ledger;
 use crate::time;
 use serde_json::{Value, json};
@@ -351,7 +351,21 @@ pub fn node_json(b: &Ledger, m: &Model, i: usize, now: i64) -> Value {
         };
         (f, desc.to_string(), g, Value::Null)
     };
+    // Structured explanation for the sidebar (the UI phrases it; `reasons` stays for the CLI wording)
+    let last = eval::last_checks(b);
+    let (own_evidence, root_causes) = if m.kind[i] == "claim" {
+        let ev: Vec<Value> = evidence_of(b, h)
+            .into_iter()
+            .map(|x| evidence_info(b, &e, &last, &vf, x))
+            .collect();
+        (ev, root_causes(b, &z, &e, &last, &vf, h))
+    } else {
+        (vec![evidence_info(b, &e, &last, &vf, h)], vec![])
+    };
     json!({
+        "evidence_info": own_evidence,
+        "root_causes": root_causes,
+        "dependents": dependents(m, i),
         "index": i,
         "hash": h,
         "nr": m.nr[i],
@@ -368,6 +382,169 @@ pub fn node_json(b: &Ledger, m: &Model, i: usize, now: i64) -> Value {
         "author": m.author[i],
         "history": history,
     })
+}
+
+/// Number of claims that depend on node `i`, directly or further up.
+fn dependents(m: &Model, i: usize) -> usize {
+    let mut up: HashMap<u32, Vec<u32>> = HashMap::new();
+    for &(a, c) in &m.edges {
+        up.entry(a).or_default().push(c);
+    }
+    let mut seen = HashSet::new();
+    let mut open = vec![i as u32];
+    while let Some(x) = open.pop() {
+        for &c in up.get(&x).into_iter().flatten() {
+            if seen.insert(c) {
+                open.push(c);
+            }
+        }
+    }
+    seen.iter()
+        .filter(|&&c| m.kind[c as usize] == "claim")
+        .count()
+}
+
+/// One piece of evidence with its current status in a single record:
+/// `ok`, `derived`, `unchecked`, `failed`, `expired`, `files_changed` or `retracted`.
+fn evidence_info(
+    b: &Ledger,
+    e: &eval::Input,
+    last: &HashMap<Hash, (usize, bool)>,
+    vf: &Expiry,
+    ev: &Hash,
+) -> Value {
+    let Some(Object::Evidence {
+        payload, expiry, ..
+    }) = b.objects.get(ev)
+    else {
+        return Value::Null;
+    };
+    let (kind, label, expected) = match payload {
+        Payload::Command {
+            argv,
+            expected_exit,
+            output,
+            ..
+        } => (
+            "command",
+            argv.join(" "),
+            match output {
+                Some(o) => format!("exit {expected_exit} and {o}"),
+                None => format!("exit {expected_exit}"),
+            },
+        ),
+        Payload::Source { url, expected, .. } => ("source", url.clone(), expected.clone()),
+        Payload::Derivation { rule } => ("derivation", rule.clone(), String::new()),
+    };
+    let checked = last_check(b, ev, false);
+    let ok = last_check(b, ev, true);
+    let value = checked.and_then(|z| match &z.event {
+        Event::Check { value, .. } => value.clone(),
+        _ => None,
+    });
+    let expired = e.expired.contains(ev);
+    let status = if e.retracted.contains(ev) {
+        "retracted"
+    } else if e.failed.contains(ev) {
+        "failed"
+    } else if expired && expiry == "files" {
+        "files_changed"
+    } else if expired {
+        "expired"
+    } else if kind == "derivation" && !last.contains_key(ev) {
+        "derived"
+    } else if last.contains_key(ev) {
+        "ok"
+    } else {
+        "unchecked"
+    };
+    let since = ok
+        .or_else(|| b.entries.iter().find(|z| concerns(z, ev)))
+        .and_then(|z| time::parse(&z.time));
+    let expires = since.and_then(|t| ends_at(expiry, t)).map(time::format);
+    let retraction = retraction_of(b, ev).map(|z| match &z.event {
+        Event::Retract { reason, .. } => {
+            json!({ "time": z.time, "author": z.author, "reason": reason })
+        }
+        _ => Value::Null,
+    });
+    json!({
+        "nr": b.number(ev),
+        "hash": ev,
+        "kind": kind,
+        "label": label,
+        "status": status,
+        "expiry": expiry,
+        "expires": expires,
+        "checked": checked.map(|z| &z.time),
+        "last_ok": ok.map(|z| &z.time),
+        "value": value,
+        "expected": expected,
+        // Only the list of changed files ("… on <time>: a.txt, b.txt")
+        "files": if status == "files_changed" {
+            vf.reason(ev).and_then(|r| r.split_once("Z: ").map(|x| x.1.to_string()))
+        } else {
+            None
+        },
+        "retraction": retraction,
+    })
+}
+
+/// The actual triggers below a claim: itself and the premises (transitively) that have a problem of their own
+/// (retracted, refuted, stale, unsupported), not only because of their premises. Order: depth first, as in `why`.
+fn root_causes(
+    b: &Ledger,
+    z: &HashMap<Hash, State>,
+    e: &eval::Input,
+    last: &HashMap<Hash, (usize, bool)>,
+    vf: &Expiry,
+    h: &Hash,
+) -> Vec<Value> {
+    let mut out = vec![];
+    let mut seen = HashSet::new();
+    let mut open = vec![h.clone()];
+    while let Some(x) = open.pop() {
+        if !seen.insert(x.clone()) {
+            continue;
+        }
+        let Some(zs) = z.get(&x) else { continue };
+        if zs.red.is_some() || zs.stale || zs.unsupported {
+            let retraction = (zs.red == Some(Red::Retracted))
+                .then(|| retraction_of(b, &x))
+                .flatten()
+                .map(|r| match &r.event {
+                    Event::Retract { reason, .. } => {
+                        json!({ "time": r.time, "author": r.author, "reason": reason })
+                    }
+                    _ => Value::Null,
+                });
+            let evidence: Vec<Value> = evidence_of(b, &x)
+                .into_iter()
+                .map(|ev| evidence_info(b, e, last, vf, ev))
+                .filter(|v| !matches!(v["status"].as_str(), Some("ok" | "derived")))
+                .collect();
+            out.push(json!({
+                "nr": b.number(&x),
+                "hash": x,
+                "text": text_of(b, &x),
+                "color": zs.color(),
+                "state": zs.describe(),
+                "retraction": retraction,
+                "evidence": evidence,
+            }));
+            if zs.red == Some(Red::Retracted) {
+                continue; // a retracted claim is the cause; what lies below it no longer matters here
+            }
+        }
+        if let Some(Object::Claim { depends_on, .. }) = b.objects.get(&x) {
+            for g in depends_on.iter().rev() {
+                if z.get(g).is_some_and(State::problem) {
+                    open.push(g.clone());
+                }
+            }
+        }
+    }
+    out
 }
 
 const MAX_STEPS: usize = 1500;

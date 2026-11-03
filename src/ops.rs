@@ -915,7 +915,7 @@ pub(crate) fn why_json(b: &Ledger, z: &HashMap<Hash, State>, vf: &Expiry, h: &Ha
     why_node(b, z, vf, h, 0, &mut HashSet::new(), &mut vec![])
 }
 
-fn evidence_of<'a>(b: &'a Ledger, a: &str) -> Vec<&'a Hash> {
+pub(crate) fn evidence_of<'a>(b: &'a Ledger, a: &str) -> Vec<&'a Hash> {
     let mut v: Vec<&Hash> = b
         .objects
         .iter()
@@ -926,13 +926,13 @@ fn evidence_of<'a>(b: &'a Ledger, a: &str) -> Vec<&'a Hash> {
     v
 }
 
-fn last_check<'a>(b: &'a Ledger, h: &str, only_ok: bool) -> Option<&'a Entry> {
+pub(crate) fn last_check<'a>(b: &'a Ledger, h: &str, only_ok: bool) -> Option<&'a Entry> {
     b.entries.iter().rev().find(|z| {
         matches!(&z.event, Event::Check { evidence, ok, .. } if evidence == h && (!only_ok || *ok))
     })
 }
 
-fn retraction_of<'a>(b: &'a Ledger, h: &str) -> Option<&'a Entry> {
+pub(crate) fn retraction_of<'a>(b: &'a Ledger, h: &str) -> Option<&'a Entry> {
     b.entries
         .iter()
         .find(|z| matches!(&z.event, Event::Retract { object, .. } if object == h))

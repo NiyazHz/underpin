@@ -194,7 +194,11 @@ Every command accepts `--json`. Exit codes: 0 ok, 1 error, 2 rejected, 3 `audit 
   overview, `R` toggles a slow rotation. Respects `prefers-reduced-motion`. Node style: `?style=matte|satin|flat` (default satin).
 - **2D view:** premises and conclusions around a center as layered cards; the why path of the selection flows. Double click or the
   focus button re-centers, `Back`/Backspace goes back.
-- **Sidebar:** state, reasons, why tree, evidence, premises, conclusions, history and the raw object.
+- **Sidebar:** a one-sentence summary in plain words with the next command to run (e.g. "At risk: 6 sources further down
+  have not been re-checked for 10 months", `quipu audit --stale`); the root causes, i.e. the claims further down that actually
+  triggered the state, with the full propagation path folded away; what the claim rests on (premises and evidence, one line
+  each); how many claims depend on it; history and raw object (folded). Times are relative ("4 hours ago", exact time on hover),
+  measured against the server's clock, which is the replay time with `--now`.
 - **Timeline:** plays the log from the start; color changes travel up as a wave, so you see a retraction cascade.
 - **Live:** updates by itself when an agent records something (server-sent events).
 - **Empty ledger:** instead of an empty scene it says that there are no claims yet, how many commands the hook observed (a count

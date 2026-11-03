@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { neighbors, surroundings, whyEdges } from "./neighbors";
+import { authorName } from "./words";
 
 const PARAM = new URLSearchParams(location.search);
 const FPS = PARAM.has("fps");
@@ -229,18 +230,23 @@ export default function App() {
             </ul>
           )}
         </div>
-        <select className="h-8 rounded-lg border bg-panel px-2 text-sm" value={author} onChange={(e) => setAuthor(Number(e.target.value))} title="Agent">
-          <option value={-1}>all agents</option>
+        <select className="h-8 rounded-lg border bg-panel px-2 text-sm" value={author} onChange={(e) => setAuthor(Number(e.target.value))} title="Show only what this author recorded">
+          <option value={-1}>Author: all</option>
           {graph.authors.map((a, i) => (
             <option key={i} value={i}>
-              {a}
+              Author: {authorName(a)}
             </option>
           ))}
         </select>
-        <select className="h-8 rounded-lg border bg-panel px-2 text-sm" value={group} onChange={(e) => setGroup(e.target.value as Grouping)} title="Grouping in the plane (3D)">
-          <option value="author">grouped by agent</option>
-          <option value="source">by source</option>
-          <option value="topic">by topic</option>
+        <select
+          className="h-8 rounded-lg border bg-panel px-2 text-sm"
+          value={group}
+          onChange={(e) => setGroup(e.target.value as Grouping)}
+          title="Layout of the 3D ground plane; height = dependency depth"
+        >
+          <option value="author">Arrange by: author</option>
+          <option value="source">Arrange by: source</option>
+          <option value="topic">Arrange by: topic</option>
         </select>
         <div className="flex rounded-lg border bg-background p-0.5">
           <Button variant={view === "3d" ? "default" : "ghost"} size="sm" onClick={() => setView("3d")} title="3D overview">

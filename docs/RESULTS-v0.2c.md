@@ -1,10 +1,10 @@
 # quipu v0.2c – Visualization reworked (round 1)
 
 As of 2026-10-26. Commissioned by the author: no permanent rotation, a calm camera, more modern and nicer in 3D and 2D,
-keep the performance with 10,000 nodes, CSP as before. Images: `docs/images/v02c-*.png` (demo 1, 1,002 nodes).
+keep the performance with 10,000 nodes, CSP as before. The screenshots of rounds 1 and 2 (demo 1, 1,002 nodes, German UI of the time) were removed for v0.2.0; they are in the git history.
 
 > Translated from German for v0.2.0; numbers unchanged. Script names and URL parameters are the current ones
-> (`web/measure/motion.mjs`, `?style=matte|satin|flat`). The screenshots from rounds 1 and 2 show the German UI of that time.
+> (`web/measure/motion.mjs`, `?style=matte|satin|flat`).
 
 ## What changed
 
@@ -87,7 +87,7 @@ the hover in 3D flickers, a click in 2D re-centers immediately, the 2D grid is c
     - **matte:** soft light, bright edge;
     - **satin:** slight gloss and a clearer Fresnel edge (default; confirmed by the author for v0.2.0);
     - **flat:** surface with a slight gradient, softer edges at the back as depth of field.
-  - Images: `docs/images/v02c-r2-styles-*.png`.
+  - Comparison images: in the git history (removed for v0.2.0).
 - **Hover in 3D without flicker:**
   - **Cause:** on hover the rest was dimmed and *shrunk*. This changed the hit area under the pointer, and the hover target jumped back and forth.
   - **Emphasize instead of dim:**
@@ -154,6 +154,6 @@ the hover in 3D flickers, a click in 2D re-centers immediately, the 2D grid is c
 # v0.2.0 (2026-11-03)
 
 - UI translated to English; screenshots in the README are new.
-- Fixed: in 3D the sidebar was pushed out of view after a selection (the scene container lacked `min-width: 0`). The bug is visible
-  in the round 1 and 2 screenshots of the selection.
+- Fixed: in 3D the sidebar was pushed out of view after a selection (the scene container lacked `min-width: 0`). The bug was visible
+  in the round 1 and 2 screenshots of the selection (git history).
 - Re-checked with the English UI on a synthetic ledger: `motion.mjs`, `twod.mjs` and `views.mjs` all pass without console errors.

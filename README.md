@@ -1,5 +1,8 @@
 # quipu
 
+[![CI](https://github.com/NiyazHz/quipu/actions/workflows/ci.yml/badge.svg)](https://github.com/NiyazHz/quipu/actions/workflows/ci.yml)
+**Status: experimental, v0.2.** Data format and CLI may still change.
+
 **A ledger for claims.** quipu records what a claim rests on (commands, sources, other claims), re-checks that evidence
 when it goes stale, and tells you which conclusions are shaky when a premise breaks. It is built for AI coding agents and the
 people who work with them, and it plugs into Claude Code via MCP and hooks.
@@ -9,24 +12,41 @@ people who work with them, and it plugs into Claude Code via MCP and hooks.
 *Left: demo 1, 80 GitHub repos, 381 facts and 120 conclusions after 12 weeks of replayed history. Right: why a "ready to ship" claim
 turned amber after a code change: the price tests and a discount check failed underneath it.*
 
-## Quickstart (30 seconds)
+## Quickstart
 
-Needs Rust (stable). The web UI is prebuilt and embedded; Node is not needed.
+Needs Rust (stable, 1.89 or newer). The web UI is prebuilt and embedded; Node is not needed. Building takes a few minutes.
 
 ```sh
 cargo install --git https://github.com/NiyazHz/quipu    # or: cargo install --path . in a clone
 ```
 
+A small project: `discount.txt` holds a discount, and `check.sh` passes as long as it is at most 30.
+
 ```console
+$ mkdir quipu-demo && cd quipu-demo
+$ echo 30 > discount.txt
+$ printf '#!/bin/sh\n[ "$(cat discount.txt)" -le 30 ]\n' > check.sh
+$ chmod +x check.sh
 $ quipu init
+ledger created: …/quipu-demo/.quipu
 $ quipu claim 'The discount is capped at 30 %'
+#1
+#1    grey  0a13ff57  [unsupported]  The discount is capped at 30 %
 $ quipu run '#1' --files discount.txt -- ./check.sh
 evidence #2 dae298ac: check passed
+#1    green 0a13ff57  [verified]  The discount is capped at 30 %
 $ quipu claim 'ripgrep is released under the Unlicense'
+#3
+#3    grey  b32cbb6d  [unsupported]  ripgrep is released under the Unlicense
 $ quipu cite '#3' https://api.github.com/repos/BurntSushi/ripgrep --json-path .license.spdx_id --expiry ttl:30d
 evidence #4 be253513: check passed
+#3    green b32cbb6d  [verified]  ripgrep is released under the Unlicense
 $ quipu claim 'Release 1.2 can ship' --on '#1,#3'
+#5
+#5    grey  15e2a66c  [unsupported]  Release 1.2 can ship
 $ quipu derive '#5' --rule 'discount cap tested, dependency license checked'
+evidence #6 c06d1bc4: derivation, no check of its own
+#5    green 15e2a66c  [verified]  Release 1.2 can ship
 $ quipu status
 #1    green 0a13ff57  [verified]  The discount is capped at 30 %
 #3    green b32cbb6d  [verified]  ripgrep is released under the Unlicense
@@ -42,15 +62,20 @@ $ quipu status
 #3    green b32cbb6d  [verified]  ripgrep is released under the Unlicense
 #5    amber 15e2a66c  [at-risk]  Release 1.2 can ship
 $ quipu audit --yes
-evidence #2 dae298ac: FAIL: exit 1  (files changed since last successful check …: discount.txt)
+1 evidence considered, 1 checked, 1 failed.
+evidence #2 dae298ac: FAIL: exit 1  (files changed since last successful check on 2026-11-03T15:04:51Z: discount.txt)
+State changes (1):
 #1    red   0a13ff57  [refuted]  The discount is capped at 30 %
 $ quipu why '#5'
 #5    amber 15e2a66c  [at-risk]  Release 1.2 can ship
   - evidence #6 (derivation: discount cap tested, dependency license checked): follows from the premises (no check of its own)
   depends on:
     #1    red   0a13ff57  [refuted]  The discount is capped at 30 %
-      - evidence #2 (command: ./check.sh): check on … FAILED, value 1, expected exit 0
+      - evidence #2 (command: ./check.sh): check on 2026-11-03T15:04:52Z FAILED, value 1, expected exit 0
+      - evidence #2 stale: files changed since last successful check on 2026-11-03T15:04:51Z: discount.txt
 ```
+
+The hashes are deterministic, the timestamps will be yours. The `cite` step needs network access (GitHub API).
 
 `quipu serve` opens the read-only web UI at `http://127.0.0.1:7878`. `quipu graph --html -o graph.html` writes a self-contained graph file.
 
@@ -102,9 +127,10 @@ Storage is plain text and git-friendly: `.quipu/objects/<blake3>.json` (immutabl
 quipu promises **traceability, not truth**. Green means "backed and re-checkable". That is not modesty, it is what we measured
 before writing any code:
 
-- **Phase 1b** (`phase1b/`): 10 models × 500 SWE-bench Verified tasks, all with the same agent scaffold. 22.9 % of the submissions
-  that claimed success were wrong. A ledger flag "evidence not fresh" would have caught only **25 %** of the wrong submissions:
-  three quarters of them had a fresh, green check run right before they were submitted.
+- **Phase 1b** (`phase1b/`): 10 models × 500 SWE-bench Verified tasks, all with the same agent scaffold. Of the 4,924 submissions,
+  1,410 (28.6 %) were wrong; of the 952 submissions whose agent explicitly claimed success, 22.9 % were wrong. A ledger flag
+  "evidence not fresh" would have caught only **about a quarter (26 %)** of all 1,410 wrong submissions (25 % before the
+  correction of the test-run detection): about three quarters of them had a fresh, green check run right before they were submitted.
 - **Phase 1c** (`phase1c/`): whether that last check was the agent's own repro or the project's tests predicts almost nothing once you
   know the model and the task difficulty (Brier gain +0.0001; difficulty alone: 0.204 → 0.084). Null finding, preregistered.
 
@@ -125,7 +151,7 @@ by test runs captured by the hook. Then the code was changed three times, each o
 
 | Change | flagged | still flagged after `audit` | missed |
 |---|---|---|---|
-| Break (discount limit 30 → 50 %) | 9 of 10 | 5, all rightly | 0 |
+| Break (discount limit 30 → 50 %) | 9 of 10 | 5, all rightly | 0 (but 1 false claim turned green again, see below) |
 | Comment only | 3 | 0 | 0 |
 | Refactoring | 3 | 0 | 0 |
 
@@ -172,14 +198,25 @@ To try it with many nodes: `cargo run --release --example synth_ledger -- /tmp/s
 
 ## Security model
 
+quipu assumes that the agent and the project are not adversarial. It keeps honest agents from running things by accident and makes
+changes traceable; it is not a sandbox.
+
 - **Nothing runs without consent.** `audit` runs a command only if it is on the allowlist `.quipu/allow` (exact argv or prefix
-  ending in `*`) or after you confirm it. `--yes` only covers evidence recorded via the CLI. `audit --dry-run` shows what would run.
-- **Agents cannot run commands through quipu.** The MCP server has no tool that executes anything. Evidence recorded via MCP or the
-  hook is only re-run if its command is on the allowlist, which only you edit. The git hook and `watch` use `--allowed-only` and never ask.
+  ending in `*`) or after you confirm it. `audit --dry-run` shows what would run.
+- **The allowlist is an ordinary project file.** Anyone who can write to the project can extend it: an agent with file or Bash
+  access, or the author of a repository you cloned. Treat `.quipu/allow` like a Makefile and review it, especially in cloned repos.
+- **`--yes` is per channel, not per author.** It confirms all evidence recorded via the CLI, including `quipu run` calls that an
+  agent made through Bash.
+- **The MCP server executes nothing.** None of its tools runs a command. Evidence recorded via MCP or the hook is only re-run from the
+  allowlist. The git hook and `watch` use `--allowed-only` and never ask.
+- **Observations can be forged.** `quipu hook` trusts its input: anyone who pipes made-up JSON into it creates an observation
+  (exit code, output hash). Such a call is itself a Bash command and shows up in the log as an observation of its own.
 - **`serve` is read-only and local:** binds to 127.0.0.1 only, accepts only GET/HEAD, checks the Host header against DNS rebinding,
   sends a strict CSP without inline scripts, renders user text only as text, runs no commands and fetches nothing.
   Other users **on the same machine** can still read the port; there is no access token.
-- **Sources** are fetched over http/https only, with a timeout and a 5 MB limit.
+- **Sources** are fetched over http/https only, with a timeout and a 5 MB limit. `cite` via MCP refuses literal local and
+  link-local addresses (`localhost`, `127.0.0.0/8`, `169.254.0.0/16`, `[::1]`, `fe80::/10`); it does not catch DNS names that
+  resolve to them, nor other private networks. `audit` re-fetches every recorded source, whichever channel recorded it.
 - **Output cache is opt-in.** For `attach --output-contains/--output-regex` the hook must keep command outputs, which can contain
   secrets. That only happens after `init --claude --keep-outputs`; outputs are stored unencrypted in `.quipu/cache/outputs/`
   (mode 600, directories 700, `.gitignore`d), at most 64 KiB each and the last 200. Only output matching reads them, never
@@ -261,4 +298,5 @@ experiments and drafted the reports under the author's review.
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.
-The embedded Cytoscape.js 3.30.2 is MIT-licensed, see `vendor/cytoscape/`.
+The web UI bundles third-party JavaScript packages (React, three.js, Radix UI, lucide and others) under their own licenses, listed
+in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The embedded Cytoscape.js 3.30.2 is MIT-licensed, see `vendor/cytoscape/`.

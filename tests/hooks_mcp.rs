@@ -227,6 +227,23 @@ fn mcp_modern_discover_and_tools() {
 }
 
 #[test]
+fn mcp_cite_refuses_local_addresses() {
+    let d = ledger();
+    j(d.path(), &["claim", "x"]);
+    let r = mcp(
+        d.path(),
+        &[
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "_meta": meta(), "name": "cite", "arguments": { "claim": "#1", "url": "http://127.0.0.1:9/", "quote": "x" } } }),
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "_meta": meta(), "name": "cite", "arguments": { "claim": "#1", "url": "http://169.254.169.254/latest", "quote": "x" } } }),
+        ],
+    );
+    for x in &r {
+        assert_eq!(x["result"]["isError"], true, "{x}");
+        assert!(x.to_string().contains("local or link-local"), "{x}");
+    }
+}
+
+#[test]
 fn mcp_legacy_initialize() {
     let d = ledger();
     let r = mcp(

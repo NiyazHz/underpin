@@ -295,6 +295,40 @@ impl Fetch {
     }
 }
 
+/// Whether the URL's host is a loopback, link-local or unspecified address, `localhost`, or an unusual numeric form
+/// (such as `127.1` or `2130706433`) that resolvers may map to one. Literal hosts only: a DNS name that resolves to a
+/// local address is not detected.
+pub fn local_host(url: &str) -> bool {
+    use std::net::{IpAddr, Ipv4Addr};
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    let host = match host.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or(""),
+        None => host.split(':').next().unwrap_or(""),
+    }
+    .trim_end_matches('.')
+    .to_ascii_lowercase();
+    let v4 = |a: Ipv4Addr| a.is_loopback() || a.is_link_local() || a.is_unspecified();
+    match host.parse::<IpAddr>() {
+        Ok(IpAddr::V4(a)) => v4(a),
+        Ok(IpAddr::V6(a)) => {
+            a.is_loopback()
+                || a.is_unspecified()
+                || (a.segments()[0] & 0xffc0) == 0xfe80
+                || a.to_ipv4_mapped().is_some_and(v4)
+        }
+        Err(_) => {
+            host == "localhost"
+                || host.ends_with(".localhost")
+                || host
+                    .chars()
+                    .all(|c| c.is_ascii_hexdigit() || c == '.' || c == 'x')
+                    && host.chars().any(|c| c.is_ascii_digit())
+        }
+    }
+}
+
 pub fn fetch(url: &str) -> Result<Vec<u8>> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return err(format!("only http/https allowed: {url}"));
@@ -465,5 +499,34 @@ mod tests {
             Some("Hello world")
         );
         assert_eq!(extract(&z, b"Hello earth").unwrap(), None);
+    }
+
+    #[test]
+    fn local_hosts() {
+        for u in [
+            "http://localhost:8080/x",
+            "http://LOCALHOST./",
+            "http://a.localhost/",
+            "http://127.0.0.1/",
+            "https://user@127.0.0.2:9/",
+            "http://169.254.169.254/latest/meta-data",
+            "http://[::1]:7878/",
+            "http://[fe80::1]/",
+            "http://[::ffff:127.0.0.1]/",
+            "http://0.0.0.0/",
+            "http://127.1/",
+            "http://2130706433/",
+            "http://0x7f000001/",
+        ] {
+            assert!(local_host(u), "{u}");
+        }
+        for u in [
+            "https://api.github.com/repos/o/r",
+            "https://example.org:8443/a",
+            "http://192.0.2.1/",
+            "https://deadbeef.example/",
+        ] {
+            assert!(!local_host(u), "{u}");
+        }
     }
 }

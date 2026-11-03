@@ -16,7 +16,7 @@ As of 2026-10-25. Spec and deviations: `docs/SPEC-v0.2b.md`. Demo: `demo2b/RESUL
 
 ## Tests
 
-- **`tests/v02b.rs`: 15 tests, green.**
+- **`tests/speak_up.rs` (then `tests/v02b.rs`): 15 tests, green.**
   - **SessionStart:**
     - exactly red (refuted), stale, at-risk;
     - without grey and retracted;
@@ -47,7 +47,7 @@ As of 2026-10-25. Spec and deviations: `docs/SPEC-v0.2b.md`. Demo: `demo2b/RESUL
     - `--absolute` registers the path of the binary;
     - rejected: root = `HOME`, root inside `~/.claude`, `.claude` = `CLAUDE_CONFIG_DIR`, `.claude` as a link to the global configuration, and invalid JSON;
     - afterwards the global `settings.json` is byte-identical every time.
-- **Earlier tests** (cli, m2, m3, m4, oracle, serve, unit): all green. Clippy without warnings.
+- **Earlier tests** (today `ledger_core`, `expiry_audit`, `hooks_mcp`, `graph_export`, `oracle`, `serve`, unit): all green. Clippy without warnings.
 - **No new crate:** `regex-automata 0.4.18` was already in the tree via `globset`. `Cargo.lock` has only one more line.
 
 ## Unchecked

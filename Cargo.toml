@@ -4,6 +4,7 @@ description = "Git for knowledge: an append-only ledger of claims, evidence and 
 license = "MIT OR Apache-2.0"
 version = "0.2.0"
 edition = "2024"
+rust-version = "1.89"
 repository = "https://github.com/NiyazHz/quipu"
 readme = "README.md"
 keywords = ["provenance", "claims", "mcp", "ai-agents", "knowledge"]

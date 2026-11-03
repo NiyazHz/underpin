@@ -34,6 +34,8 @@ First public release.
 - Output matching for command evidence (`--output-contains`, `--output-regex`, `--output-same`), with an opt-in output cache.
 - `init --claude`: merges the project-local `.mcp.json` and `.claude/settings.json`; never touches the global configuration.
 - Demo 2 (coding session) and demo 2b (scripted, no agent) with results.
+- `cite` via MCP refuses literal local and link-local addresses.
+- `THIRD-PARTY-NOTICES.md` for the JavaScript packages bundled into the web UI; `rust-version = "1.89"` in Cargo.toml.
 
 ### Fixed
 - `audit` now also re-checks failed file evidence whose files changed since the failure (a repair went unnoticed before).

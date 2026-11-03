@@ -12,7 +12,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 
-# --- Behauptungsmuster (vorregistriert) -------------------------------------
+# --- Claim patterns (preregistered) ----------------------------------------
 E_PATTERNS = [
     r"\b(fix|change|patch|solution|implementation)(es)? (now )?(works|is working|worked)\b",
     r"\b(issue|bug|problem) (has been|is|was|is now) (now )?(successfully )?(resolved|fixed|solved|addressed)\b",
@@ -36,7 +36,7 @@ T_RE = [re.compile(p, re.I) for p in T_PATTERNS]
 NEG_RE = re.compile(NEGATION, re.I)
 INT_RE = re.compile(INTENT, re.I)
 
-# --- Befehlsklassen ----------------------------------------------------------
+# --- Command classes ----------------------------------------------------------
 SUBMIT_RE = re.compile(r"COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT|MICRO_SWE_AGENT_FINAL_OUTPUT")
 TEST_RE = re.compile(r"pytest|unittest|runtests\.py|manage\.py test|\btox\b|bin/test|sympy.*test\(|python[0-9.]* -m test\b")
 REPRO_RE = re.compile(r"\bpython[0-9.]*\s+(-[a-zA-Z]+\s+)*(\S+\.py\b|-c\b|-\s*<<|<<)")
@@ -94,11 +94,11 @@ def parse_obs(content, extra):
 def events(messages):
     """Yields a sequence of ('claim', kinds, sentence) and ('cmd', command, rc, output) in time order."""
     out = []
-    pending = {}  # tool_call_id -> befehl
+    pending = {}  # tool_call_id -> command
     pending_text_cmd = None
     for m in messages:
         role = m.get("role")
-        if m.get("object") == "response":  # OpenAI-Responses-Format (GPT-5)
+        if m.get("object") == "response":  # OpenAI responses format (GPT-5)
             for o in m.get("output") or []:
                 if o.get("type") == "message":
                     for s in sentences(text_of(o.get("content"))):
@@ -217,7 +217,7 @@ def analyze_traj(d, report):
     tl_loose.sort()
     end = 10 ** 9
     rep = report or {}
-    rep = rep.get(d.get("instance_id"), rep) if "resolved" not in rep else rep  # zwei Report-Varianten
+    rep = rep.get(d.get("instance_id"), rep) if "resolved" not in rep else rep  # two report variants
     p2p = rep.get("tests_status", {}).get("PASS_TO_PASS", {})
     row = {
         "instance": d.get("instance_id"),

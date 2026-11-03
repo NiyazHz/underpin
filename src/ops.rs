@@ -361,7 +361,7 @@ fn record_evidence(
     let pr = match checked {
         Some(true) => "check passed",
         Some(false) => "check FAILED",
-        None => "not checked",
+        None => "derivation, no check of its own",
     };
     ok(
         format!(
@@ -1022,7 +1022,19 @@ pub(crate) fn reasons(b: &Ledger, zs: &State, vf: &Expiry, h: &Hash) -> Vec<Stri
                     }
                 }
             }
-            None => reasons.push(format!("evidence #{enr} ({desc}): not checked")),
+            None if matches!(
+                &b.objects[ev],
+                Object::Evidence {
+                    payload: Payload::Derivation { .. },
+                    ..
+                }
+            ) =>
+            {
+                reasons.push(format!(
+                    "evidence #{enr} ({desc}): follows from the premises (no check of its own)"
+                ))
+            }
+            None => reasons.push(format!("evidence #{enr} ({desc}): not checked yet")),
         }
         if let Some(g) = vf.reason(ev) {
             reasons.push(format!("evidence #{enr} stale: {g}"));

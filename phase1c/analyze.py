@@ -50,7 +50,7 @@ TESTFILE_RE = re.compile(r"(^|/)(tests?|testing)(/|$)|(^|/)(unit)?test_|_tests?\
 
 def targets(cmd):
     out = []
-    if "runtests.py" in cmd:  # Django-Labels wie sessions_tests oder queries (Abweichung, nach Stichprobe)
+    if "runtests.py" in cmd:  # Django labels such as sessions_tests or queries (deviation, after the sample check)
         after = cmd.split("runtests.py", 1)[1]
         out += [t for t in TOKEN_SPLIT.split(after) if t and not t.startswith("-") and re.fullmatch(r"[A-Za-z_][\w.]*", t)]
     for t in TOKEN_SPLIT.split(cmd):
@@ -66,7 +66,7 @@ def targets(cmd):
 def relevance_tokens(files):
     toks = set()
     for f in files:
-        if TESTFILE_RE.search(f):  # vorher "test" in f: schloss alle src/_pytest/-Dateien aus
+        if TESTFILE_RE.search(f):  # formerly "test" in f: excluded all src/_pytest/ files
             continue
         parts = pathlib.PurePath(f).parts
         for t in [pathlib.PurePath(f).stem, *parts[1:-1]]:

@@ -1,50 +1,53 @@
-# Demo 1 Rückspiel: Ergebnis
+# Demo 1 replay: results
 
-Stand 24.10.2026. Vorregistriert in `docs/VORGABEN-v0.1.md` §5 und `demo1/VORGABEN.md`. Tabellen: `ergebnis_rueckspiel.md`.
-80 Repos, 381 Basisfakten, 120 Folgerungen (Agent A: Sonnet 5.5), Wahrheit über Prädikate (Agent B: Opus 5.5).
-Alle 120 Folgerungen sind zu t0 laut Prädikat wahr. **Gewertet: 82.** 38 lesen einen im Rückspiel nicht rekonstruierbaren Fakt
-(Sterne, archiviert, 5 Lizenzen, 2 Releases) und werden nicht gewertet.
+As of 2026-10-24. Preregistered in `docs/SPEC-v0.1.md` §5 and `demo1/PREREGISTRATION.md`. Tables: `replay_results.md`.
+80 repos, 381 base facts, 120 conclusions (agent A: Sonnet 5.5), truth via predicates (agent B: Opus 5.5).
+All 120 conclusions are true at t0 according to their predicate. **Scored: 82.** 38 read a fact that cannot be reconstructed in the replay
+(stars, archived, 5 licenses, 2 releases) and are not scored.
 
-## Bewertung am Hauptzeitpunkt (t0 + 56 Tage = 25.09.2026): **Teilerfolg**
+> Translated from German for v0.2.0; numbers unchanged. The tables were regenerated with the v0.2.0 binary and are identical
+> (see the note at the end of `PREREGISTRATION.md`).
 
-| Stufe (in Reihenfolge) | Bedingung | Wert | |
+## Scoring at the main timepoint (t0 + 56 days = 2026-09-25): **partial success**
+
+| Level (in order) | Condition | Value | |
 |---|---|---|---|
-| 1 nicht auswertbar | < 10 gekippt | 20 gekippt | nein |
-| 2 Misserfolg | Wilson-Untergrenze K2 < 0,70 oder K2 < 0,85 | K2 = 20/20 = 1,00 [0,84–1,00] | nein |
-| 3 **Teilerfolg** | K2 ≥ 0,85, aber Fehlalarme V2 > 0,5 × V1b | 40 > 0,5 × 62 = 31 | **ja** |
+| 1 not evaluable | < 10 flipped | 20 flipped | no |
+| 2 failure | Wilson lower bound K2 < 0.70 or K2 < 0.85 | K2 = 20/20 = 1.00 [0.84–1.00] | no |
+| 3 **partial success** | K2 ≥ 0.85, but false alarms V2 > 0.5 × V1b | 40 > 0.5 × 62 = 31 | **yes** |
 
-## Vorhersagen (8 Wochen)
+## Predictions (8 weeks)
 
-| # | Vorhersage | Ergebnis | |
+| # | Prediction | Result | |
 |---|---|---|---|
-| 1 | K1 Release+Commit ≥ 25 % | 87 % | ✓ |
-| 2 | K2 alle ≥ 0,85, vollständig ≥ 0,95 | 1,00 / 1,00 | ✓ |
-| 3 | 30–80 % der V2-Markierungen sind Fehlalarme | 40 von 60 = 67 % | ✓ |
-| 4 | Fehlalarme V2 ≤ 0,5 × V1b | 40 / 62 = 0,65 | ✗ |
-| 5 | K4 zwischen 70 % und 95 % | 98 % (118/120) | ✗ (höher) |
-| 6 | V1c-Recall < 0,7 | 0,95 (19/20) | ✗ |
+| 1 | K1 release+commit ≥ 25 % | 87 % | ✓ |
+| 2 | K2 all ≥ 0.85, complete ≥ 0.95 | 1.00 / 1.00 | ✓ |
+| 3 | 30–80 % of the V2 flags are false alarms | 40 of 60 = 67 % | ✓ |
+| 4 | false alarms V2 ≤ 0.5 × V1b | 40 / 62 = 0.65 | ✗ |
+| 5 | K4 between 70 % and 95 % | 98 % (118/120) | ✗ (higher) |
+| 6 | V1c recall < 0.7 | 0.95 (19/20) | ✗ |
 
-Über die vier Zeitpunkte (2/4/8/12 Wochen): gekippt 14/15/20/18, K2 jeweils 1,00, Fehlalarme V2 37/42/40/43, V1b 68/67/62/64.
+Over the four timepoints (2/4/8/12 weeks): flipped 14/15/20/18, K2 1.00 each time, false alarms V2 37/42/40/43, V1b 68/67/62/64.
 
-## Einordnung
+## Interpretation
 
-- **Fehlalarme:** 31 der 40 sind „X wird (nicht) aktiv gepflegt“. Das Commit-Datum hat sich geändert, die Folgerung gilt
-  trotzdem. quipu sieht nur, dass die Grundlage sich geändert hat, nicht ob die Folgerung überlebt. Das ist der Preis
-  der Kaskade, und er ist hier höher als vorhergesagt.
-- **V1 = V1b** zu jedem Zeitpunkt: Nach 14 Tagen sind alle TTLs abgelaufen, und in fast jedem Repo hat sich ein Fakt geändert.
-  Beide Vergleichsverfahren markieren also alles. V2 spart gegenüber „alles neu prüfen“ 22 von 62 Fehlalarmen (35 %).
-- **V1c** ist stark, weil A in jeden Text den vollen Repo-Namen schreibt und sich bei 92 % der Repos etwas ändert. Es markiert
-  aber ebenfalls fast alles (53 Fehlalarme). Vorhersage 6 lag daneben.
-- **K2 = 1,00** ist im Rückspiel teilweise konstruktionsbedingt: `audit` sieht genau die rekonstruierten Antworten (K0 = 1),
-  und `beruht_auf` ist zu 98 % vollständig. Gemessen ist damit vor allem, dass Graph und Verfall (`bis:`) jede Kippung erreichen.
-  Der Cluster-Bootstrap ist entartet [1,00–1,00], weil keine Kippung fehlt.
-- **K4 98 %:** Unvollständig sind F66 und F111 (Aggregate über Repo-Listen). Vorhergesagt waren 70–95 %. A nennt seine Grundlagen
-  vollständiger als erwartet, wohl weil es ohne Werkzeuge aus einer festen Faktenliste arbeitet.
-- **Wahrheit = ein Modell.** Lesarten von B gelten unverändert, z. B. F01 („Stichtag 2026-07-31“): Jeder spätere Commit macht es falsch.
-- **Prüfaufwand (K5):** `audit` macht 223 Prüfungen je Zeitpunkt, nach 8 Wochen 381, weil dann auch die 30-Tage-TTLs fällig sind.
-  Eine Neuerhebung braucht 240 URLs. Der Grund für den Unterschied: Je Repo hängen drei Fakten an derselben URL `/repos/o/r`,
-  und jeder Fakt wird einzeln geprüft. `audit` spart hier also kaum Abrufe; wenn alles fällig ist, macht es sogar mehr.
+- **False alarms:** 31 of the 40 are "X is (not) actively maintained". The commit date changed, but the conclusion still
+  holds. quipu only sees that the premise changed, not whether the conclusion survives. That is the price
+  of the cascade, and here it is higher than predicted.
+- **V1 = V1b** at every timepoint: after 14 days all TTLs have expired, and almost every repo has some changed fact.
+  Both comparison methods therefore flag everything. V2 saves 22 of 62 false alarms (35 %) compared with "re-check everything".
+- **V1c** is strong because A writes the full repo name into every text and something changes in 92 % of the repos. But it also
+  flags almost everything (53 false alarms). Prediction 6 was wrong.
+- **K2 = 1.00** is partly built into the replay: `audit` sees exactly the reconstructed responses (K0 = 1),
+  and the premises are 98 % complete. What is measured is mainly that graph and expiry (`until:`) reach every flip.
+  The cluster bootstrap is degenerate [1.00–1.00] because no flip is missed.
+- **K4 98 %:** incomplete are F66 and F111 (aggregates over lists of repos). 70–95 % were predicted. A names its premises
+  more completely than expected, probably because it works without tools from a fixed list of facts.
+- **Truth = a model.** B's readings apply unchanged, e.g. F01 ("Stichtag 2026-07-31", cut-off date): every later commit makes it false.
+- **Checking effort (K5):** `audit` makes 223 checks per timepoint, 381 after 8 weeks, because then the 30-day TTLs are stale too.
+  A re-collection needs 240 URLs. The reason for the difference: per repo three facts hang on the same URL `/repos/o/r`,
+  and every fact is checked on its own. So `audit` hardly saves fetches here; when everything is stale, it even makes more.
 
-## Verbrauch
+## Usage
 
-M3-Clienttest 0,06 USD, Agent A 0,33 USD (42k Token ohne Cache-Lesen), Agent B 0,39 USD (25k). Zusammen 0,78 USD.
+M3 client test 0.06 USD, agent A 0.33 USD (42k tokens without cache reads), agent B 0.39 USD (25k). Together 0.78 USD.

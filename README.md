@@ -1,342 +1,264 @@
 # quipu
 
-**Ein Buch für Behauptungen.** quipu hält fest, worauf eine Aussage beruht. Es prüft ihre Belege neu, wenn sie fällig werden,
-und meldet, welche Schlüsse wackeln, wenn eine Grundlage kippt. Gedacht ist es für KI-Agenten und für Menschen, die mit ihnen arbeiten.
+**A ledger for claims.** quipu records what a claim rests on (commands, sources, other claims), re-checks that evidence
+when it goes stale, and tells you which conclusions are shaky when a premise breaks. It is built for AI coding agents and the
+people who work with them, and it plugs into Claude Code via MCP and hooks.
 
-Stand: **v0.1, lokal, nicht veröffentlicht.** Crate `quipu-ledger`, Programm `quipu`.
+![quipu serve: 3D overview of 1,002 claims and evidence, and a 2D view explaining why a conclusion is at risk](docs/images/screenshot.png)
 
-## Das Problem
+*Left: demo 1, 80 GitHub repos, 381 facts and 120 conclusions after 12 weeks of replayed history. Right: why a "ready to ship" claim
+turned amber after a code change: the price tests and a discount check failed underneath it.*
 
-Bei der Arbeit fallen ständig Behauptungen: „Die Tests laufen durch“, „Bibliothek X steht unter MIT“, „Der Rabatt ist auf 30 % begrenzt“.
-Im Moment, in dem sie gesagt werden, stimmen sie vielleicht. Dann ändert sich Code, eine Quelle wird aktualisiert, Zeit vergeht.
-Die Behauptung steht weiter im Raum, und weitere Schlüsse bauen auf ihr auf. Niemand merkt, dass sie nicht mehr gedeckt ist.
+## Quickstart (30 seconds)
 
-quipu bucht jede Aussage mit ihren **Belegen** und ihren **Grundlagen**:
-- **Befehl** mit erwartetem Exit-Code, optional an Dateien gebunden. Beispiel: `pytest` endet mit 0, solange sich `src/**` nicht ändert.
-- **Quelle**: URL plus Extraktor (Zitat, JSON-Pfad, Stufen, Datum). Gespeichert wird der Wert, der dort stehen soll.
-- **Ableitung** aus anderen Aussagen, mit einer Regel in Worten.
+Needs Rust (stable). The web UI is prebuilt and embedded; Node is not needed.
 
-Jeder Beleg hat einen **Verfall**: `ttl:14d`, `bis:2026-12-31`, `dateien` (verfällt, sobald sich die Dateien ändern) oder `nie`.
-
-## Was die Farben heißen
-
-| Farbe | Zustand | Bedeutung |
-|---|---|---|
-| grün | gültig | belegt, Belege geprüft, Grundlagen intakt, nicht storniert |
-| gelb | fällig / gefährdet | ein Beleg ist abgelaufen, oder eine Grundlage ist nicht mehr grün |
-| grau | unbelegt | kein Beleg |
-| rot | widerlegt / storniert | eine Prüfung ist fehlgeschlagen, oder die Aussage wurde zurückgezogen |
-
-**Grün heißt nicht „wahr“.** Es heißt „belegt und nachprüfbar“. Unsere eigenen Vorstudien zeigen, dass Belegmerkmale nicht vorhersagen,
-ob eine Aussage stimmt. Bei Agenten hatten drei Viertel der falschen Abgaben einen frischen grünen Testlauf.
-Der Nutzen von quipu liegt in Gelb und Rot: zu wissen, **was** neu zu prüfen ist, wenn sich etwas ändert, und **warum**.
-
-## Installation
-
-Voraussetzung: Rust (stable, getestet mit 1.98) und ein C-Linker.
-
-```
-cargo install --path .
+```sh
+cargo install --git https://github.com/NiyazHz/quipu    # or: cargo install --path . in a clone
 ```
 
-Das legt `quipu` nach `~/.cargo/bin`. Dieses Verzeichnis muss im PATH stehen. Unter fish fehlt es oft, dann hilft
-`fish_add_path ~/.cargo/bin` (einmalig). Ohne Installation geht auch `cargo build --release`, dann liegt das Programm unter `target/release/quipu`.
-
-## Schnellstart
-
-Ein echter Durchlauf, gekürzt. `test.sh` prüft, dass `rabatt.txt` höchstens 30 enthält.
-
-```
+```console
 $ quipu init
-$ quipu claim 'Der Rabatt ist auf 30 % begrenzt'
-#1    grau  6a224104  [unbelegt]  Der Rabatt ist auf 30 % begrenzt
-$ quipu run '#1' --dateien rabatt.txt -- ./test.sh
-Beleg #2 c50fd8d3: Prüfung bestanden
-$ quipu claim 'ripgrep steht unter der Unlicense'
-$ quipu cite '#3' https://api.github.com/repos/BurntSushi/ripgrep --json-pfad .license.spdx_id --verfall ttl:30d
-Beleg #4 cd690d8b: Prüfung bestanden
-$ quipu claim 'Release 1.2 kann raus' --auf '#1,#3'
-$ quipu derive '#5' --regel 'Rabattgrenze getestet, Lizenz der Abhängigkeit geprüft'
+$ quipu claim 'The discount is capped at 30 %'
+$ quipu run '#1' --files discount.txt -- ./check.sh
+evidence #2 dae298ac: check passed
+$ quipu claim 'ripgrep is released under the Unlicense'
+$ quipu cite '#3' https://api.github.com/repos/BurntSushi/ripgrep --json-path .license.spdx_id --expiry ttl:30d
+evidence #4 be253513: check passed
+$ quipu claim 'Release 1.2 can ship' --on '#1,#3'
+$ quipu derive '#5' --rule 'discount cap tested, dependency license checked'
 $ quipu status
-#1    gruen 6a224104  [gültig]  Der Rabatt ist auf 30 % begrenzt
-#3    gruen ea0d430d  [gültig]  ripgrep steht unter der Unlicense
-#5    gruen 1eee8ae6  [gültig]  Release 1.2 kann raus
+#1    green 0a13ff57  [verified]  The discount is capped at 30 %
+#3    green b32cbb6d  [verified]  ripgrep is released under the Unlicense
+#5    green 15e2a66c  [verified]  Release 1.2 can ship
 ```
 
-Jetzt ändert jemand den Rabatt:
+Now someone raises the discount:
 
-```
-$ echo 45 > rabatt.txt
+```console
+$ echo 45 > discount.txt
 $ quipu status
-#1    gelb  6a224104  [fällig]  Der Rabatt ist auf 30 % begrenzt
-#3    gruen ea0d430d  [gültig]  ripgrep steht unter der Unlicense
-#5    gelb  1eee8ae6  [gefährdet]  Release 1.2 kann raus
-$ quipu audit --ja
-Beleg #2 c50fd8d3: FEHL: Exit 1  (Dateien seit letzter erfolgreicher Prüfung … geändert: rabatt.txt)
-#1    rot   6a224104  [widerlegt]  Der Rabatt ist auf 30 % begrenzt
+#1    amber 0a13ff57  [stale]  The discount is capped at 30 %
+#3    green b32cbb6d  [verified]  ripgrep is released under the Unlicense
+#5    amber 15e2a66c  [at-risk]  Release 1.2 can ship
+$ quipu audit --yes
+evidence #2 dae298ac: FAIL: exit 1  (files changed since last successful check …: discount.txt)
+#1    red   0a13ff57  [refuted]  The discount is capped at 30 %
 $ quipu why '#5'
-#5    gelb  1eee8ae6  [gefährdet]  Release 1.2 kann raus
-  - Beleg #6 (ableitung: Rabattgrenze getestet, Lizenz der Abhängigkeit geprüft): ohne Prüfung
-  beruht auf:
-    #1    rot   6a224104  [widerlegt]  Der Rabatt ist auf 30 % begrenzt
-      - Beleg #2 (befehl: ./test.sh): Prüfung … FEHLGESCHLAGEN, Wert 1, erwartet Exit Code(0)
+#5    amber 15e2a66c  [at-risk]  Release 1.2 can ship
+  - evidence #6 (derivation: discount cap tested, dependency license checked): follows from the premises (no check of its own)
+  depends on:
+    #1    red   0a13ff57  [refuted]  The discount is capped at 30 %
+      - evidence #2 (command: ./check.sh): check on … FAILED, value 1, expected exit 0
 ```
 
-`quipu graph --html -o graph.html` schreibt den Graphen als eigenständige HTML-Datei, die offline funktioniert. `--dot` liefert ihn für Graphviz.
+`quipu serve` opens the read-only web UI at `http://127.0.0.1:7878`. `quipu graph --html -o graph.html` writes a self-contained graph file.
 
-## Oberfläche: `quipu serve`
+## With Claude Code
 
-```
-cd mein-projekt          # dort, wo .quipu/ liegt
-quipu serve              # dann im Browser: http://127.0.0.1:7878
-quipu serve --port 8080  # anderer Port; --port 0 wählt einen freien
-```
+In your project:
 
-Was man sieht:
-- **3D-Überblick:**
-  - Belege liegen unten, Folgerungen darüber, die Höhe ist die Abhängigkeitstiefe.
-  - In der Ebene sind die Knoten nach Agent, Quelle oder Thema gruppiert.
-  - Aussagen sind Kugeln, Belege Rauten. Je mehr Folgerungen eine Aussage hat, desto größer ist sie.
-    Klare Zustandsfarben mit feiner Kontur, nach hinten verblassen die Knoten leicht (Nebel).
-    Der Stil ist vorläufig wählbar: `?stil=matt`, `satin` (Standard) oder `flach`.
-  - Kanten der Kaskade (nicht grüne Grundlage → gelbe oder rote Folgerung) sind eingefärbt.
-  - Beim Laden fliegt die Kamera kurz ein und steht dann still. Danach bewegt sie sich nur durch den Nutzer.
-  - Klick wählt aus, Doppelklick fliegt hin, Ziehen dreht, das Rad zoomt. `Pos1` oder der Knopf unten rechts zeigt wieder die Übersicht.
-  - `R` oder der Knopf daneben schaltet eine langsame Rotation ein und aus, standardmäßig ist sie aus.
-  - Der Zeiger hebt den Knoten und seine direkten Nachbarn hervor (größer, heller, Ring; ihre Kanten hell), ohne etwas abzudunkeln.
-    Übergänge gleiten in 150 ms, ein Wechsel des Ziels wird erst nach kurzer Ruhe übernommen.
-  - Eine Auswahl (Klick) dunkelt alles außerhalb ihres Umfelds ab und beschriftet die Nachbarn.
-    Entlang des why-Pfads der Auswahl laufen Pulse in der Zustandsfarbe nach oben.
-  - Bei `prefers-reduced-motion` entfallen Einflug, Kameraflüge und Pulse.
-- **2D-Ansicht:** Grundlagen und Folgerungen um ein Zentrum als Schichtbild mit Karten, Tiefe wählbar.
-  - Klick wählt nur aus und zeigt die Details in der Seitenleiste.
-  - Doppelklick oder der Fokus-Knopf an der Karte zentriert neu. `Zurück` oder die Rücktaste gehen im Verlauf zurück.
-  - Ziehen verschiebt, das Rad zoomt um den Zeiger. Das Punktraster füllt die ganze Fläche.
-  - Der why-Pfad fließt, der Zeiger hebt die direkten Nachbarn hervor.
-- **Seitenleiste:**
-  - Zustand und Gründe, der why-Pfad zu den Grundlagen mit Problem, Belege, Grundlagen und Folgerungen.
-  - Ein Klick springt zum jeweiligen Knoten.
-  - Dazu Historie und Rohobjekt.
-- **Kopfzeile:** Zähler je Zustand (Klick blendet aus), Suche nach Text, `#n` oder Hash (Taste `/`), Filter nach Agent.
-- **Zeitleiste:** spielt das Log von vorn ab, mit Pause, Einzelschritt, Schieberegler und Tempo.
-  - Neue Knoten erscheinen bei ihrer Buchung.
-  - Farbwechsel laufen als Welle von den Belegen nach oben, so sieht man einen Storno durchschlagen.
-  - Datei-Verfall fehlt in der Zeitleiste, weil frühere Dateistände nicht bekannt sind.
-  - Im Live-Modus filtert dieselbe Leiste nach dem Buchungszeitraum.
-- **Live-Updates:** Bucht ein Agent etwas, aktualisiert sich die Seite von selbst (Server-Sent Events). Der Graph bewegt sich dabei nur wenig.
-
-Der Server ist **strikt lesend**:
-- Er bindet nur an 127.0.0.1 und kennt nur GET.
-- Er führt keine Befehle aus, ruft nichts im Netz ab und schreibt nichts.
-- Gegen DNS-Rebinding prüft er den Host-Header.
-- Er setzt eine strenge Content-Security-Policy ohne Inline-Skripte.
-- Benutzertext wird nur als Text dargestellt.
-
-Andere Benutzer **desselben Rechners** könnten den Port aber lesen, ein Zugriffstoken gibt es nicht.
-
-![3D-Überblick über Demo 1: Kaskaden als orange Fächer, Stornos rot](docs/bilder/serve-demo1-3d-dark.png)
-
-![2D-Ansicht in Demo 2: why-Pfad einer gefährdeten Aussage bis zum fehlgeschlagenen Test](docs/bilder/serve-demo2-2d-dark.png)
-
-**fps-Anzeige:**
-- `http://127.0.0.1:7878/?fps=1&drehen=1` dreht die Szene ständig und zeigt die Bildrate.
-- Zur Diagnose schalten `&aa0`, `&k0` und `&n0` Kantenglättung, Kanten und Knoten ab.
-- Auf dem Server ohne GPU wurden mit Software-Rendering 21 fps bei 1.000 Knoten und 3 fps bei 10.000 Knoten gemessen. Das ist nur eine Untergrenze, siehe `docs/ERGEBNIS-v0.2a.md`.
-
-### Bauen auf einem anderen Rechner (z. B. Notebook)
-
-```
-git clone <ssh-adresse>/quipu.git && cd quipu
-cargo install --path .        # die gebaute Oberfläche (web/dist) liegt im Repo, Node ist nicht nötig
+```sh
+quipu init --claude          # shows what it would add to .mcp.json and .claude/settings.json; writes nothing
+quipu init --claude --yes    # creates the ledger and merges both files
 ```
 
-Zwei Stolpersteine vom ersten Test:
-- **Rechnername nicht auflösbar:** Ein kurzer Name wie `nuc` ist vom Notebook aus oft unbekannt. Statt des Namens die IP-Adresse nehmen,
-  z. B. `ssh://dev@192.168.1.20/home/dev/projects/quipu`, oder einen Eintrag in `~/.ssh/config` anlegen (`Host nuc` mit `HostName 192.168.1.20`).
-- **fish-Shell:** `~/.cargo/bin` steht nicht im PATH, `quipu` wird dann nicht gefunden. Abhilfe: `fish_add_path ~/.cargo/bin`.
-  Für Claude Code geht auch `quipu init --claude --absolut`, das trägt den vollen Pfad ein.
+Then:
+- **Session start:** the agent gets a short summary of refuted, stale and at-risk claims (at most 15 lines). If everything is green, nothing.
+- **Hook:** every Bash command the agent runs is logged with its exit code as an observation `@n`. The hook records **no** claims by itself.
+- **MCP:** the agent records claims (`claim`, `cite`, `derive`) and attaches observations as evidence (`observations`, `attach`).
+- **Warning:** if `claim --on` or `derive` builds on a premise that is not green, the reply starts with `WARNING`, the reason and the
+  suggestion to re-check first. It is still recorded; with `--strict` (MCP: `strict`) it is rejected.
+- **Stop:** at the end of the session the `Stop` hook lists this session's claims that are not green.
 
-Nur wer die Oberfläche ändert, braucht Node.js (ab 22) zum Bauen:
+Existing entries are kept and a second run changes nothing. quipu only writes the project-local files and refuses to touch the
+global configuration (`~/.claude`, `$CLAUDE_CONFIG_DIR`). Templates for manual setup are in `docs/templates/`.
+If your shell's PATH lacks `~/.cargo/bin` (common with fish), `--absolute` registers the full path of the binary.
 
-```
-web/bauen.sh                  # npm ci --ignore-scripts && npm run build → web/dist
-cargo install --path .        # bettet web/dist neu in die Binary ein
-```
+## How it works
 
-Zum Entwickeln: `quipu serve` im Buch starten, dann `cd web && npm run dev` (Vite leitet `/api` an Port 7878 weiter).
+Every claim is recorded together with its **evidence** and its **premises**:
+- **command** with an expected exit code (or `nonzero`), optionally tied to files and to an expectation about its output;
+- **source**: a URL plus an extractor (quote, JSON path, buckets, date). quipu fetches and extracts itself and stores the expected value;
+- **derivation** from other claims, with a rule in words.
 
-Mit vielen Knoten ausprobieren: `cargo run --release --example synth_buch -- /tmp/synth 10000`, dann `cd /tmp/synth && quipu serve`.
-Das legt ein synthetisches Rückspielbuch an, mit Kaskaden und zeitlichem Verfall.
+Every piece of evidence has an **expiry**: `ttl:14d`, `until:2026-12-31`, `files` (stale as soon as the files change) or `never`.
 
-## Befehle
+| Color | State | Meaning |
+|---|---|---|
+| green | verified | backed, evidence checked, premises intact, not retracted |
+| amber | stale / at-risk | a piece of evidence has expired, or a premise is no longer green |
+| grey | unsupported | no evidence |
+| red | refuted / retracted | a check failed, or the claim was withdrawn |
 
-| Befehl | Zweck |
-|---|---|
-| `init [--claude [--ja]]` | Buch `.quipu/` anlegen; mit `--claude` auch die Claude-Code-Konfiguration (siehe unten) |
-| `claim TEXT [--auf #a,#b] [--streng]` | Aussage buchen, optional mit Grundlagen; warnt, wenn eine Grundlage nicht grün ist |
-| `run #n [--exit N\|ungleich0] [--dateien MUSTER] [--ausgabe-enthaelt T\|--ausgabe-regex M\|--ausgabe-gleich] -- argv…` | Befehl ausführen (ohne Shell) und als Beleg buchen, optional mit Abgleich der Ausgabe |
-| `cite #n URL [--zitat T \| --json-pfad P [--stufen …] [--datum-tag]]` | Quelle abrufen und als Beleg buchen |
-| `derive #n --regel TEXT [--verfall bis:…] [--streng]` | Ableitungsbeleg für eine Aussage mit Grundlagen; warnt wie `claim` |
-| `retract OBJ --grund TEXT` | Aussage oder einzelnen Beleg stornieren |
-| `audit [--alle] [--trocken] [--ja \| --nur-erlaubt] [--ohne-netz] [--streng]` | fällige Belege neu prüfen |
-| `hooks install-git [--blockieren]` | pre-commit-Hook: `audit --nur-erlaubt` vor jedem Commit |
-| `watch [--ruhe 2s]` | bei Dateiänderungen fällige Belege neu prüfen (nur Allowlist) |
-| `cache leeren` | abgelegte Befehlsausgaben löschen |
-| `status [#n]`, `why #n` | Zustände und ihre Begründung |
-| `show`, `log`, `fsck` | Objekt ansehen, Ereignisse lesen, Unversehrtheit prüfen |
-| `beobachtungen`, `attach @n #m [--ausgabe-…]` | vom Hook gesehene Befehle auflisten und als Beleg anheften |
-| `serve [--port N]` | lesende Web-Oberfläche auf 127.0.0.1 |
-| `graph --dot\|--html`, `mcp`, `hook` | Graph, MCP-Server, Claude-Code-Hook |
+States follow fixed Datalog-style rules (risk propagates along chains of premises), evaluated by hand in one pass and checked
+against the `ascent` Datalog engine in a property test with 1,000 random ledgers.
 
-Alle Befehle kennen `--json`.
+Storage is plain text and git-friendly: `.quipu/objects/<blake3>.json` (immutable, content-addressed, canonical JSON) and
+`.quipu/log.jsonl` (append-only, each line carries the hash of the previous one, plus time, author and channel cli/mcp/hook).
 
-## Mit Claude Code
+## Why: green does not mean true
 
-Im Projekt:
+quipu promises **traceability, not truth**. Green means "backed and re-checkable". That is not modesty, it is what we measured
+before writing any code:
 
-```
-quipu init --claude          # zeigt, was in .mcp.json und .claude/settings.json dazukäme; schreibt nichts
-quipu init --claude --ja     # legt das Buch an und führt beide Dateien zusammen
-```
+- **Phase 1b** (`phase1b/`): 10 models × 500 SWE-bench Verified tasks, all with the same agent scaffold. 22.9 % of the submissions
+  that claimed success were wrong. A ledger flag "evidence not fresh" would have caught only **25 %** of the wrong submissions:
+  three quarters of them had a fresh, green check run right before they were submitted.
+- **Phase 1c** (`phase1c/`): whether that last check was the agent's own repro or the project's tests predicts almost nothing once you
+  know the model and the task difficulty (Brier gain +0.0001; difficulty alone: 0.204 → 0.084). Null finding, preregistered.
 
-Vorhandene Einträge bleiben erhalten, ein zweiter Lauf ändert nichts. quipu schreibt nur in die projektlokalen Dateien.
-Die globale Konfiguration (`~/.claude`, `$CLAUDE_CONFIG_DIR`) fasst es nie an. Liegt das Projekt direkt in `$HOME`, weist es ab.
-Von Hand geht es auch, mit den Vorlagen in `docs/vorlagen/`.
+So quipu's value lies in amber and red: knowing **what** to re-check when something changes, and **why**. Two demos test that,
+both preregistered, with honest outcomes:
 
-Danach gilt:
-- **Sitzungsstart:** Der Agent bekommt eine kurze Übersicht der roten, fälligen und gefährdeten Aussagen, höchstens 15 Zeilen.
-  Ist alles grün, kommt nichts.
-- Der **Hook** protokolliert jeden Bash-Befehl des Agenten mit Exit-Code als Beobachtung `@n`. Er bucht dabei **keine** Aussagen.
-- Der Agent bucht über **MCP** Aussagen (`claim`, `cite`, `derive`) und heftet Beobachtungen als Beleg an (`beobachtungen`, `attach`).
-- **Warnung:** Baut `claim --auf` oder `derive` auf einer Grundlage auf, die nicht grün ist, beginnt die Antwort mit `WARNUNG`,
-  dem Warum und dem Vorschlag, erst neu zu prüfen. Gebucht wird trotzdem. Mit `--streng` (MCP: `streng`) wird abgewiesen.
-- Am Ende der Sitzung erinnert der `Stop`-Hook an nicht-grüne Aussagen dieser Sitzung.
-- SessionStart und Stop-Hook sind nur mit nachgebauten Eingaben getestet, **nicht live** mit Claude Code.
-  Hook und MCP wurden am 24.10.2026 live mit Claude Code 2.1.310 getestet, in einer isolierten Konfiguration. Protokoll: `docs/SPIKE-hooks.md`.
+**Demo 1, research that ages** (`demo1/`): 80 GitHub repos, 381 base facts (latest release, last commit, license, …) and 120
+conclusions written by one agent; whether a conclusion still holds is decided by predicates from a second, blind agent. 12 weeks of
+history were replayed. Result at 8 weeks: **partial success** by the preregistered scoring.
+- quipu flagged **20 of 20** conclusions that flipped.
+- It also flagged **40 that still held**. "Re-check everything" would flag 62, so quipu saves 35 % of the false alarms;
+  the prediction was at least half. Most false alarms are "X is actively maintained": the commit date changes, the conclusion survives.
+- The 20/20 is partly built into the replay (the check saw the same data as the truth, and the agent named 98 % of its dependencies).
+  A live run was dropped, so the result is **not confirmed live**.
 
-**Ausgabe-Abgleich mit `attach`:** Das Log speichert von einer Beobachtung nur den Hash der Ausgabe. Für `--ausgabe-enthaelt` und
-`--ausgabe-regex` muss der Hook die Ausgabe selbst ablegen. Das geschieht nur mit `quipu init --claude --ausgaben-merken`.
-**Risiko:** Befehlsausgaben können Geheimnisse enthalten, etwa Umgebungsvariablen, Tokens oder Logs. Sie liegen dann unverschlüsselt in
-`.quipu/cache/ausgaben/`, mit den Rechten 600 und per `.gitignore` ausgenommen. Nur der Abgleich liest sie, nie `serve`, MCP oder `graph`.
-`quipu cache leeren` löscht sie. Ohne Zustimmung geht der Abgleich mit `quipu run` oder mit `attach --ausgabe-gleich`.
+**Demo 2, a coding session** (`demo2/`, `demo2b/`): an agent in Claude Code explored a small Python project and recorded 10 claims, backed
+by test runs captured by the hook. Then the code was changed three times, each on its own copy. One session, a case study:
 
-**Sicherheit:** Der MCP-Server führt **keine** Befehle aus. Belege, die über MCP oder den Hook gebucht wurden, prüft `audit` nur,
-wenn ihr Befehl in `.quipu/erlaubt` steht: eine Regel je Zeile, z. B. `cargo test *`.
-`--ja` gilt nur für Belege, die über die CLI gebucht wurden. `audit --trocken` zeigt vorher, was laufen würde.
-
-### Automatisch prüfen: Git-Hook und `watch`
-
-```
-quipu hooks install-git              # vor jedem Commit: fällige Belege prüfen und melden
-quipu hooks install-git --blockieren # ... und den Commit abbrechen, wenn eine Prüfung fehlschlägt
-quipu watch                          # bei Dateiänderungen (nach 2 s Ruhe) fällige Belege prüfen
-```
-
-Beide führen nur Befehle aus `.quipu/erlaubt` aus und fragen nie nach. Der Git-Hook prüft den Arbeitsbaum, nicht den Index:
-Wer mit `git add -p` nur einen Teil committet, bekommt das Ergebnis für alle Änderungen. Einen vorhandenen fremden `pre-commit`
-überschreibt quipu nicht. `watch` fragt alle 500 ms Länge und Änderungszeit der Dateien hinter Datei-Belegen ab. Abgelaufene
-Zeitspannen (`ttl`) lösen kein `watch` aus, nur Dateiänderungen.
-
-### Warum der MCP-Server von Hand geschrieben ist
-
-Er spricht JSON-RPC über stdio mit wenigen Methoden: `server/discover` bzw. `initialize`, `tools/list`, `tools/call` und `ping`.
-Dafür das Rust-SDK `rmcp` einzubinden, hätte den async-Stapel in den MCP-Pfad gebracht. Der bleibt so synchron wie die CLI.
-tokio und axum nutzt nur `quipu serve`.
-Er unterstützt beide Generationen des Protokolls:
-- **modern:** 2026-07-28, mit `_meta`, `server/discover` und `resultType`. Diese Version spricht Claude Code 2.1.310.
-- **legacy:** `initialize` für 2025-11-25, 2025-06-18, 2025-03-26 und 2024-11-05.
-
-Die Kehrseite: Ändert sich das Protokoll, müssen wir selbst nachziehen.
-
-## Wie es gespeichert ist
-
-- `.quipu/objects/<blake3>.json`: unveränderliche Objekte, kanonisches JSON.
-- `.quipu/log.jsonl`: nur anhängend. Jede Zeile trägt den Hash der vorigen, mit Zeit, Autor und Kanal (cli, mcp oder hook).
-- Textdateien, git-freundlich.
-- `fsck` erkennt Beschädigung, schützt aber **nicht** vor Manipulation: Wer schreiben kann, kann die Kette neu berechnen.
-- `#n` ist eine laufende Nummer und zwischen Git-Branches nicht stabil. Stabil sind die Hashes.
-
-## Was wir gemessen haben (Demo 1, Rückspiel)
-
-80 GitHub-Repos zum Thema MCP-Server, 381 Basisfakten, 120 Folgerungen eines Agenten (Sonnet 5.5).
-Ob eine Folgerung stimmt, entscheiden Prädikate eines zweiten, blinden Agenten (Opus 5.5).
-Die 12 Wochen zwischen 31.07. und 23.10.2026 haben wir aus der Historie nachgespielt. Die Vorregistrierung steht in `docs/VORGABEN-v0.1.md` und `demo1/`.
-
-Ergebnis nach 8 Wochen: **Teilerfolg** nach der vorab festgelegten Bewertung.
-- quipu hat alle **20 von 20** gekippten Folgerungen markiert.
-- Es hat aber auch **40 Folgerungen markiert, die noch stimmten.**
-  - „Alles neu prüfen“ markiert 62 solche Fehlalarme. quipu spart also 35 % davon.
-  - Vorhergesagt war mindestens die Hälfte.
-  - Die meisten Fehlalarme sind „X wird aktiv gepflegt“: Das Commit-Datum ändert sich, die Aussage bleibt wahr.
-
-Einordnung:
-- Die 20 von 20 sind im Rückspiel teilweise **konstruktionsbedingt**: `audit` sah genau die Daten, aus denen auch die Wahrheit kam,
-  und der Agent hatte fast alle Abhängigkeiten angegeben (98 %).
-- Die Daten waren extrem veränderlich, bei 92 % der Repos änderte sich etwas. Dort bringt Abhängigkeitsverfolgung wenig.
-  Ob sie bei seltenen Änderungen und langen Ketten mehr bringt, ist **noch nicht gezeigt**.
-- Ein Live-Lauf zur Bestätigung ist **gestrichen**. Das Ergebnis ist nicht live bestätigt.
-
-Bericht: `demo1/ERGEBNIS.md`.
-
-## Was wir gemessen haben (Demo 2, Coding-Sitzung)
-
-Ein Agent (Sonnet 5.5 in Claude Code) hat ein kleines Python-Projekt erkundet und 10 Aussagen über sein Verhalten gebucht,
-belegt mit Testläufen, die der Hook mitgeschnitten hat. Danach haben wir den Code dreimal geändert, jedes Mal auf einer eigenen Kopie.
-Eine Fallstudie mit einer Sitzung, keine Statistik.
-
-| Änderung | markiert | nach `audit` noch markiert | verpasst |
+| Change | flagged | still flagged after `audit` | missed |
 |---|---|---|---|
-| Bruch (Rabattgrenze 30 → 50 %) | 9 von 10 | 5, alle zu Recht | 0 |
-| Kommentar | 3 | 0 | 0 |
+| Break (discount limit 30 → 50 %) | 9 of 10 | 5, all rightly | 0 |
+| Comment only | 3 | 0 | 0 |
 | Refactoring | 3 | 0 | 0 |
 
-- Bei Kommentar und Refactoring hat `audit` nur 2 von 8 Testbefehlen neu ausgeführt und alle Fehlalarme selbst abgeräumt.
-- Der Unterschied zu Demo 1: Hier ist jeder Beleg ein Test, den quipu einfach neu ausführen kann.
-- Eine Grenze zeigte sich auch: Eine Aussage über die *Ausgabe* eines Befehls blieb nach dem Bruch grün,
-  weil quipu nur den Exit-Code prüft.
+Here `audit` cleared every false alarm by itself, because every piece of evidence is a test it can simply re-run. Demo 2b replays the
+same break without an agent: the session-start summary, the warning on `derive` and the blocking pre-commit hook all catch it. One claim
+about a command's *output* stayed green after the break; output matching (`--output-contains/--output-regex/--output-same`) closes that
+gap only if the evidence checks what the text asserts.
 
-Bericht: `demo2/ERGEBNIS.md`.
+Results in full: `demo1/RESULTS.md`, `demo2/RESULTS.md`, `demo2b/RESULTS.md`, `phase1c/RESULTS.md`.
 
-**Demo 2b (v0.2b, per Skript, ohne Agent):** dasselbe Buch, derselbe Bruch.
-- Der Sitzungsstart zeigt 10 fällige und 2 gefährdete Aussagen.
-- `derive` auf einer davon warnt.
-- Der blockierende pre-commit-Hook prüft und bricht den Commit ab: 4 Prüfungen schlagen fehl, wie in Demo 2.
-- Zu Fall #6: Der Ausgabe-Abgleich allein fängt ihn **nicht**, `kasse 19.99 30` gibt weiter 13.99 aus. Wird der Teil
-  „Obergrenze 30 %“ eigens belegt, mit einem Befehl, der die Grenze ausgibt, wird er nur durch den Abgleich rot. Der Exit bleibt 0.
-- Bericht: `demo2b/ERGEBNIS.md`.
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `init [--replay] [--claude [--yes] [--absolute] [--keep-outputs]]` | create the ledger `.quipu/`; with `--claude` also the Claude Code configuration |
+| `claim TEXT [--on #a,#b] [--topic T] [--strict]` | record a claim, optionally with premises; warns if a premise is not green |
+| `run #n [--exit N\|nonzero] [--files GLOBS] [--output-contains T \| --output-regex P \| --output-same] -- argv…` | run a command (no shell) and record it as evidence |
+| `cite #n URL (--quote T \| --json-path P [--buckets a,b] [--date-only]) [--expiry E]` | fetch a source and record it as evidence |
+| `derive #n --rule TEXT [--expiry until:…] [--strict]` | derivation evidence for a claim with premises |
+| `retract OBJ --reason TEXT` | retract a claim or a single piece of evidence |
+| `audit [--all] [--dry-run] [--yes \| --allowed-only] [--offline] [--strict]` | re-check stale evidence |
+| `status [#n]`, `why #n` | states and their reasons |
+| `observations`, `attach @n #m [...]` | commands seen by the hook, attach one as evidence |
+| `hooks install-git [--block]` | pre-commit hook: `audit --allowed-only` before every commit |
+| `watch [--settle 2s]` | re-check stale evidence when files change (allowlist only) |
+| `serve [--port N]` | read-only web UI on 127.0.0.1 |
+| `graph --dot\|--html`, `show`, `log`, `fsck`, `cache clear`, `mcp`, `hook` | graph export, inspection, integrity, cache, MCP server, Claude Code hook |
+
+Every command accepts `--json`. Exit codes: 0 ok, 1 error, 2 rejected, 3 `audit --strict` with a failed check.
+
+## Web UI: `quipu serve`
+
+- **3D overview:** evidence at the bottom, conclusions on top (height = dependency depth), grouped by agent, source or topic.
+  Claims are spheres, evidence diamonds; cascade edges are colored. Click selects, double click flies there, `Home` returns to the
+  overview, `R` toggles a slow rotation. Respects `prefers-reduced-motion`. Node style: `?style=matte|satin|flat` (default satin).
+- **2D view:** premises and conclusions around a center as layered cards; the why path of the selection flows. Double click or the
+  focus button re-centers, `Back`/Backspace goes back.
+- **Sidebar:** state, reasons, why tree, evidence, premises, conclusions, history and the raw object.
+- **Timeline:** plays the log from the start; color changes travel up as a wave, so you see a retraction cascade.
+- **Live:** updates by itself when an agent records something (server-sent events).
+
+`?fps=1` shows the frame rate. Building the UI yourself needs Node ≥ 22: `web/build.sh`, then `cargo build --release`.
+To try it with many nodes: `cargo run --release --example synth_ledger -- /tmp/synth 10000`, then `cd /tmp/synth && quipu serve`.
+
+## Security model
+
+- **Nothing runs without consent.** `audit` runs a command only if it is on the allowlist `.quipu/allow` (exact argv or prefix
+  ending in `*`) or after you confirm it. `--yes` only covers evidence recorded via the CLI. `audit --dry-run` shows what would run.
+- **Agents cannot run commands through quipu.** The MCP server has no tool that executes anything. Evidence recorded via MCP or the
+  hook is only re-run if its command is on the allowlist, which only you edit. The git hook and `watch` use `--allowed-only` and never ask.
+- **`serve` is read-only and local:** binds to 127.0.0.1 only, accepts only GET/HEAD, checks the Host header against DNS rebinding,
+  sends a strict CSP without inline scripts, renders user text only as text, runs no commands and fetches nothing.
+  Other users **on the same machine** can still read the port; there is no access token.
+- **Sources** are fetched over http/https only, with a timeout and a 5 MB limit.
+- **Output cache is opt-in.** For `attach --output-contains/--output-regex` the hook must keep command outputs, which can contain
+  secrets. That only happens after `init --claude --keep-outputs`; outputs are stored unencrypted in `.quipu/cache/outputs/`
+  (mode 600, directories 700, `.gitignore`d), at most 64 KiB each and the last 200. Only output matching reads them, never
+  `serve`, MCP or `graph` (tested). `quipu cache clear` deletes them.
+- **Integrity, not authenticity:** `fsck` detects damage to objects or the hash chain, but anyone who can write the files can rewrite
+  the chain. There are no signatures.
+
+See also `SECURITY.md`.
+
+## Limitations
+
+- One user, one machine. No sync, no merge; `#n` is not stable across git branches (hashes are).
+- Claims are recorded explicitly. quipu does not extract claims from text and does not guess dependencies; forgotten premises are
+  the main weakness.
+- quipu sees that a premise changed, not whether the conclusion still holds; derivations cannot be re-run and only turn amber.
+  That is the source of the false alarms in demo 1.
+- The hook only sees Bash commands. Background commands have no exit code; `cmd || true` reports exit 0.
+- A claim that asserts more than its evidence checks stays green. A re-run test is only as good as its run (in demo 2b a stale
+  Python bytecode cache first made a break look green).
+- Not yet checked: the live SessionStart/Stop hooks with Claude Code (only with reconstructed inputs), frame rates on a real GPU
+  (only software rendering), the `graph --html` file in a browser.
 
 ## FAQ
 
-**Ist das nicht make oder DVC für Aussagen?**
-Verwandt, und das ist Absicht. DVC verfolgt Dateien und Artefakte über Hashes. quipu verfolgt Aussagen mit verschiedenartigen Belegen:
-Quelle mit Extraktor, Befehl mit erwartetem Exit, Ableitung. Dazu kommen Verfall durch Zeit, Storno als Ereignis und `why`.
-Wer nur Dateiartefakte hat, sollte DVC nehmen.
+**Isn't this make or DVC for claims?**
+Related, on purpose. DVC tracks files and artifacts via hashes. quipu tracks claims with different kinds of evidence (source with
+extractor, command with expected exit, derivation), expiry over time, retraction as an event, and `why`. If you only have file
+artifacts, use DVC.
 
-**Wer pflegt `beruht_auf`?**
-Wer bucht, und zwar ausdrücklich. quipu errät keine Abhängigkeiten. Vergessene Abhängigkeiten sind die Hauptschwäche.
+**Who maintains the premises?**
+Whoever records the claim, explicitly. quipu does not guess dependencies.
 
-**Grün sagt laut euren eigenen Daten nichts über wahr.**
-Richtig, und deshalb verspricht quipu es nicht.
+**By your own data, green says nothing about true.**
+Right, and that is why quipu does not promise it.
 
-**Warum so viele Fehlalarme?**
-quipu sieht, dass sich eine Grundlage geändert hat, aber nicht, ob die Folgerung trotzdem noch gilt.
-Gröbere Fakten, etwa „Commit-Alter ≤ 30 Tage“ statt des Datums, oder Folgerungen mit prüfbarer Regel könnten das senken. Das ist offen für v0.2.
+**Why so many false alarms in demo 1?**
+quipu sees that a premise changed, but not whether the conclusion survives. Coarser facts ("commit age ≤ 30 days" instead of the date)
+or conclusions with a checkable rule could reduce them; see the roadmap.
 
-**Warum Datalog?**
-Die Regeln sind rekursiv (Gefährdung über Ketten) mit geschichteter Negation. Ausgewertet wird von Hand in einem Durchgang.
-Die Datalog-Bibliothek `ascent` dient nur in den Tests als Orakel: Ein Property-Test vergleicht beide an 1.000 Fällen.
+**Why a hand-written MCP server?**
+It speaks JSON-RPC over stdio with a handful of methods and both protocol generations (2026-07-28 with `server/discover`, and legacy
+`initialize` back to 2024-11-05). Pulling in an SDK would have brought an async stack into the MCP path, which stays as synchronous as
+the CLI. The flip side: protocol changes have to be followed by hand.
 
-## Grenzen (Stand v0.2b)
+**Why Datalog?**
+The rules are recursive with stratified negation. The production code evaluates them by hand in one pass; the Datalog engine `ascent`
+is only used in tests as an oracle.
 
-- Ein Benutzer, ein Rechner. Kein Sync, kein Merge.
-- Keine Extraktion von Aussagen aus Fließtext. Gebucht wird ausdrücklich.
-- Der Hook sieht nur Bash-Befehle. Hintergrundbefehle haben keinen Exit-Code.
-- `cmd || true` meldet Exit 0.
-- Die Ausgabe prüft quipu nur, wenn der Beleg eine Erwartung trägt (`--ausgabe-…`). Eine Aussage, die mehr behauptet als ihr Beleg prüft, bleibt grün.
-- Ein neu ausgeführter Test ist nur so gut wie sein Lauf. In Demo 2b ließ ein veralteter Python-Bytecode-Cache den Bruch zunächst grün aussehen.
-- Ableitungen lassen sich nicht neu ausführen; sie werden nur gelb, wenn eine Grundlage wackelt.
-- Die HTML-Ansicht von `quipu graph --html` ist im Browser noch nicht geprüft. `quipu serve` ist headless geprüft, aber nur mit Software-Rendering.
+## Roadmap
 
-## Lizenz
+- **Replace / supersede:** record that a claim replaces an older one, instead of retracting and re-recording.
+- **Better measurements for derivations:** an executable check for derivations, and alarms only when a fact changes in a way that
+  matters to the conclusion (both preregistered as v0.3).
+- **A live run of demo 1** after v0.3, preregistered again.
+- **Desktop app**, later.
 
-MIT OR Apache-2.0 (laut `Cargo.toml`). Die eingebettete Bibliothek Cytoscape.js 3.30.2 steht unter MIT, siehe `vendor/cytoscape/`.
+## Repository layout
+
+| Path | Content |
+|---|---|
+| `src/` | the CLI, ledger, evaluation, MCP server, hooks and `serve` |
+| `web/` | the UI (React, three.js), prebuilt in `web/dist/`; browser measurement scripts in `web/measure/` |
+| `tests/` | integration tests against the built binary, the Datalog oracle test |
+| `docs/` | specifications (`SPEC-*`), results (`RESULTS-*`), hook spike, test plan, images |
+| `phase1b/`, `phase1c/` | preregistered studies on SWE-bench trajectories (scripts and aggregates only, no raw data) |
+| `demo1/`, `demo2/`, `demo2b/` | preregistered demos with scripts, recorded agent outputs and results |
+
+The specifications and results were written in German during development and translated for v0.2.0; the German originals are in
+the git history. Recorded agent inputs and outputs (prompts, conclusions, predicates, the demo 2 example project) are kept verbatim
+in German.
+
+## How this was built
+
+*Draft, wording to be confirmed by the author.*
+quipu was developed with Claude Code as the coding agent. The concept, the preregistered experiments, the evaluation criteria and
+all decisions (what to build, what to drop, how to score the results) are the author's; the agent wrote most of the code, ran the
+experiments and drafted the reports under the author's review.
+
+## License
+
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.
+The embedded Cytoscape.js 3.30.2 is MIT-licensed, see `vendor/cytoscape/`.

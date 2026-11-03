@@ -1,0 +1,52 @@
+# Changelog
+
+All notable changes to quipu. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions may break things).
+
+## [0.2.0] – 2026-11-03
+
+First public release.
+
+### Changed (breaking)
+- **Everything is in English:** CLI commands and flags, messages, hook and MCP texts, the web UI, docs and code.
+  - Flags: `--auf` → `--on`, `--dateien` → `--files`, `--verfall` → `--expiry`, `--pruefmittel` → `--checker`,
+    `--grund` → `--reason`, `--regel` → `--rule`, `--zitat` → `--quote`, `--json-pfad` → `--json-path`, `--stufen` → `--buckets`,
+    `--datum-tag` → `--date-only`, `--ja` → `--yes`, `--streng` → `--strict`, `--trocken` → `--dry-run`, `--alle` → `--all`,
+    `--nur-erlaubt` → `--allowed-only`, `--ohne-netz` → `--offline`, `--rueckspiel` → `--replay`, `--jetzt` → `--now`,
+    `--archiv` → `--archive`, `--autor` → `--author`, `--blockieren` → `--block`, `--ruhe` → `--settle`,
+    `--ausgabe-enthaelt/-regex/-gleich` → `--output-contains/-regex/-same`, `--ausgaben-merken` → `--keep-outputs`,
+    `--absolut` → `--absolute`; commands `beobachtungen` → `observations`, `cache leeren` → `cache clear`.
+  - States: green/amber/grey/red with the labels verified, stale, at-risk, unsupported, retracted, refuted.
+  - Expiry classes: `never`, `files`, `ttl:…`, `until:…` (was `nie`, `dateien`, `bis:`).
+  - Data format: English field names in objects and log entries (`claim`/`evidence`, `depends_on`, `record`/`check`/`retract`/
+    `observation`/`attach`, …); `.quipu/config.json`, `.quipu/allow`, `.quipu/cache/outputs/`. Ledgers from 0.1 are not read;
+    there were no outside users, so there is no migration path.
+  - Environment variables: `QUIPU_AUTHOR`, `QUIPU_NOW`, `QUIPU_ARCHIVE`, `QUIPU_MCP_TRACE`.
+  - Serve API: `/api/focus`, `/api/node`, `/api/timeline`, `/api/events`, `?group=author|source|topic`.
+- Derivations are described as "no check of its own" instead of "not checked".
+
+### Added (since 0.1.0)
+- `quipu serve`: read-only web UI on 127.0.0.1 with a 3D overview, a 2D why view, sidebar, search, filters and a timeline
+  that replays the log; live updates via server-sent events. Layout (ForceAtlas2 with a Barnes-Hut octree) runs in Rust.
+- SessionStart hook: a short summary of refuted, stale and at-risk claims at the start of a Claude Code session.
+- Warning when `claim --on` or `derive` builds on premises that are not green; `--strict` rejects instead.
+- `audit --allowed-only`, `--offline`, `--strict` (exit 3 on a failed check); `hooks install-git [--block]`; `watch`.
+- Output matching for command evidence (`--output-contains`, `--output-regex`, `--output-same`), with an opt-in output cache.
+- `init --claude`: merges the project-local `.mcp.json` and `.claude/settings.json`; never touches the global configuration.
+- Demo 2 (coding session) and demo 2b (scripted, no agent) with results.
+
+### Fixed
+- `audit` now also re-checks failed file evidence whose files changed since the failure (a repair went unnoticed before).
+- In the 3D view the sidebar was pushed off-screen after a selection.
+
+## [0.1.0] – 2026-10-24
+
+Local release, not published.
+
+- Append-only, content-addressed ledger (`.quipu/objects`, hash-chained `.quipu/log.jsonl`), file lock, `fsck`.
+- Claims with premises; evidence of three kinds (command with expected exit, source with extractor, derivation), each with an expiry.
+- States from fixed rules with retraction cascade, evaluated by hand and checked against the `ascent` Datalog engine (property test).
+- `audit` with allowlist, confirmation and dry run; replay mode with an archive and a set clock; `why`.
+- MCP server (both protocol eras), Claude Code hook for observing Bash commands, `attach`.
+- `graph --dot` and a self-contained `graph --html`.
+- Demo 1 (preregistered replay over 12 weeks of GitHub history): partial success.

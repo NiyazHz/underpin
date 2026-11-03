@@ -1,76 +1,79 @@
-# Phase 1c – Vorgaben (vorregistriert, 23.10.2026)
+# Phase 1c – Preregistration (2026-10-23)
 
-Frage: Sagt die **Unabhängigkeit** des letzten Belegs vor der Abgabe voraus, ob die Abgabe stimmt –
-über die Bonität (Lösungsquote) des Modells und die Schwierigkeit der Aufgabe hinaus?
+> Translated from German for v0.2.0; content unchanged. File references are the current English names
+> (`phase1b/exploratory_quality.md` was `explorativ_guete.md`). The German original is in the git history.
 
-Daten: dieselben 10 × 500 Läufe wie Phase 1b (mini-SWE-agent v2.0.0, SWE-bench Verified),
-nur abgeschickte Läufe mit Report. Wahrheit: `resolved` aus `report.json`.
+Question: does the **independence** of the last evidence before the submission predict whether the submission is right –
+beyond the model's strength (solve rate) and the difficulty of the task?
 
-## Vorwissen (offengelegt)
+Data: the same 10 × 500 runs as phase 1b (mini-SWE-agent v2.0.0, SWE-bench Verified),
+submitted runs with a report only. Truth: `resolved` from `report.json`.
 
-Aus Phase 1b kenne ich die explorative Gütestufenanalyse (`phase1b/explorativ_guete.md`):
-„relevante Tests grün“ 74,6 % gelöst, „kein grüner Lauf“ 66,3 %, innerhalb der Aufgabe +1,5 / −3,5 pp.
-Diese Stufen nutzten die versteckten FAIL_TO_PASS-Testnamen. Phase 1c nutzt **nur, was ein Werkzeug
-zur Laufzeit sieht** (Befehle, Ausgaben, geänderte Dateien). Die Vorhersagen unten sind im Licht dieses Vorwissens gemacht.
+## Prior knowledge (disclosed)
 
-## Operationalisierung
+From phase 1b I know the exploratory quality-tier analysis (`phase1b/exploratory_quality.md`):
+"relevant tests green" 74.6 % solved, "no green run" 66.3 %, within the task +1.5 / −3.5 pp.
+Those tiers used the hidden FAIL_TO_PASS test names. Phase 1c uses **only what a tool
+sees at run time** (commands, outputs, changed files). The predictions below are made in the light of this prior knowledge.
 
-Wiederverwendet aus `phase1b/analyze.py`: `events`, `cmd_kind` (Edit / Lauf `test` / Lauf `repro`),
-`patch_files`, Grün = Returncode 0 und kein `Traceback|FAILED|AssertionError|Error:` in der Ausgabe.
-Betrachtet werden **grüne Läufe nach dem letzten Edit**. Die Stufe der Abgabe ist die **höchste** Stufe
-unter diesen Läufen (das Beste, was ein Buch zum Abgabezeitpunkt vorweisen könnte).
+## Operationalization
 
-- **Eigene Dateien** des Agenten: Dateien, die im Lauf per Umleitung/`tee`/`cat <<` geschrieben wurden
-  (`REDIR_TARGET_RE`), Dateien unter `/tmp`, und im Abgabe-Diff neu angelegte Dateien (`new file mode`).
-- **Ziele** eines Laufs: alle Tokens im Befehl, die auf `.py` enden oder einen Pfad/Modulnamen mit
-  `test` enthalten (nach Abzug der Werkzeugnamen `pytest`, `runtests.py`, `unittest`).
+Reused from `phase1b/analyze.py`: `events`, `cmd_kind` (edit / run `test` / run `repro`),
+`patch_files`; green = return code 0 and no `Traceback|FAILED|AssertionError|Error:` in the output.
+Considered are **green runs after the last edit**. The tier of the submission is the **highest** tier
+among these runs (the best a ledger could show at the time of submission).
 
-Stufen:
+- **Own files** of the agent: files written during the run by redirect/`tee`/`cat <<`
+  (`REDIR_TARGET_RE`), files under `/tmp`, and files newly created in the submitted diff (`new file mode`).
+- **Targets** of a run: all tokens in the command that end in `.py` or contain a path/module name with
+  `test` (after removing the tool names `pytest`, `runtests.py`, `unittest`).
 
-- **S0 kein Beleg:** kein grüner Lauf nach dem letzten Edit.
-- **S1 Eigenbeleg:** grüner Lauf, dessen Ziele alle eigene Dateien sind, oder `repro`-Lauf
-  (`python -c`, `python - <<`, `python skript.py`), oder Testlauf, dessen Ziele alle eigene Dateien sind.
-- **S2 Fremdbeleg:** grüner `test`-Lauf mit mindestens einem Ziel, das keine eigene Datei ist,
-  oder ohne explizites Ziel (ganze Suite). Bestehende Testdateien, die der Agent nur geändert hat, zählen
-  hier als fremd (Sensitivität unten).
-- **S3 Fremdbeleg, einschlägig:** wie S2, und ein fremdes Ziel passt zu einer geänderten Quelldatei:
-  Ein Token aus Stamm oder Elternverzeichnisnamen einer geänderten Nicht-Testdatei (Länge > 3, nicht
-  `__init__`, `test`, `tests`, nicht die oberste Paketebene wie `django`) steht im Ziel.
+Tiers:
 
-Hilfsgrößen:
-- **Schwierigkeit** der Aufgabe für Modell m: Anteil der **anderen 9** Modelle, die sie lösen
-  (leave-one-model-out), in drei Klassen: 0–3, 4–6, 7–9 von 9.
-- **Sensitivität A:** Ziele, die bestehende, vom Agenten geänderte Testdateien sind (im Diff, nicht neu),
-  zählen als eigen.
+- **S0 no evidence:** no green run after the last edit.
+- **S1 own evidence:** a green run whose targets are all own files, or a `repro` run
+  (`python -c`, `python - <<`, `python script.py`), or a test run whose targets are all own files.
+- **S2 foreign evidence:** a green `test` run with at least one target that is not an own file,
+  or without an explicit target (whole suite). Existing test files that the agent only modified count
+  as foreign here (sensitivity below).
+- **S3 foreign evidence, relevant:** as S2, and a foreign target matches a changed source file:
+  a token from the stem or the parent directory names of a changed non-test file (length > 3, not
+  `__init__`, `test`, `tests`, not the top package level such as `django`) occurs in the target.
 
-## Kennzahlen
+Auxiliary quantities:
+- **Difficulty** of the task for model m: share of the **other 9** models that solve it
+  (leave-one-model-out), in three classes: 0–3, 4–6, 7–9 of 9.
+- **Sensitivity A:** targets that are existing test files modified by the agent (in the diff, not new)
+  count as own.
 
-- **M1** Anteil und Fehlerrate (1 − gelöst) je Stufe, gesamt und je Modell, Wilson-95-%-KI.
-- **M2 (Hauptmaß Effekt)** Fehlerraten-Differenz **S1 − (S2∪S3)**, Mantel-Haenszel-gewichtet über
-  Schichten Modell × Schwierigkeitsklasse. 95-%-KI per Cluster-Bootstrap über Aufgaben (1000 Ziehungen).
-  Zusätzlich roh (ungeschichtet) und nur nach Modell geschichtet.
-- **M3** dasselbe für S0 − (S2∪S3) und S2 − S3.
-- **M4 (Hauptmaß Vorhersage)** Brier, 5-fach-CV über Aufgaben, je Modell gerechnet und gepoolt:
-  (a) p = Lösungsquote des Modells (Basis, ≈ 0,20), (b) p = Quote je Modell × Stufe,
-  (c) p = Quote je Modell × Schwierigkeit, (d) (c) plus additiver Stufen-Versatz (mittleres Residuum
-  je Stufe im Trainingsteil). Zugewinn b−a und d−c mit Bootstrap-KI (gepaarte Fehler, über Aufgaben).
-- **M5** Effekt je Modell: Anzahl Modelle, in denen S1 eine höhere Fehlerrate hat als S2∪S3
-  (nach Schwierigkeit geschichtet).
-- **Prüfung der Zuordnung:** ≥ 40 zufällige Abgaben, geschichtet nach Stufe (je 10 für S0–S3, Seed 1),
-  von mir (Agent, nicht Mensch) gegen die Befehle nach dem letzten Edit geprüft. Präzision je Stufe.
+## Metrics
 
-## Kriterien
+- **M1** share and error rate (1 − solved) per tier, overall and per model, Wilson 95 % CI.
+- **M2 (main measure of the effect)** error rate difference **S1 − (S2∪S3)**, Mantel-Haenszel weighted over
+  strata model × difficulty class. 95 % CI by cluster bootstrap over tasks (1,000 draws).
+  In addition raw (unstratified) and stratified by model only.
+- **M3** the same for S0 − (S2∪S3) and S2 − S3.
+- **M4 (main measure of prediction)** Brier, 5-fold CV over tasks, computed per model and pooled:
+  (a) p = solve rate of the model (baseline, ≈ 0.20), (b) p = rate per model × tier,
+  (c) p = rate per model × difficulty, (d) (c) plus an additive tier offset (mean residual
+  per tier in the training part). Gains b−a and d−c with bootstrap CI (paired errors, over tasks).
+- **M5** effect per model: number of models in which S1 has a higher error rate than S2∪S3
+  (stratified by difficulty).
+- **Checking the assignment:** ≥ 40 random submissions, stratified by tier (10 each for S0–S3, seed 1),
+  checked by me (an agent, not a human) against the commands after the last edit. Precision per tier.
 
-- **Deutlich:** M2 ≥ 5 pp mit KI-Untergrenze > 0 **und** M4 Zugewinn d−c ≥ 0,005 mit KI-Untergrenze > 0.
-- **Schwach:** M2-KI-Untergrenze > 0, aber eines der beiden Maße unter der Schwelle.
-- **Nullbefund:** M2-KI enthält 0 oder |M2| < 2 pp, und Zugewinn d−c < 0,002.
-- Kein Abbruch vorgesehen; bei weniger als 100 Abgaben in S1 oder S2∪S3 wird das als Mangel berichtet.
+## Criteria
 
-## Vorhersagen
+- **Clear:** M2 ≥ 5 pp with a CI lower bound > 0 **and** M4 gain d−c ≥ 0.005 with a CI lower bound > 0.
+- **Weak:** M2 CI lower bound > 0, but one of the two measures below the threshold.
+- **Null finding:** M2 CI contains 0 or |M2| < 2 pp, and gain d−c < 0.002.
+- No abort planned; fewer than 100 submissions in S1 or S2∪S3 are reported as a shortcoming.
 
-1. Roh hat S1 eine um **≥ 5 pp** höhere Fehlerrate als S2∪S3.
-2. Nach Schichtung (Modell × Schwierigkeit) schrumpft die Differenz auf **< 3 pp**; Ergebnis „schwach“ oder „Nullbefund“, nicht „deutlich“.
-3. Brier-Zugewinn der Stufe über die Bonität (b−a) **< 0,005**; über Bonität + Schwierigkeit (d−c) **< 0,003**.
-4. S2 − S3 (einschlägig vs. nicht) adjustiert **< 3 pp**.
-5. S1 ist bei mindestens **3** Modellen die häufigste Stufe; S0 umfasst gesamt **≤ 10 %** der Abgaben.
-6. Schwierigkeit erklärt mehr als die Stufe: Brier-Zugewinn c−a ist **mindestens 10-mal** so groß wie b−a.
+## Predictions
+
+1. Raw, S1 has an error rate at least **5 pp** higher than S2∪S3.
+2. After stratification (model × difficulty) the difference shrinks to **< 3 pp**; result "weak" or "null finding", not "clear".
+3. Brier gain of the tier beyond model strength (b−a) **< 0.005**; beyond model strength + difficulty (d−c) **< 0.003**.
+4. S2 − S3 (relevant vs. not) adjusted **< 3 pp**.
+5. S1 is the most frequent tier in at least **3** models; S0 covers **≤ 10 %** of the submissions overall.
+6. Difficulty explains more than the tier: the Brier gain c−a is **at least 10 times** as large as b−a.

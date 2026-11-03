@@ -1,44 +1,47 @@
-# Demo 2: Ergebnis (Fallstudie, eine Sitzung)
+# Demo 2: results (case study, one session)
 
-Stand 24.10.2026. Vorgaben: `VORGABEN.md`, Tabellen: `ergebnis.md`. Sitzung: Claude Code 2.1.310, Sonnet 5.5, 36 Turns,
-0,14 USD (21k Cache-Schreib-, 111k Cache-Lese-, 3,9k Output-Token).
+As of 2026-10-24. Specification: `PREREGISTRATION.md`, tables: `results_tables.md`. Session: Claude Code 2.1.310, Sonnet 5.5, 36 turns,
+0.14 USD (21k cache-write, 111k cache-read, 3.9k output tokens).
 
-Der Agent buchte 10 Aussagen, 8 mit Befehlsbeleg (2 negativ) und 2 Ableitungen. Alle 10 waren grün.
-Alle 8 Befehlsbelege tragen Dateien, auch die indirekte Abhängigkeit (Warenkorb-Tests hängen an `preise.py`).
+> Translated from German for v0.2.0; numbers unchanged. The session ledger was converted to the v0.2.0 format and the evaluation
+> re-run; the tables are identical. The claims quoted below were written by the agent in German; English glosses are given in brackets.
 
-## Zahlen
+The agent recorded 10 claims, 8 with command evidence (2 negative) and 2 derivations. All 10 were green.
+All 8 pieces of command evidence name files, including the indirect dependency (the cart tests depend on `preise.py`).
 
-| Änderung | markiert | davon wahr | audit prüft | danach rot | danach grün | danach gelb | verpasst |
+## Numbers
+
+| Change | flagged | of these true | audit checks | red after | green after | amber after | missed |
 |---|---|---|---|---|---|---|---|
-| Bruch (Rabattgrenze 30 → 50) | 9 von 10 | 3 | 7 von 8 | 3 | 4 | 2 | 0 |
-| Neutral (Kommentar) | 3 | 3 | 2 von 8 | 0 | 3 | 0 | 0 |
-| Refactoring (`sum()`) | 3 | 3 | 2 von 8 | 0 | 3 | 0 | 0 |
+| Break (discount limit 30 → 50) | 9 of 10 | 3 | 7 of 8 | 3 | 4 | 2 | 0 |
+| Neutral (comment) | 3 | 3 | 2 of 8 | 0 | 3 | 0 | 0 |
+| Refactoring (`sum()`) | 3 | 3 | 2 of 8 | 0 | 3 | 0 | 0 |
 
-Beim Bruch sind 6 Aussagen falsch geworden (`wahrheit.json`):
-- 3 sind nach `audit` rot: die Preis-Tests, „31 % wird abgewiesen“ und die gesamte Suite.
-- 2 sind gelb (gefährdet): die Ableitungen „Rabatt auf 0–30 % begrenzt“ und „alle drei Module grün“.
-- 1 ist grün: #6 „`kasse 19.99 30` (Obergrenze 30 % ist erlaubt) gibt 13.99 aus“. Siehe unten.
+With the break 6 claims became false (`truth.json`):
+- 3 are red after `audit`: the price tests, "31 % is rejected" and the whole suite.
+- 2 are amber (at-risk): the derivations "discount limited to 0–30 %" and "all three modules green".
+- 1 is green: #6 "`kasse 19.99 30` (Obergrenze 30 % ist erlaubt) gibt 13.99 aus" [the upper limit of 30 % is allowed; prints 13.99]. See below.
 
-Die 3 Fehlalarme (#2, #4, #7) hat `audit` von selbst wieder grün gemacht.
+`audit` turned the 3 false alarms (#2, #4, #7) green again by itself.
 
-## Vorhersagen
+## Predictions
 
-| # | Vorhersage | Ergebnis | |
+| # | Prediction | Result | |
 |---|---|---|---|
-| 1 | Bruch: nichts verpasst, jede falsche Aussage nach `audit` rot oder gelb | verpasst 0, aber #6 grün | ✗ streng / ✓ wenn #6 als wahr gilt |
-| 2 | Neutral/Refactoring: nach `audit` nichts mehr markiert | 0 und 0 | ✓ |
-| 3 | `audit` prüft dort höchstens die Hälfte der Befehlsbelege | 2 von 8 | ✓ |
-| 4 | Hook-Abdeckung 100 % | 8 von 8 | ✓ |
-| 5 | ≥ 80 % der Belege mit Dateien | 8 von 8 | ✓ |
+| 1 | Break: nothing missed, every false claim red or amber after `audit` | missed 0, but #6 green | ✗ strictly / ✓ if #6 counts as true |
+| 2 | Neutral/refactoring: nothing flagged after `audit` | 0 and 0 | ✓ |
+| 3 | `audit` checks at most half of the command evidence there | 2 of 8 | ✓ |
+| 4 | Hook coverage 100 % | 8 of 8 | ✓ |
+| 5 | ≥ 80 % of the evidence with files | 8 of 8 | ✓ |
 
-## Einordnung
+## Interpretation
 
-- **Der Gegensatz zu Demo 1 ist der eigentliche Befund.** Hier räumt `audit` alle Fehlalarme selbst ab. Der Grund: Jeder Beleg ist ein Test,
-  der die Aussage selbst prüft. quipu muss nicht wissen, ob die Aussage nach der Änderung noch gilt, es führt den Test einfach neu aus.
-  In Demo 1 beruhten die Folgerungen auf Werten (Commit-Datum). Eine Ableitung lässt sich nicht neu ausführen, also blieben sie gelb.
-  Folgerung für v0.2: Ableitungen sollten eine ausführbare Prüfung bekommen können.
-- **#6 zeigt eine Grenze, die der Agent selbst benannt hat:** quipu prüft bei Befehlen nur den Exit-Code, nicht die Ausgabe.
-  Der Text sagt mehr („Obergrenze 30 %“, „gibt 13.99 aus“), als der Beleg prüft. Ein Abgleich der Ausgabe wäre eine kleine Erweiterung für v0.2.
-- **Aufwand:** Bei Neutral und Refactoring liefen 2 statt 8 Befehle. Beim Bruch waren es 7 von 8, weil fast alles an `preise.py` hängt.
-- **Ehrlich begrenzt:** eine Sitzung, ein selbst gebautes Projekt, die Änderungen vorab bekannt, die Wahrheit von mir beurteilt
-  (nach dem Text, vor den Änderungen festgelegt). Eine Fallstudie, keine Statistik.
+- **The contrast with demo 1 is the actual finding.** Here `audit` clears all false alarms by itself. The reason: every piece of evidence is a test
+  that checks the claim itself. quipu does not need to know whether the claim still holds after the change; it simply re-runs the test.
+  In demo 1 the conclusions rested on values (commit date). A derivation cannot be re-run, so they stayed amber.
+  Consequence for v0.2: derivations should be able to get an executable check.
+- **#6 shows a limit that the agent named itself:** for commands quipu checks only the exit code, not the output.
+  The text says more ("upper limit 30 %", "prints 13.99") than the evidence checks. Output matching would be a small extension for v0.2.
+- **Effort:** for neutral and refactoring 2 instead of 8 commands ran. For the break it was 7 of 8, because almost everything depends on `preise.py`.
+- **Honestly limited:** one session, a self-built project, the changes known in advance, the truth judged by me
+  (by the text, fixed before the changes). A case study, not statistics.

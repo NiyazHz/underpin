@@ -1,0 +1,27 @@
+# Security
+
+## Model
+
+quipu is a local tool for one user on one machine. Its security properties, in short:
+
+- **No command runs without consent.** `audit` only runs a command that is on the allowlist `.quipu/allow` or that you confirm
+  interactively. `--yes` only applies to evidence recorded via the CLI. Evidence recorded via MCP or the Claude Code hook is only
+  re-run from the allowlist. The git pre-commit hook and `watch` use `--allowed-only` and never ask.
+- **The MCP server executes nothing.** None of its tools runs a command; command evidence from an agent can only come from an
+  observation that the hook recorded after the harness itself ran the command.
+- **`quipu serve` is read-only and local.** It binds to 127.0.0.1 only, accepts only GET/HEAD, rejects foreign Host headers
+  (DNS rebinding), sends a strict Content Security Policy without inline scripts, renders user text only as text, writes nothing,
+  runs nothing and fetches nothing. It has no access token: other users on the same machine can read the port.
+- **Sources** are fetched over http/https only, with a 30 s timeout and a 5 MB size limit.
+- **Output cache (opt-in).** With `init --claude --keep-outputs` the hook keeps command outputs (which can contain secrets) in
+  `.quipu/cache/outputs/` with mode 600 (directories 700) and a `.gitignore`, at most 64 KiB each and the last 200. Only output
+  matching reads them; `serve`, MCP replies and `graph` never return them. `quipu cache clear` deletes them.
+- **Integrity, not authenticity.** `fsck` detects damaged objects and a broken hash chain, but whoever can write the files can
+  recompute the chain. There are no signatures.
+- **Global Claude Code configuration is never touched.** `init --claude` only writes `<project>/.mcp.json` and
+  `<project>/.claude/settings.json` and refuses if those would be the global configuration.
+
+## Reporting a vulnerability
+
+Please do not open a public issue. Use GitHub's private vulnerability reporting for this repository
+("Security" tab → "Report a vulnerability"). You can expect an answer within a week.

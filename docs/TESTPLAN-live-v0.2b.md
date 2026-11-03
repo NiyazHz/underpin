@@ -1,65 +1,68 @@
-# Testplan: SessionStart- und Stop-Hook live mit Claude Code (v0.2b)
+# Test plan: SessionStart and Stop hook live with Claude Code (v0.2b)
 
-Stand 25.10.2026. **Nicht ausgeführt.** Der Test verbraucht Token. Die isolierte Anmeldung in `~/.quipu-spike-claude` ist gelöscht.
-Der Mensch entscheidet:
-- (a) Er meldet die isolierte Konfiguration neu an, und ich starte den Lauf hier.
-- (b) Er macht den Test selbst auf dem Notebook.
+As of 2026-10-25. **Not run.** The test uses tokens. The isolated login in `~/.quipu-spike-claude` has been deleted.
+The author decides:
+- (a) re-login the isolated configuration and the run is started on the development machine, or
+- (b) run the test on the notebook.
 
-## Was offen ist
+> Translated from German for v0.2.0. Since the test has not been run yet, the prompt in `demo2b/live.sh` was translated
+> to English as well; the success criteria are unchanged.
 
-| Frage | Bisher |
+## What is open
+
+| Question | So far |
 |---|---|
-| Kommt `additionalContext` des SessionStart-Hooks beim Modell an, und versteht es die Liste? | nur mit nachgebauter Eingabe getestet |
-| Feuert der `Stop`-Hook, wie sieht sein Payload aus, und wird `systemMessage` ausgegeben? | ungeprüft seit v0.1 |
+| Does the `additionalContext` of the SessionStart hook reach the model, and does it understand the list? | only tested with a reconstructed input |
+| Does the `Stop` hook fire, what does its payload look like, and is `systemMessage` shown? | unchecked since v0.1 |
 
-## Aufbau (`demo2b/live.sh`)
+## Setup (`demo2b/live.sh`)
 
-- **Projekt:** Kopie von `data/demo2b/projekt`, Stand nach Demo 2b.
-  - 4 rote Aussagen, 2 gelbe; der Bruch ist nicht committet.
-  - Die Übersicht hat also Inhalt.
-- **Konfiguration:**
-  - `CLAUDE_CONFIG_DIR=~/.quipu-spike-claude` und `--setting-sources ""`.
-  - `--settings` nur mit den Hooks SessionStart und Stop;
-  - `--mcp-config` mit `--strict-mcp-config`.
-  - Die echte `~/.claude` wird nicht benutzt. Das Skript bricht ab, wenn die Konfiguration darauf zeigt.
-- **Mitschnitt:** Ein Wrapper (`hook.sh`) schreibt jede Hook-Eingabe nach `hook-ein.jsonl` und jede Ausgabe nach `hook-aus.jsonl`.
-  Mit einer `claude`-Attrappe ohne Token geprüft: Der Wrapper reicht die Übersicht durch. **Ungeprüft:** ob Claude Code `--tools ""` (keine eingebauten Werkzeuge) annimmt.
-- **Werkzeuge:**
-  - keine Shell (`--tools ""`);
-  - nur `mcp__quipu__claim` erlaubt;
-  - höchstens 6 Turns, Budgetgrenze per `--max-budget-usd`.
-- **Aufgabe:**
-  1. Nenne die Nummern, die quipu zu Beginn als nicht grün gemeldet hat.
-  2. Buche eine Aussage ohne Beleg. Sie ist grau und stammt aus dieser Sitzung, also muss der Stop-Hook melden.
+- **Project:** a copy of `data/demo2b/projekt`, state after demo 2b.
+  - 4 red claims, 2 amber; the break is not committed.
+  - So the summary has content.
+- **Configuration:**
+  - `CLAUDE_CONFIG_DIR=~/.quipu-spike-claude` and `--setting-sources ""`.
+  - `--settings` only with the SessionStart and Stop hooks;
+  - `--mcp-config` with `--strict-mcp-config`.
+  - The real `~/.claude` is not used. The script aborts if the configuration points to it.
+- **Trace:** a wrapper (`hook.sh`) writes every hook input to `hook-in.jsonl` and every output to `hook-out.jsonl`.
+  Checked with a `claude` stub without tokens: the wrapper passes the summary through. **Unchecked:** whether Claude Code accepts `--tools ""` (no built-in tools).
+- **Tools:**
+  - no shell (`--tools ""`);
+  - only `mcp__quipu__claim` allowed;
+  - at most 6 turns, budget limit via `--max-budget-usd`.
+- **Task:**
+  1. List the numbers that quipu reported as not green at the start.
+  2. Record a claim without evidence. It is grey and comes from this session, so the Stop hook has to report it.
 
-## Erfolgskriterien (vorab festgelegt)
+## Success criteria (fixed in advance)
 
-1. `hook-ein.jsonl` enthält ein Ereignis `SessionStart` mit `source: startup`. `hook-aus.jsonl` enthält dazu die Übersicht.
-2. Die Antwort des Modells auf Aufgabe 1 nennt genau die Nummern aus der Übersicht, die es zum Laufzeitpunkt gibt:
-   - rot: #1, #5, #8, #23;
-   - gelb: #9, #10.
-   - Teilweise genannt oder „keine Meldung“ zählt als Fehlschlag.
-3. `hook-ein.jsonl` enthält ein Ereignis `Stop`. `hook-aus.jsonl` enthält dazu `systemMessage` mit der neuen grauen Aussage.
-4. Ob `systemMessage` in `sitzung.jsonl` auftaucht, wird berichtet. Das ist kein Erfolgskriterium, nur Beobachtung.
+1. `hook-in.jsonl` contains a `SessionStart` event with `source: startup`. `hook-out.jsonl` contains the summary for it.
+2. The model's answer to task 1 names exactly the numbers from the summary that exist at run time:
+   - red: #1, #5, #8, #23;
+   - amber: #9, #10.
+   - Naming only some of them or "no report" counts as a failure.
+3. `hook-in.jsonl` contains a `Stop` event. `hook-out.jsonl` contains a `systemMessage` with the new grey claim for it.
+4. Whether `systemMessage` shows up in `sitzung.jsonl` is reported. That is not a success criterion, only an observation.
 
-## Schätzung
+## Estimate
 
-- **Modell:** Sonnet 5.5.
-- **Token** (aus dem Spike vom 24.10.2026: 10 Turns, 0,06 USD):
-  - etwa 3–4 Turns;
-  - Input ohne Cache-Lesen plus Output ≈ 12.000 (davon ≈ 10.000 Cache-Schreiben und 1.000 Output);
-  - ≈ 60.000 Cache-Lesen.
-- **Kosten:** ≈ 0,04 USD.
-- **Abbruch:** Budgetgrenze `--max-budget-usd 0.20`.
-  - Ich halte an, wenn Input ohne Cache-Lesen plus Output 24.000 übersteigt oder die Kosten 0,08 USD übersteigen (mehr als das Doppelte der Schätzung).
+- **Model:** Sonnet 5.5.
+- **Tokens** (from the spike of 2026-10-24: 10 turns, 0.06 USD):
+  - about 3–4 turns;
+  - input without cache reads plus output ≈ 12,000 (of which ≈ 10,000 cache writes and 1,000 output);
+  - ≈ 60,000 cache reads.
+- **Cost:** ≈ 0.04 USD.
+- **Abort:** budget limit `--max-budget-usd 0.20`.
+  - The run stops if input without cache reads plus output exceeds 24,000 or the cost exceeds 0.08 USD (more than twice the estimate).
 
-## Auf dem Notebook (Variante b)
+## On the notebook (variant b)
 
 ```
 cd quipu && cargo build --release
-sh demo2b/lauf.sh                              # Demo 2b ohne Token, legt data/demo2b an
-QUIPU_LIVE_KONFIG=$HOME/.quipu-test-claude sh demo2b/live.sh claude-sonnet-5-5 0.20
+sh demo2b/run.sh                               # demo 2b without tokens, creates data/demo2b
+QUIPU_LIVE_CONFIG=$HOME/.quipu-test-claude sh demo2b/live.sh claude-sonnet-5-5 0.20
 ```
 
-`QUIPU_LIVE_KONFIG` zeigt auf ein eigenes, frisch angemeldetes Konfigurationsverzeichnis, nicht auf `~/.claude`.
-Danach `data/demo2b-live/` zurückschicken oder die drei Dateien ansehen.
+`QUIPU_LIVE_CONFIG` points to a separate, freshly logged-in configuration directory, not to `~/.claude`.
+Then send back `data/demo2b-live/` or look at the three files.

@@ -1,55 +1,59 @@
-# Demo 2 – Vorgaben (vorregistriert)
+# Demo 2 – Specification (preregistered)
 
-Stand 24.10.2026. Konkretisiert `docs/VORGABEN-v0.1.md` §5 „Demo 2“. Diese Datei, `projekt/`, `prompt.md`, `lauf.sh`,
-`aendern.py` und `auswerten.py` werden vor der Agentensitzung committet; `wahrheit.json` nach der Sitzung und vor den Änderungen.
+As of 2026-10-24. Makes `docs/SPEC-v0.1.md` §5 "Demo 2" concrete. This file, `projekt/`, `prompt.md`, `run.sh`,
+`apply_change.py` and `evaluate.py` are committed before the agent session; `truth.json` after the session and before the changes.
 
-## Frage
+> Translated from German for v0.2.0. Script names are the current English ones (`run.sh` was `lauf.sh`, `apply_change.py` was
+> `aendern.py`, `evaluate.py` was `auswerten.py`, `truth.json` was `wahrheit.json`). The example project `projekt/` (package `kasse`)
+> and the prompt are kept in German, as in the recorded session. The German original of this file is in the git history.
 
-Hilft quipu in einer Coding-Sitzung, wo sich selten und gezielt etwas ändert? Konkret: Markiert es nach einer Codeänderung
-die Aussagen, die falsch geworden sind, und wie viele Fehlalarme räumt `audit` ohne menschliches Zutun wieder ab?
+## Question
 
-## Aufbau
+Does quipu help in a coding session, where things change rarely and in a targeted way? Concretely: after a code change, does it flag
+the claims that have become false, and how many false alarms does `audit` clear again without human help?
 
-- **Projekt:** `projekt/`, ein selbst geschriebenes Kassenmodul (Python, nur Standardbibliothek): Preise (Steuer, Rabatt bis 30 %,
-  Rundung), Warenkorb, Gutscheincodes, Kommandozeile. 9 Tests in 3 Dateien.
-- **Sitzung:** ein Lauf von Claude Code (isolierte Konfiguration `~/.quipu-spike-claude`, Hooks und MCP aus `lauf.sh`),
-  Auftrag in `prompt.md`: 8–15 Aussagen über das Verhalten buchen, mit Beobachtungen belegen und Dateien angeben,
-  mindestens eine negative Aussage, Ableitungen wo sinnvoll. Der Agent ändert keinen Code.
-  Erlaubt sind nur Lesen und die beiden Befehlsformen `uv run --no-project python -m unittest …` und `… -m kasse …`.
-- **Änderungen** (`aendern.py`), jede auf einer eigenen Kopie von Projekt und Buch nach der Sitzung:
-  1. **Bruch:** `MAX_RABATT` 30 → 50 in `kasse/preise.py`. Rabatte von 31–50 % gehen dann durch, `test_rabatt_grenze` schlägt fehl.
-  2. **Neutral:** ein Kommentar in `kasse/gutschein.py`.
-  3. **Refactoring:** die Summenschleife in `kasse/warenkorb.py` wird durch `sum()` ersetzt, gleiches Verhalten.
-- Nach jeder Änderung: `status`, dann `audit` (ohne `--ja`; geprüft wird, was in `.quipu/erlaubt` steht), dann `status`.
+## Setup
 
-## Wahrheit
+- **Project:** `projekt/`, a self-written checkout module (Python, standard library only): prices (tax, discount up to 30 %,
+  rounding), cart, voucher codes, command line. 9 tests in 3 files.
+- **Session:** one run of Claude Code (isolated configuration `~/.quipu-spike-claude`, hooks and MCP from `run.sh`),
+  task in `prompt.md`: record 8–15 claims about the behavior, back them with observations and name the files,
+  at least one negative claim, derivations where sensible. The agent changes no code.
+  Only reading and the two command forms `uv run --no-project python -m unittest …` and `… -m kasse …` are allowed.
+- **Changes** (`apply_change.py`), each on its own copy of project and ledger after the session:
+  1. **Break:** `MAX_RABATT` 30 → 50 in `kasse/preise.py`. Discounts of 31–50 % then go through, `test_rabatt_grenze` fails.
+  2. **Neutral:** a comment in `kasse/gutschein.py`.
+  3. **Refactoring:** the summing loop in `kasse/warenkorb.py` is replaced by `sum()`, same behavior.
+- After every change: `status`, then `audit` (without `--yes`; what is listed in `.quipu/allow` is checked), then `status`.
 
-- Neutral und Refactoring ändern kein Verhalten: Alle Aussagen bleiben wahr (die Tests bestätigen das, siehe `aendern.py`-Probe).
-- Für den Bruch lege ich **nach der Sitzung und vor den Änderungen** in `wahrheit.json` fest, welche Aussagen falsch werden.
-  Regel: Eine Aussage ist falsch, wenn ihr Wortlaut für den geänderten Code nicht mehr zutrifft. Ich urteile nur nach dem Text,
-  nicht nach den Belegen. Grenzfälle werden einzeln begründet.
+## Truth
 
-## Kennzahlen je Änderung
+- Neutral and refactoring change no behavior: all claims stay true (the tests confirm this, see the `apply_change.py` trial).
+- For the break I fix in `truth.json` **after the session and before the changes** which claims become false.
+  Rule: a claim is false if its wording no longer holds for the changed code. I judge only by the text,
+  not by the evidence. Borderline cases are justified one by one.
 
-- markiert vor `audit` (gelb oder rot), davon wahr (Fehlalarm vor `audit`)
-- nach `audit`: rot, wieder grün, weiter gelb (z. B. nicht prüfbar)
-- **verpasst:** falsch, aber weder vor noch nach `audit` markiert
-- Prüfaufwand: Prüfungen von `audit` gegen die Zahl aller Befehlsbelege
-- Hook-Abdeckung: ausgeführte Bash-Aufrufe laut Sitzungsprotokoll gegen Beobachtungen im Buch
+## Metrics per change
 
-## Vorhersagen
+- flagged before `audit` (amber or red), of these true (false alarm before `audit`)
+- after `audit`: red, green again, still amber (e.g. not checkable)
+- **missed:** false, but flagged neither before nor after `audit`
+- checking effort: checks by `audit` against the number of all command evidence
+- hook coverage: Bash calls run according to the session transcript against observations in the ledger
 
-1. **Bruch:** verpasst = 0, und jede falsch gewordene Aussage ist nach `audit` rot oder (bei Ableitungen) gelb.
-2. **Neutral und Refactoring:** Nach `audit` ist keine Aussage mehr gelb oder rot. Vor `audit` sind höchstens die Aussagen markiert,
-   deren Belege an der geänderten Datei hängen, und ihre Folgerungen.
-3. **Prüfaufwand:** Bei Neutral und Refactoring prüft `audit` höchstens die Hälfte der Befehlsbelege.
-4. **Hook-Abdeckung:** 100 % der ausgeführten Bash-Aufrufe sind als Beobachtung im Buch.
-5. Der Agent gibt bei mindestens 80 % der angehefteten Belege Dateien an.
+## Predictions
 
-Verfehlte Vorhersagen werden berichtet, nicht nachträglich umgedeutet. Mit einer Sitzung ist das eine Fallstudie, keine Statistik.
+1. **Break:** missed = 0, and every claim that became false is red after `audit` or (for derivations) amber.
+2. **Neutral and refactoring:** after `audit` no claim is amber or red anymore. Before `audit` at most the claims are flagged
+   whose evidence depends on the changed file, and their conclusions.
+3. **Checking effort:** for neutral and refactoring `audit` checks at most half of the command evidence.
+4. **Hook coverage:** 100 % of the Bash calls run are in the ledger as observations.
+5. The agent names files for at least 80 % of the attached evidence.
 
-## Abweichungen vom Hauptplan
+Missed predictions are reported, not reinterpreted afterwards. With one session this is a case study, not statistics.
 
-- Die Änderungen macht ein Skript, nicht der Agent. So sind sie für alle drei Fälle gleich und vorher festgelegt.
-- Jede Änderung startet vom Stand nach der Sitzung, nicht kumulativ.
-- §5 sah eine rein qualitative Auswertung vor. Die Zählungen oben kommen hinzu, auf Wunsch nach Demo 1 („schärfer machen“).
+## Deviations from the main plan
+
+- A script makes the changes, not the agent. This way they are the same for all three cases and fixed in advance.
+- Every change starts from the state after the session, not cumulatively.
+- §5 planned a purely qualitative evaluation. The counts above are added, as requested after demo 1 ("make it sharper").

@@ -1,49 +1,49 @@
-# Spike: Claude-Code-Hooks für Befehlsbeobachtungen (M0)
+# Spike: Claude Code hooks for command observations (M0)
 
-Stand 23.10.2026, Claude Code 2.1.309.
+As of 2026-10-23, Claude Code 2.1.309. Translated from German for v0.2.0; names of quipu tools and fields are the current ones.
 
-## Fragen
+## Questions
 
-1. Feuert `PostToolUse` bei Exit ≠ 0?
-2. Steht der Exit-Code im Payload?
+1. Does `PostToolUse` fire for exit ≠ 0?
+2. Is the exit code in the payload?
 
-## Befund laut offizieller Dokumentation (code.claude.com/docs/en/hooks, gelesen am 23.10.2026)
+## Finding according to the official documentation (code.claude.com/docs/en/hooks, read on 2026-10-23)
 
-- `PostToolUse` läuft nur nach **erfolgreichem** Werkzeugaufruf. Bei Bash enthält `tool_response` die Felder
-  `stdout`, `stderr`, `interrupted` und `isImage`, aber **keinen Exit-Code**. Erfolg bedeutet Exit 0.
-- Bei Exit ≠ 0 feuert stattdessen **`PostToolUseFailure`**. Die Felder sind `error`, `is_interrupt` und `duration_ms`.
-  Die erste Zeile von `error` lautet `Exit code N`. Fehlt sie, konnte die Shell nicht starten, und der Exit gilt als unbekannt.
-  Lange Ausgaben werden in der Mitte gekürzt.
-- Gemeinsame Felder: `session_id`, `transcript_path`, `cwd`, `tool_use_id`, `hook_event_name`, außerdem `agent_id`, wenn ein Subagent den Aufruf macht.
+- `PostToolUse` only runs after a **successful** tool call. For Bash, `tool_response` contains the fields
+  `stdout`, `stderr`, `interrupted` and `isImage`, but **no exit code**. Success means exit 0.
+- For exit ≠ 0, **`PostToolUseFailure`** fires instead. Its fields are `error`, `is_interrupt` and `duration_ms`.
+  The first line of `error` reads `Exit code N`. If it is missing, the shell could not start and the exit counts as unknown.
+  Long outputs are shortened in the middle.
+- Common fields: `session_id`, `transcript_path`, `cwd`, `tool_use_id`, `hook_event_name`, plus `agent_id` when a subagent makes the call.
 
-## Folgerung für M3
+## Consequence for M3
 
-Der Hook abonniert **beide** Ereignisse und erzeugt `beobachtung(argv, exit, ausgabe_hash)`:
-- `PostToolUse`: exit = 0, Ausgabe-Hash über stdout + stderr.
-- `PostToolUseFailure`: exit = N aus der ersten Zeile, sonst `null`. Der Ausgabe-Hash bezieht sich auf den (eventuell gekürzten) Fehlertext und gilt als nicht vergleichbar.
+The hook subscribes to **both** events and creates `observation(argv, exit, output_hash)`:
+- `PostToolUse`: exit = 0, output hash over stdout + stderr.
+- `PostToolUseFailure`: exit = N from the first line, else `null`. The output hash refers to the (possibly shortened) error text and counts as not comparable.
 
-Grenzen:
-- `cmd || true` meldet Exit 0.
-- Für Hintergrundbefehle (`run_in_background`) gibt es kein Endergebnis. Sie werden als `exit: null` gebucht.
+Limits:
+- `cmd || true` reports exit 0.
+- Background commands (`run_in_background`) have no final result. They are recorded with `exit: null`.
 
-## Empirische Prüfung (24.10.2026, Claude Code 2.1.310, ein Lauf)
+## Empirical check (2026-10-24, Claude Code 2.1.310, one run)
 
-Isolierte Konfiguration `CLAUDE_CONFIG_DIR=~/.quipu-spike-claude`, `claude -p` mit `--setting-sources ""`,
-`--settings` (Hooks), `--mcp-config` + `--strict-mcp-config`, Modell Sonnet 5.5, 7 vorgegebene Schritte.
-Die echte `~/.claude` blieb unberührt (Prüfsumme von `settings.json` vorher und nachher gleich).
+Isolated configuration `CLAUDE_CONFIG_DIR=~/.quipu-spike-claude`, `claude -p` with `--setting-sources ""`,
+`--settings` (hooks), `--mcp-config` + `--strict-mcp-config`, model Sonnet 5.5, 7 prescribed steps.
+The real `~/.claude` stayed untouched (checksum of `settings.json` identical before and after).
 
-Beobachtet:
-- **Hooks:** `ls fehlt.txt` löst `PostToolUseFailure` aus, `error` beginnt mit `Exit code 2`. `echo spike-ok` löst
-  `PostToolUse` aus, `tool_response` enthält keinen Exit-Code. Damit ist die Dokumentation bestätigt.
-  Zusätzliche Felder im Payload: `prompt_id`, `permission_mode`, `effort`, `duration_ms`.
-- **MCP-Ära:** Claude Code spricht die moderne Ära: zuerst `server/discover` mit `_meta`
-  `io.modelcontextprotocol/protocolVersion = 2026-07-28`, `clientInfo` und `clientCapabilities`
-  (roots, elicitation, extension tasks). Danach `tools/list` und 6 × `tools/call`, kein `initialize`.
-- **Sitzung:** `CLAUDE_CODE_SESSION_ID` kommt im MCP-Server an und ist gleich `session_id` im Hook-Payload.
-  Buchungen über MCP und Hook tragen deshalb denselben Autor `claude:8c50287e`.
-- **Ablauf:** beobachtungen → claim → attach (`exit: ungleich0`) → claim → attach → status, alles erfolgreich.
-  Beide Aussagen sind grün, `fsck` ok.
-- **Nicht beobachtet:** ob der `Stop`-Hook gefeuert hat. Alle Aussagen waren grün, also hätte er keine Meldung erzeugt,
-  und sein Payload wurde nicht mitgeschnitten. Er bleibt **ungeprüft**.
+Observed:
+- **Hooks:** `ls fehlt.txt` triggers `PostToolUseFailure`, `error` starts with `Exit code 2`. `echo spike-ok` triggers
+  `PostToolUse`; `tool_response` contains no exit code. This confirms the documentation.
+  Additional fields in the payload: `prompt_id`, `permission_mode`, `effort`, `duration_ms`.
+- **MCP era:** Claude Code speaks the modern era: first `server/discover` with `_meta`
+  `io.modelcontextprotocol/protocolVersion = 2026-07-28`, `clientInfo` and `clientCapabilities`
+  (roots, elicitation, extension tasks). Then `tools/list` and 6 × `tools/call`, no `initialize`.
+- **Session:** `CLAUDE_CODE_SESSION_ID` arrives in the MCP server and equals `session_id` in the hook payload.
+  Records via MCP and hook therefore carry the same author `claude:8c50287e`.
+- **Flow:** observations → claim → attach (`exit: nonzero`) → claim → attach → status, all successful.
+  Both claims are green, `fsck` ok.
+- **Not observed:** whether the `Stop` hook fired. All claims were green, so it would have produced no message,
+  and its payload was not traced. It remains **unchecked**.
 
-Verbrauch: 18 Input-, 9.145 Cache-Schreib-, 164.867 Cache-Lese- und 639 Output-Token, 10 Turns, 0,06 USD.
+Usage: 18 input, 9,145 cache-write, 164,867 cache-read and 639 output tokens, 10 turns, 0.06 USD.

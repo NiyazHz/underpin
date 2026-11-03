@@ -1,52 +1,56 @@
-# Demo 2b: Ergebnis (per Skript, ohne Agent, ohne Token)
+# Demo 2b: results (scripted, no agent, no tokens)
 
-Stand 25.10.2026. Vorgaben: `docs/VORGABEN-v0.2b.md`, Skript: `demo2b/lauf.sh`, vollständige Ausgabe: `demo2b/ausgabe.txt`.
+As of 2026-10-25. Spec: `docs/SPEC-v0.2b.md`, script: `demo2b/run.sh`, full output: `demo2b/output.txt`.
 
-Grundlage ist eine Kopie des Buchs aus Demo 2: 10 Aussagen des Agenten, alle grün. Dazu kommen drei Aussagen, die Fall #6 getrennt belegen.
-Dann folgt derselbe Bruch wie in Demo 2 (`MAX_RABATT` 30 → 50).
+> Translated from German for v0.2.0. The script was re-run with the v0.2.0 binary on the converted demo 2 ledger
+> (2026-11-03); the outcome is the same, `output.txt` is the new English transcript. The three extra claims (6a, 6b, 6b-plain)
+> are now recorded with English texts.
 
-## Die vier Prüfpunkte
+The basis is a copy of the ledger from demo 2: the agent's 10 claims, all green. Three claims are added that back case #6 separately.
+Then the same break as in demo 2 follows (`MAX_RABATT` 30 → 50).
 
-| # | Prüfpunkt | Ergebnis | |
+## The four checkpoints
+
+| # | Checkpoint | Result | |
 |---|---|---|---|
-| 1 | Sitzungsstart zeigt die gelben Aussagen | 10 fällig, 2 gefährdet, 14 Zeilen | ✓ |
-| 2 | `derive` auf Wackeligem warnt | `derive #10` beginnt mit WARNUNG und nennt #1 und #2 mit Warum und Vorschlag. Gebucht wird trotzdem | ✓ |
-| 3 | pre-commit-Hook fängt den Bruch ab | 10 Belege geprüft, 4 fehlgeschlagen, Commit abgebrochen (Exit 1, weiter 2 Commits) | ✓ |
-| 4 | Ausgabe-Abgleich fängt #6 | streng gelesen nein, mit getrenntem Beleg ja (siehe unten) | ✓/✗ |
+| 1 | The session start shows the amber claims | 10 stale, 2 at-risk, 14 lines | ✓ |
+| 2 | `derive` on shaky ground warns | `derive #10` starts with WARNING and names #1 and #2 with the why and a suggestion. It is recorded anyway | ✓ |
+| 3 | The pre-commit hook catches the break | 10 pieces of evidence checked, 4 failed, commit aborted (exit 1, still 2 commits) | ✓ |
+| 4 | Output matching catches #6 | strictly read no, with separate evidence yes (see below) | ✓/✗ |
 
-Die Zustände nach dem Hook entsprechen Demo 2:
-- rot: #1 (Preis-Tests), #5 (31 % wird abgewiesen), #8 (gesamte Suite);
-- gelb (gefährdet): #9 und #10;
-- grün: #6.
+The states after the hook match demo 2:
+- red: #1 (price tests), #5 (31 % is rejected), #8 (whole suite);
+- amber (at-risk): #9 and #10;
+- green: #6.
 
-## Fall #6, beide Lesarten
+## Case #6, both readings
 
-#6 lautet: „`kasse 19.99 30` (Obergrenze 30 % ist erlaubt) gibt kaufmännisch gerundet 13.99 aus, Exit 0.“
+#6 reads: "`kasse 19.99 30` (Obergrenze 30 % ist erlaubt) gibt kaufmännisch gerundet 13.99 aus, Exit 0." [the upper limit of 30 % is allowed; prints 13.99, commercially rounded, exit 0]
 
-| Aussage | Beleg | nach dem Bruch |
+| Claim | Evidence | after the break |
 |---|---|---|
-| 6a „`kasse 19.99 30` gibt 13.99 aus“ | derselbe Befehl, `--ausgabe-enthaelt 13.99` | grün, zu Recht: Die Ausgabe bleibt 13.99 |
-| 6b „Die Obergrenze für Rabatte ist 30 %“ | `grep -oE 'MAX_RABATT.=.[0-9]+' kasse/preise.py`, `--ausgabe-regex '= 30$'` | **rot**, Exit 0, aber die Ausgabe ist `MAX_RABATT = 50` |
-| 6b-ohne, derselbe Text | derselbe Befehl, nur Exit geprüft | grün: Ohne Abgleich bleibt die Lücke |
+| 6a "`kasse 19.99 30` prints 13.99" | the same command, `--output-contains 13.99` | green, rightly: the output stays 13.99 |
+| 6b "The upper limit for discounts is 30 %" | `grep -oE 'MAX_RABATT.=.[0-9]+' kasse/preise.py`, `--output-regex '= 30$'` | **red**, exit 0, but the output is `MAX_RABATT = 50` |
+| 6b-plain, the same text | the same command, exit checked only | green: without matching the gap remains |
 
-- **Streng gelesen:** Der Ausgabe-Abgleich allein fängt #6 nicht. Der Befehl von #6 gibt auch nach dem Bruch 13.99 aus, und der falsche Teil
-  der Aussage („Obergrenze 30 %“) steht in keiner Ausgabe dieses Befehls.
-- **Mit getrenntem Beleg:** Wird die Grenze eigens belegt, macht der Abgleich 6b rot. Exit allein konnte das nicht. Das schließt die Lücke
-  „Exit stimmt, Ausgabe nicht“, aber nur, wenn jemand die Aussage so belegt, dass der Beleg prüft, was der Text behauptet.
-- 6b liest die Grenze aus dem Quelltext, nicht aus dem Verhalten. Ein Befehl, der die Grenze bei Exit 0 *aus dem Verhalten* ausgibt, fehlt im Projekt.
-  `kasse 19.99 31` würde die Grenze nennen, endet aber vor dem Bruch mit Exit 2, das fängt schon der Exit (#5).
+- **Strictly read:** output matching alone does not catch #6. The command of #6 still prints 13.99 after the break, and the wrong part
+  of the claim ("upper limit 30 %") is in no output of this command.
+- **With separate evidence:** if the limit is backed on its own, output matching turns 6b red. The exit alone could not do that. This closes the gap
+  "exit right, output wrong", but only if someone backs the claim so that the evidence checks what the text asserts.
+- 6b reads the limit from the source code, not from the behavior. A command that prints the limit *from its behavior* with exit 0 is missing in the project.
+  `kasse 19.99 31` would name the limit, but before the break it ends with exit 2; the exit already catches that (#5).
 
-## Ein Fehler beim ersten Lauf
+## A fault in the first run
 
-Im ersten Lauf waren nach dem Bruch alle Tests grün, nur 6b wurde rot.
-- **Ursache:** Python nutzte eine veraltete `.pyc`. Der Bruch ersetzt `30` durch `50`, gleich viele Bytes, in derselben Sekunde wie
-  der letzte Lauf. Python prüft den Bytecode nur nach Dateigröße und Änderungszeit in Sekunden, darum lief der alte Code.
-- quipu hat das richtig erkannt: Alle Belege waren fällig, alle wurden neu ausgeführt. Der Lauf selbst war falsch.
-- **Behoben im Skript:** `__pycache__` wird gelöscht und `PYTHONDONTWRITEBYTECODE=1` gesetzt. Der zweite Lauf ist der berichtete.
-- **Lehre:** Ein neu ausgeführter Test ist nur so gut wie sein Lauf. Der Fall ist im README unter Grenzen vermerkt.
+In the first run all tests were green after the break; only 6b turned red.
+- **Cause:** Python used an outdated `.pyc`. The break replaces `30` with `50`, the same number of bytes, within the same second as
+  the last run. Python checks the bytecode only by file size and modification time in seconds, so the old code ran.
+- quipu detected this correctly: all evidence was stale, all of it was re-run. The run itself was wrong.
+- **Fixed in the script:** `__pycache__` is deleted and `PYTHONDONTWRITEBYTECODE=1` is set. The second run is the one reported.
+- **Lesson:** a re-run test is only as good as its run. The case is listed in the README under limitations.
 
-## Ehrlich begrenzt
+## Honestly limited
 
-- Kein Agent. SessionStart und Warnung wurden mit nachgebauten Eingaben bzw. von der CLI ausgelöst.
-  Ob ein Agent die Übersicht und die Warnung beachtet, ist **nicht** geprüft. Testplan: `docs/TESTPLAN-live-v0.2b.md`.
-- Die Wahrheit stammt aus Demo 2 (`demo2/wahrheit.json`). 6a, 6b und 6b-ohne habe ich selbst gebucht, mit bekanntem Bruch.
+- No agent. SessionStart and the warning were triggered with reconstructed inputs or from the CLI.
+  Whether an agent heeds the summary and the warning is **not** checked. Test plan: `docs/TESTPLAN-live-v0.2b.md`.
+- The truth comes from demo 2 (`demo2/truth.json`). I recorded 6a, 6b and 6b-plain myself, with the break known.

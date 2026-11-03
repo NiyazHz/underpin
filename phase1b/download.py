@@ -1,7 +1,7 @@
 """Downloads trajectories and evaluation reports of the mini-SWE-agent v2.0.0 runs
 on SWE-bench Verified from the public bucket swe-bench-submissions.
 
-Aufruf: uv run --no-project python -I phase1b/download.py data/swebench
+Usage: uv run --no-project python -I phase1b/download.py data/swebench
 """
 import concurrent.futures as cf
 import pathlib

@@ -1,9 +1,14 @@
 [package]
 name = "quipu-ledger"
-description = "Git für Wissen: append-only Buch aus Aussagen, Belegen und Abhängigkeiten"
+description = "Git for knowledge: an append-only ledger of claims, evidence and dependencies that re-checks evidence and flags what breaks"
 license = "MIT OR Apache-2.0"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
+repository = "https://github.com/NiyazHz/quipu"
+readme = "README.md"
+keywords = ["provenance", "claims", "mcp", "ai-agents", "knowledge"]
+categories = ["command-line-utilities", "development-tools"]
+exclude = ["data/", "phase1b/", "phase1c/", "demo1/", "demo2/", "demo2b/", "docs/images/", "web/node_modules/", "web/measure/"]
 
 [dependencies]
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "query", "json"] }
@@ -11,7 +16,7 @@ blake3 = "1.8.7"
 clap = { version = "4.6.7", features = ["derive", "env"] }
 futures-util = { version = "0.3.34", default-features = false }
 globset = "0.4.20"
-# schon über globset im Baum; direkt für den Ausgabe-Abgleich (--ausgabe-regex)
+# already in the tree via globset; used directly for output matching (--output-regex)
 regex-automata = { version = "=0.4.18", default-features = false, features = ["std", "syntax", "meta", "nfa-pikevm", "unicode"] }
 rust-embed = { version = "8.13.0", default-features = false, features = ["debug-embed", "mime-guess"] }
 serde = { version = "1.0.229", features = ["derive"] }

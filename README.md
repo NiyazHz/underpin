@@ -90,6 +90,10 @@ quipu init --claude --yes    # creates the ledger and merges both files
 
 Then:
 - **Session start:** the agent gets a short summary of refuted, stale and at-risk claims (at most 15 lines). If everything is green, nothing.
+  If commands were observed but no claim was recorded yet, one line says so.
+- **Agent guidance:** the MCP server sends short instructions that Claude Code puts into the agent's system prompt: what to record
+  without being asked, to cite dated sources for time-bound values, that `attach` checks only the exit code (use `quipu run
+  --output-contains` for output), and to call `status` before building on a claim. No file such as `CLAUDE.md` is written.
 - **Hook:** every Bash command the agent runs is logged with its exit code as an observation `@n`. The hook records **no** claims by itself.
 - **MCP:** the agent records claims (`claim`, `cite`, `derive`) and attaches observations as evidence (`observations`, `attach`).
 - **Warning:** if `claim --on` or `derive` builds on a premise that is not green, the reply starts with `WARNING`, the reason and the
@@ -192,6 +196,8 @@ Every command accepts `--json`. Exit codes: 0 ok, 1 error, 2 rejected, 3 `audit 
 - **Sidebar:** state, reasons, why tree, evidence, premises, conclusions, history and the raw object.
 - **Timeline:** plays the log from the start; color changes travel up as a wave, so you see a retraction cascade.
 - **Live:** updates by itself when an agent records something (server-sent events).
+- **Empty ledger:** instead of an empty scene it says that there are no claims yet, how many commands the hook observed (a count
+  only, never their output) and how claims get in.
 
 `?fps=1` shows the frame rate. Building the UI yourself needs Node ≥ 22: `web/build.sh`, then `cargo build --release`.
 To try it with many nodes: `cargo run --release --example synth_ledger -- /tmp/synth 10000`, then `cd /tmp/synth && quipu serve`.
@@ -236,8 +242,11 @@ See also `SECURITY.md`.
 - The hook only sees Bash commands. Background commands have no exit code; `cmd || true` reports exit 0.
 - A claim that asserts more than its evidence checks stays green. A re-run test is only as good as its run (in demo 2b a stale
   Python bytecode cache first made a break look green).
-- Not yet checked: the live SessionStart/Stop hooks with Claude Code (only with reconstructed inputs), frame rates on a real GPU
-  (only software rendering), the `graph --html` file in a browser.
+- An agent records claims only if it decides to. In a first live test (2026-11-03) an agent without any hint recorded none;
+  with a hint it recorded eight. The MCP instructions added after that test are not yet checked live.
+- Checked live with Claude Code (2026-11-03): the PostToolUse hook and the MCP server. Not yet checked: the live SessionStart and
+  Stop hooks (only with reconstructed inputs), frame rates on a real GPU (only software rendering), the `graph --html` file in a
+  browser.
 
 ## FAQ
 

@@ -140,7 +140,13 @@ pub fn session_start(b: &Ledger, now: i64) -> Option<String> {
         .filter_map(|(h, s)| Some((rank(s)?, b.number(h).unwrap_or(0), h)))
         .collect();
     if list.is_empty() {
-        return None;
+        // Commands were observed but nothing was recorded: one line, gone with the first claim
+        let seen = b.observations.len();
+        return (z.is_empty() && seen > 0).then(|| {
+            format!(
+                "quipu: {seen} commands observed, no claims recorded yet. Record facts you build on with the quipu MCP tools (claim, cite, attach, derive)."
+            )
+        });
     }
     list.sort();
     let count = |r| list.iter().filter(|x| x.0 == r).count();
@@ -300,7 +306,9 @@ pub fn attach(ctx: &Ctx, a: AttachArgs) -> Result<Reply> {
                 None => {
                     return Ok(rejected(
                         format!(
-                            "output of @{n} is not available (cache off or evicted); match it with quipu run"
+                            "output of @{n} is not available (output cache off or evicted); attach checks only the exit code here. \
+To check the output, run: quipu run {} --output-contains TEXT -- <command>",
+                            a.claim
                         ),
                         "output not available",
                     ));

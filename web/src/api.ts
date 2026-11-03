@@ -3,7 +3,8 @@
 export type Grouping = "author" | "source" | "topic";
 
 export interface Graph {
-  snapshot: { lines: number; now: string; replay: boolean };
+  /** observations: number of commands the hook observed (a count only, never their output) */
+  snapshot: { lines: number; observations: number; now: string; replay: boolean };
   groups: string[];
   authors: string[];
   nodes: {

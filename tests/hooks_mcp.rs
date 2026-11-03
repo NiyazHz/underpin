@@ -268,3 +268,70 @@ fn mcp_legacy_initialize() {
     );
     assert_eq!(r[3]["result"], json!({}));
 }
+
+#[test]
+fn mcp_instructions_in_both_protocol_variants() {
+    let d = ledger();
+    let modern = mcp(
+        d.path(),
+        &[
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": { "_meta": meta() } }),
+        ],
+    );
+    let legacy = mcp(
+        d.path(),
+        &[
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": { "name": "t", "version": "1" } } }),
+        ],
+    );
+    let m = modern[0]["result"]["instructions"].as_str().unwrap();
+    assert_eq!(legacy[0]["result"]["instructions"].as_str(), Some(m));
+    assert!(m.lines().count() <= 15, "{m}");
+    for part in [
+        "without being asked",
+        "dated URL",
+        "only with a ttl",
+        "attach checks only the exit code",
+        "quipu run #n --output-contains",
+        "call status",
+        "WARNING",
+    ] {
+        assert!(m.contains(part), "missing {part:?}: {m}");
+    }
+}
+
+#[test]
+fn session_start_hints_when_commands_but_no_claims() {
+    let d = ledger();
+    let start = json!({ "session_id": "session-1234567890", "cwd": d.path(), "hook_event_name": "SessionStart", "source": "startup" }).to_string();
+    assert_eq!(
+        quipu(d.path(), &["hook"], &start).1.trim(),
+        "",
+        "empty ledger: silent"
+    );
+    for c in ["ls", "cargo test"] {
+        let p = hook_input(
+            d.path(),
+            "PostToolUse",
+            c,
+            json!({ "tool_response": { "stdout": "ok", "stderr": "" } }),
+        );
+        quipu(d.path(), &["hook"], &p);
+    }
+    let out = quipu(d.path(), &["hook"], &start).1;
+    let v: Value = serde_json::from_str(out.trim()).unwrap();
+    let t = v["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    assert_eq!(t.lines().count(), 1, "{t}");
+    assert!(
+        t.contains("2 commands observed, no claims recorded yet"),
+        "{t}"
+    );
+    j(d.path(), &["claim", "x"]);
+    assert_eq!(
+        quipu(d.path(), &["hook"], &start).1.trim(),
+        "",
+        "gone with the first claim"
+    );
+}

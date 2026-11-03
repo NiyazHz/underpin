@@ -275,9 +275,10 @@ export default function App() {
               onFocus={focus}
               onHover={setHover}
             />
-          ) : (
+          ) : n === 0 ? null : (
             <Scene2D graph={graph} colors={colors} visible={visible} selected={selected} flight={flight} onSelect={select} onFocus={focus} />
           )}
+          {n === 0 && <EmptyHint observations={graph.snapshot.observations} />}
           {view === "3d" && (
             <>
               <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col gap-1.5 rounded-lg border bg-panel/90 px-3 py-2 text-xs text-muted shadow-sm">
@@ -332,6 +333,25 @@ export default function App() {
         stop={() => setPlaybackRaw(null)}
         loading={loadingTl}
       />
+    </div>
+  );
+}
+
+/** Shown instead of an empty scene: why there is nothing yet and how claims get in. */
+function EmptyHint({ observations }: { observations: number }) {
+  const seen = observations === 1 ? "1 command observed by the hook." : `${observations} commands observed by the hook.`;
+  return (
+    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4">
+      <div className="pointer-events-auto max-w-md rounded-xl border bg-panel/95 px-5 py-4 text-sm shadow-sm">
+        <div className="mb-1 font-semibold">No claims yet</div>
+        <p className="text-muted">
+          {observations > 0 ? seen : "No commands observed yet."} Claims are recorded by the agent via MCP (claim, cite, attach, derive) or with the CLI, for
+          example:
+        </p>
+        <pre className="mt-2 overflow-x-auto rounded-lg border bg-background px-3 py-2 text-xs">
+          {"quipu claim \"The tests pass\"\nquipu run '#1' -- cargo test"}
+        </pre>
+      </div>
     </div>
   );
 }

@@ -20,13 +20,23 @@ pub const LEGACY: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-1
 const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 const META_CAPS: &str = "io.modelcontextprotocol/clientCapabilities";
 
-const INSTRUCTIONS: &str = "quipu is an append-only ledger of claims, evidence and dependencies. \
-Record every claim with claim (premises in `on` as #n). Back it with evidence: sources with cite (quote or json_path), \
-conclusions with derive, executed commands with attach (call observations first, then attach @n). \
-status and why show states (green verified, amber stale/at-risk, grey unsupported, red retracted/refuted). \
-If a reply starts with WARNING, you are building on premises that are not green: have them re-checked first, then continue. \
-If a claim says something about a command's output, check it on attach with output_contains or output_regex. \
-Green means backed and re-checkable, not true.";
+/// Shown by clients in the agent's system prompt (legacy `initialize` and modern `server/discover`).
+pub const INSTRUCTIONS: &str = "\
+quipu is an append-only ledger of claims, their evidence and their premises. Record as you work, without being asked.
+What to record: facts that later steps build on, such as test results, values from external sources, causes found \
+while debugging, and decisions with their reasons. Record the claim with claim (premises in `on` as #n), then back it:
+- a source: cite with quote or json_path;
+- a command: run it with Bash, then observations and attach @n to #n;
+- a conclusion from other claims: derive.
+Time-bound values: put the date in the claim and cite a dated URL (a date, tag or commit instead of `latest` or `main`) \
+with expiry never. Cite a `latest` URL only with a ttl (e.g. ttl:1d); it goes stale on purpose.
+attach checks only the exit code of an observation (output_same also pins the output hash). To check what a command \
+printed, run it via Bash as `quipu run #n --output-contains TEXT -- <command>` (or --output-regex). \
+output_contains/output_regex on attach work only if the project keeps outputs.
+Before building on a claim, call status. If a reply starts with WARNING, a premise is not green: \
+re-check it first (why #n, then `quipu audit --stale`), then continue.
+States: green verified, amber stale/at-risk, grey unsupported, red retracted/refuted. Green means backed and \
+re-checkable, not true.";
 
 pub struct Server {
     pub here: PathBuf,
@@ -318,7 +328,7 @@ fn tools() -> Value {
           "inputSchema": { "type": "object", "required": ["text"], "properties": {
             "text": s("The claim"), "on": { "type": "array", "items": { "type": "string" }, "description": "Premises as #n" }, "topic": s("Topic (free tag)"),
             "strict": strict } } },
-        { "name": "cite", "description": "Fetch a source and record it as evidence. quipu fetches and extracts itself; rejected if the extractor does not apply.",
+        { "name": "cite", "description": "Fetch a source and record it as evidence. quipu fetches and extracts itself; rejected if the extractor does not apply. For values that change over time cite a dated URL (date, tag or commit in the URL) with expiry never; a `latest` URL only with a ttl.",
           "inputSchema": { "type": "object", "required": ["claim", "url"], "properties": {
             "claim": s("#n"), "url": s("http(s) URL"), "quote": s("verbatim quote in the content"),
             "json_path": s("JSON path such as .tag_name or .[0].commit.committer.date"),
@@ -328,9 +338,9 @@ fn tools() -> Value {
         { "name": "derive", "description": "Record derivation evidence for a claim with premises.",
           "inputSchema": { "type": "object", "required": ["claim", "rule"], "properties": { "claim": s("#n"), "rule": s("Why does the claim follow from its premises?"), "expiry": s("default never; until:<YYYY-MM-DD> for claims that become false with time"),
             "strict": strict } } },
-        { "name": "observations", "description": "Shell commands observed by the hook (newest last) with exit code, as @n.",
+        { "name": "observations", "description": "Bash commands observed by the hook (newest last) as @n with exit code; outputs are not shown. Attach one to a claim with attach.",
           "inputSchema": { "type": "object", "properties": { "limit": { "type": "integer", "description": "default 20" } } } },
-        { "name": "attach", "description": "Attach observation @n as command evidence to claim #n. For negative claims set exit (a number or \"nonzero\").",
+        { "name": "attach", "description": "Attach observation @n as command evidence to claim #n. Checks the exit code (default 0; for negative claims a number or \"nonzero\"). output_same pins the output hash. output_contains/output_regex need the project's output cache (init --keep-outputs); otherwise check output via Bash with `quipu run #n --output-contains TEXT -- <command>`.",
           "inputSchema": { "type": "object", "required": ["observation", "claim"], "properties": {
             "observation": s("@n"), "claim": s("#n"), "exit": { "type": ["integer", "string"], "description": "expected exit, default 0" },
             "files": { "type": "array", "items": { "type": "string" }, "description": "file patterns; the evidence goes stale when they change" },

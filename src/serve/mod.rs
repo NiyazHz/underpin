@@ -250,7 +250,12 @@ fn internal(e: Error) -> (StatusCode, String) {
 }
 
 fn snapshot_json(z: &Shared, st: &Snapshot) -> Value {
-    json!({ "lines": st.ledger.entries.len(), "now": crate::time::format(z.now()), "replay": z.fixed_now.is_some() })
+    json!({
+        "lines": st.ledger.entries.len(),
+        "observations": st.ledger.observations.len(),
+        "now": crate::time::format(z.now()),
+        "replay": z.fixed_now.is_some(),
+    })
 }
 
 /// `#n`, hash or hash prefix (as in the CLI) → node index.

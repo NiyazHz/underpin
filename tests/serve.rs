@@ -258,6 +258,7 @@ fn api_content_and_escaping() {
     );
     let tl = json(&s, "/api/timeline");
     assert_eq!(tl["lines"], g["snapshot"]["lines"]);
+    assert_eq!(g["snapshot"]["observations"], 0, "a count only");
     let l = json(&s, "/api/log?from=2");
     assert_eq!(l["from"], 2);
 }

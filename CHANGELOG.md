@@ -35,6 +35,11 @@ First public release.
 - `init --claude`: merges the project-local `.mcp.json` and `.claude/settings.json`; never touches the global configuration.
 - Demo 2 (coding session) and demo 2b (scripted, no agent) with results.
 - `cite` via MCP refuses literal local and link-local addresses.
+- MCP instructions for the agent (both protocol eras): what to record, dated sources for time-bound values, `attach` checks only
+  the exit code, `status` before building on a claim. Sharper descriptions of `cite`, `observations` and `attach`; the
+  rejection of `attach --output-*` without a cache now names the `quipu run` command to use instead.
+- SessionStart: one line when commands were observed but no claim was recorded yet.
+- `quipu serve` explains an empty ledger (number of observed commands and how claims get in) instead of an empty scene.
 - `THIRD-PARTY-NOTICES.md` for the JavaScript packages bundled into the web UI; `rust-version = "1.89"` in Cargo.toml.
 
 ### Fixed

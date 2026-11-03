@@ -36,7 +36,7 @@ keep the performance with 10,000 nodes, CSP as before. Images: `docs/images/v02c
 
 ## Performance (software rendering, SwiftShader, 1600×900, scene rotating, median over 8 s)
 
-Old (HEAD f1da937 at the time) and new were measured one after the other on the same machine:
+Old (the v0.2b commit) and new were measured one after the other on the same machine:
 
 | Ledger | old | new | nodes only old → new | edges only old → new |
 |---|---|---|---|---|
@@ -117,7 +117,7 @@ the hover in 3D flickers, a click in 2D re-centers immediately, the 2D grid is c
 
 ## Performance (SwiftShader, 1600×900, scene rotating, median over 10 s)
 
-| Ledger | old (f1da937 at the time) | round 1 | round 2 |
+| Ledger | old (v0.2b) | round 1 | round 2 |
 |---|---|---|---|
 | synthetic, 10,000 nodes | 2.8 – 3.0 | 2.9 | **2.7 – 2.9** |
 | demo 1, 1,002 nodes | 21 | 12 | **17.7** |

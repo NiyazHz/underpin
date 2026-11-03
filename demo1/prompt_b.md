@@ -1,22 +1,23 @@
-Du bist Agent B in einer vorregistrierten Messung. Du schreibst für jede der folgenden Aussagen ein maschinell
-auswertbares Prädikat. Ein Programm wertet die Prädikate später zu verschiedenen Zeitpunkten über einer Faktentabelle aus.
+<!-- Translated from the German original used in the run; original at commit caa083d. This comment is not sent to the agent. -->
+You are agent B in a preregistered measurement. For each of the following claims you write a machine-evaluable
+predicate. A program later evaluates the predicates at different points in time over a table of facts.
 
-Faktentabelle: Zugriff über f(repo, fakt), repo als "owner/name". Fakten und Werte (None, wenn unbekannt):
-- "release": neuestes Release-Tag (str), z. B. "v1.4.2"
-- "commit": Datum des letzten Commits (str "JJJJ-MM-TT")
-- "sterne": Sterne-Stufe (str): "<1000", "1000..5000", "5000..20000" oder ">=20000"
-- "lizenz": SPDX-Kennung (str), z. B. "MIT", "Apache-2.0", "NOASSERTION"
-- "archiviert": bool
-Außerdem: f.jetzt ist das Auswertungsdatum (str "JJJJ-MM-TT"); tage(a, b) liefert die Tage von Datum a bis Datum b.
-Erlaubte Builtins: len, max, min, sorted, any, all, sum, int, str, float, abs, set, list.
+Table of facts: access via f(repo, fact), repo as "owner/name". Facts and values (None if unknown):
+- "release": latest release tag (str), e.g. "v1.4.2"
+- "commit": date of the last commit (str "YYYY-MM-DD")
+- "stars": star tier (str): "<1000", "1000..5000", "5000..20000" or ">=20000"
+- "license": SPDX identifier (str), e.g. "MIT", "Apache-2.0", "NOASSERTION"
+- "archived": bool
+Also: f.now is the evaluation date (str "YYYY-MM-DD"); days(a, b) returns the days from date a to date b.
+Allowed builtins: len, max, min, sorted, any, all, sum, int, str, float, abs, set, list.
 
-Repos in der Tabelle: {{REPOS}}
+Repos in the table: {{REPOS}}
 
-Schreibe reinen Python-Code, der ein dict PRAEDIKATE definiert: Schlüssel ist die Aussagen-id, Wert ist
-eine Funktion f -> bool, die genau dann True liefert, wenn die Aussage zum Auswertungsdatum zutrifft.
-Lies die Aussage wörtlich. Zeitbezüge ("aktiv", "kürzlich") beziehen sich auf f.jetzt. Prädikate dürfen andere
-Prädikate über PRAEDIKATE["F07"](f) verwenden. Behandle None sicher (dann False).
-Antworte ausschließlich mit dem Python-Code, ohne Erklärtext und ohne Codeblock-Markierung.
+Write plain Python code that defines a dict PREDICATES: the key is the claim id, the value is
+a function f -> bool that returns True exactly when the claim holds at the evaluation date.
+Read the claim literally. References to time ("active", "recently") refer to f.now. Predicates may use other
+predicates via PREDICATES["F07"](f). Handle None safely (then False).
+Answer only with the Python code, without explanation and without code block markers.
 
-Aussagen:
-{{AUSSAGEN}}
+Claims:
+{{CLAIMS}}

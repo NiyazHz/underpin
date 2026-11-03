@@ -304,8 +304,9 @@ is only used in tests as an oracle.
 | `demo1/`, `demo2/`, `demo2b/` | preregistered demos with scripts, recorded agent outputs and results |
 
 The specifications and results were written in German during development and translated for v0.2.0; the German originals are in
-the git history. Recorded agent inputs and outputs (prompts, conclusions, predicates, the demo 2 example project) are kept verbatim
-in German.
+the git history. The prompts and the demo 2 example project are translated too; each names the commit of the German original that
+the recorded run used. Only recorded agent outputs stay in German, because they are measurement data: demo 1's conclusions and
+predicates (explained in `demo1/README.md`) and the ten demo 2 claims (translated in `demo2/claims.json`).
 
 ## How this was built
 

@@ -44,6 +44,12 @@ First public release.
   folded), "Rests on" and "Depends on this" (with the number of dependent claims), one line per piece of evidence, relative
   times, folded history and raw object; header filters "Author" and "Arrange by". `/api/node` returns `evidence_info`,
   `root_causes` and `dependents` for this.
+- Root causes in the sidebar are ordered by severity (refuted/retracted first, then stale); the summary says "further down"
+  only for indirect causes.
+- Everything in the repository is in English except recorded measurement data: the demo 2 example project is translated
+  (`demo2/project`, package `checkout`), as are the prompts of demo 1 and 2 (originals named by commit). The agents' recorded
+  outputs stay as recorded (`demo1/conclusions.json`, `demo1/predicates.py`, the demo 2 claims in `demo2b/output.txt`), with
+  explanations and translations in `demo1/README.md` and `demo2/claims.json`.
 - README GIF of a timeline replay with a retraction cascade (`web/measure/readme-gif.mjs`, `web/measure/make-gif.py`).
 - `THIRD-PARTY-NOTICES.md` for the JavaScript packages bundled into the web UI; `rust-version = "1.89"` in Cargo.toml.
 

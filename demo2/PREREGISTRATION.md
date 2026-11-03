@@ -4,8 +4,10 @@ As of 2026-10-24. Makes `docs/SPEC-v0.1.md` §5 "Demo 2" concrete. This file, `p
 `apply_change.py` and `evaluate.py` are committed before the agent session; `truth.json` after the session and before the changes.
 
 > Translated from German for v0.2.0. Script names are the current English ones (`run.sh` was `lauf.sh`, `apply_change.py` was
-> `aendern.py`, `evaluate.py` was `auswerten.py`, `truth.json` was `wahrheit.json`). The example project `projekt/` (package `kasse`)
-> and the prompt are kept in German, as in the recorded session. The German original of this file is in the git history.
+> `aendern.py`, `evaluate.py` was `auswerten.py`, `truth.json` was `wahrheit.json`). The German original of this file is in the
+> git history. The recorded session used the German example project and prompt as preregistered (commit `984025a`); this text
+> names them as they were. They are now translated: `projekt/` → `project/`, package `kasse` → `checkout`, `preise.py` →
+> `prices.py`, `gutschein.py` → `voucher.py`, `warenkorb.py` → `cart.py`, `MAX_RABATT` → `MAX_DISCOUNT`, tests likewise.
 
 ## Question
 

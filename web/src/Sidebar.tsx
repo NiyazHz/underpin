@@ -195,11 +195,17 @@ function Why({ k, graph, onSelect }: { k: WhyNode; graph: Graph; onSelect: (i: n
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** Root causes below the claim, most severe first (refuted/retracted, then stale, then unsupported); stable otherwise. */
+function causesBelow(k: NodeDetail) {
+  const rank = (r: RootCause) => (r.retraction || r.state.includes("refuted") || r.evidence.some((e) => e.status === "failed" || e.status === "retracted") ? 0 : r.state.includes("stale") ? 1 : 2);
+  return k.root_causes.filter((r) => r.hash !== k.hash).sort((a, b) => rank(a) - rank(b));
+}
+
 /** One sentence on the state of a claim, plus the command that helps next. */
 function claimSummary(k: NodeDetail, graph: Graph, now: string): { text: ReactNode; next?: string } {
   const nr = `#${k.nr}`;
   const own = k.root_causes.find((r) => r.hash === k.hash);
-  const below = k.root_causes.filter((r) => r.hash !== k.hash);
+  const below = causesBelow(k);
   const parts: ReactNode[] = [];
   let next: string | undefined;
   if (own?.retraction) {
@@ -223,31 +229,46 @@ function claimSummary(k: NodeDetail, graph: Graph, now: string): { text: ReactNo
     }
   }
   if (below.length > 0) {
-    const retracted = below.filter((r) => r.retraction).length;
-    const bad = below.filter((r) => !r.retraction).flatMap((r) => r.evidence);
-    const failed = bad.filter((e) => e.status === "failed").length;
-    const stale = bad.filter((e) => e.status === "expired" || e.status === "files_changed");
-    const unsupported = below.filter((r) => !r.retraction && r.state.includes("unsupported") && r.evidence.length === 0).length;
+    // "further down" only for indirect causes; direct premises are named as such
+    const direct = new Set(k.premises.map((i) => graph.nodes.hash[i]));
+    const loc = (rs: RootCause[]) => (rs.every((r) => direct.has(r.hash)) ? "" : rs.some((r) => direct.has(r.hash)) ? " below" : " further down");
+    const retracted = below.filter((r) => r.retraction);
+    const withEvidence = below.filter((r) => !r.retraction).flatMap((r) => r.evidence.map((e) => ({ r, e })));
+    const failed = withEvidence.filter((x) => x.e.status === "failed");
+    const stale = withEvidence.filter((x) => x.e.status === "expired" || x.e.status === "files_changed");
+    const unsupported = below.filter((r) => !r.retraction && r.state.includes("unsupported") && r.evidence.length === 0);
+    const owners = (xs: { r: RootCause }[]) => xs.map((x) => x.r);
+    const oldest = stale
+      .map((x) => x.e.last_ok)
+      .filter((t): t is string => !!t)
+      .sort()[0];
     const words: string[] = [];
-    if (retracted) words.push(`${plural(retracted, "premise")} further down ${retracted === 1 ? "was" : "were"} retracted`);
-    if (failed) words.push(`${plural(failed, "check")} further down failed`);
+    if (retracted.length) words.push(`${plural(retracted.length, "premise")}${loc(retracted)} ${retracted.length === 1 ? "was" : "were"} retracted`);
+    if (failed.length) words.push(`${plural(failed.length, "check")}${loc(owners(failed)) || " of its premises"} failed`);
     if (stale.length) {
-      const kind = stale.every((e) => e.kind === "source") ? "source" : stale.every((e) => e.kind === "command") ? "command" : "piece of evidence";
-      const oldest = stale.map((e) => e.last_ok).filter((t): t is string => !!t).sort()[0];
+      const kind = stale.every((x) => x.e.kind === "source") ? "source" : stale.every((x) => x.e.kind === "command") ? "command" : "piece of evidence";
       words.push(
-        `${plural(stale.length, kind, kind === "piece of evidence" ? "pieces of evidence" : `${kind}s`)} further down ${stale.length === 1 ? "has" : "have"} not been re-checked${oldest ? ` for ${since(oldest, now)}` : ""}`,
+        `${plural(stale.length, kind, kind === "piece of evidence" ? "pieces of evidence" : `${kind}s`)}${loc(owners(stale)) || " of its premises"} ${stale.length === 1 ? "has" : "have"} not been re-checked${oldest ? ` for ${since(oldest, now)}` : ""}`,
       );
     }
-    if (unsupported) words.push(`${plural(unsupported, "premise")} further down ${unsupported === 1 ? "has" : "have"} no evidence`);
+    if (unsupported.length) words.push(`${plural(unsupported.length, "premise")}${loc(unsupported)} ${unsupported.length === 1 ? "has" : "have"} no evidence`);
     if (below.length === 1) {
-      // One trigger: name it, and say whether it is a direct premise
+      // One trigger: name it
       const r = below[0];
-      const where = k.premises.some((i) => graph.nodes.hash[i] === r.hash) ? `its premise #${r.nr}` : `premise #${r.nr} further down`;
-      const what = r.retraction ? "was retracted" : failed ? "failed its check" : stale.length ? `has not been re-checked${words[0].includes(" for ") ? ` for ${words[0].split(" for ").at(-1)}` : ""}` : unsupported ? "has no evidence" : "has a problem";
+      const where = direct.has(r.hash) ? `its premise #${r.nr}` : `premise #${r.nr} further down`;
+      const what = r.retraction
+        ? "was retracted"
+        : failed.length
+          ? "failed its check"
+          : stale.length
+            ? `has not been re-checked${oldest ? ` for ${since(oldest, now)}` : ""}`
+            : unsupported.length
+              ? "has no evidence"
+              : "has a problem";
       parts.push(<>At risk: {where} {what}.</>);
     } else parts.push(<>At risk: {words.join("; ") || "a premise further down has a problem"}.</>);
     if (stale.length) next ??= "quipu audit --stale";
-    else if (failed) next ??= "quipu audit";
+    else if (failed.length) next ??= "quipu audit";
     else next ??= `quipu why '${nr}'`;
   }
   if (parts.length === 0) {
@@ -333,7 +354,7 @@ export default function Sidebar({ graph, colors, selected, playing, onSelect, on
   const ready = k !== null && k.hash === hash;
   const summary = ready && k.type === "claim" ? claimSummary(k, graph, now) : null;
   const ev = ready && k.type !== "claim" ? k.evidence_info[0] : null;
-  const below = ready ? k.root_causes.filter((r) => r.hash !== k.hash) : [];
+  const below = ready ? causesBelow(k) : [];
   return (
     <aside className="flex h-full flex-col overflow-hidden bg-panel">
       <div className="flex items-start gap-2 px-5 pt-4 pb-3">

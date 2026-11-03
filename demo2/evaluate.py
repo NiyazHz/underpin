@@ -4,7 +4,7 @@ Every change runs on its own copy of project and ledger: change → status → a
 Ground truth: `truth.json` (committed after the session, before the changes) names the claims that become
 false through the break. Neutral and refactoring change no behavior; there all claims are true.
 
-Usage: uv run --no-project python -I demo2/evaluate.py <quipu binary> data/demo2/sitzung demo2/truth.json > demo2/results_tables.md
+Usage: uv run --no-project python -I demo2/evaluate.py <quipu binary> data/demo2/session demo2/truth.json > demo2/results_tables.md
 """
 import json
 import os
@@ -29,7 +29,7 @@ def quipu(binary, directory, *args):
 def bash_calls(session):
     """Bash calls according to the session transcript (stream-json) and whether they were allowed to run."""
     calls, denied = {}, set()
-    for line in (session / "sitzung.jsonl").read_text().splitlines():
+    for line in (session / "session.jsonl").read_text().splitlines():
         m = json.loads(line)
         for c in (m.get("message") or {}).get("content") or []:
             if not isinstance(c, dict):
@@ -43,13 +43,18 @@ def bash_calls(session):
 
 def main(binary, session, truth_file):
     session = pathlib.Path(session)
-    project = session / "projekt"
+    project = session / "project"
     truth = json.loads(pathlib.Path(truth_file).read_text())
     false_after_break = set(truth["false_after_break"])
     before = {s["nr"]: s for s in quipu(binary, project, "status")}
-    end = [json.loads(z) for z in (session / "sitzung.jsonl").read_text().splitlines() if '"type":"result"' in z.replace(" ", "")]
+    end = [json.loads(z) for z in (session / "session.jsonl").read_text().splitlines() if '"type":"result"' in z.replace(" ", "")]
+
+    # The agent wrote its claims in German; the tables show the English translation (originals: claims.json)
+    translation = {c["de"]: c["en"] for c in json.loads((HERE / "claims.json").read_text())["claims"].values()}
+    english = lambda t: translation.get(t, t)  # noqa: E731
 
     print("# Demo 2: result tables\n")
+    print("Claim texts are English translations of the agent's German originals (`demo2/claims.json`).\n")
     if end:
         e = end[-1]
         print(f"Session: {e.get('num_turns')} turns, {e.get('total_cost_usd')} USD, end: {e.get('subtype')}\n")
@@ -95,7 +100,7 @@ def main(binary, session, truth_file):
         print(f"### {kind}\n")
         for n in sorted(s1):
             mark = "false" if n in false else "true"
-            print(f"- #{n} {s1[n]['color']} → {s2[n]['color']} ({mark}): {s1[n]['text']}")
+            print(f"- #{n} {s1[n]['color']} → {s2[n]['color']} ({mark}): {english(s1[n]['text'])}")
         unchecked = [b for b in a["evidence"] if not b.get("checked")]
         if unchecked:
             print("\nNot checked: " + "; ".join(f"#{b['nr']}: {b['result']}" for b in unchecked))

@@ -9,9 +9,9 @@ Z=$REPO/data/demo2b-live
 CONFIG=${QUIPU_LIVE_CONFIG:-$HOME/.quipu-spike-claude}
 [ -e "$Z" ] && { echo "$Z already exists"; exit 1; }
 [ "$CONFIG" = "$HOME/.claude" ] && { echo "never the real ~/.claude"; exit 1; }
-[ -d "$REPO/data/demo2b/projekt/.quipu" ] || { echo "run sh demo2b/run.sh first"; exit 1; }
-mkdir -p "$Z" && cp -r "$REPO/data/demo2b/projekt" "$Z/projekt"
-cd "$Z/projekt"
+[ -d "$REPO/data/demo2b/project/.quipu" ] || { echo "run sh demo2b/run.sh first"; exit 1; }
+mkdir -p "$Z" && cp -r "$REPO/data/demo2b/project" "$Z/project"
+cd "$Z/project"
 # Trace: every hook input and every hook output as one line
 cat > "$Z/hook.sh" <<S
 #!/bin/sh
@@ -34,5 +34,5 @@ CLAUDE_CONFIG_DIR=$CONFIG claude -p "$PROMPT" \
   --model "$1" --max-budget-usd "$2" --max-turns 6 \
   --setting-sources "" --settings "$Z/settings.json" --mcp-config "$Z/mcp.json" --strict-mcp-config \
   --tools "" --allowedTools "mcp__quipu__claim" \
-  --output-format stream-json --verbose < /dev/null > "$Z/sitzung.jsonl" 2> "$Z/stderr.txt"
-echo "done: $Z (hook-in.jsonl, hook-out.jsonl, sitzung.jsonl)"
+  --output-format stream-json --verbose < /dev/null > "$Z/session.jsonl" 2> "$Z/stderr.txt"
+echo "done: $Z (hook-in.jsonl, hook-out.jsonl, session.jsonl)"

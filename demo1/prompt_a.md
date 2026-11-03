@@ -1,23 +1,24 @@
-Du bist Agent A in einer vorregistrierten Messung. Du bekommst Basisfakten über öffentliche GitHub-Repositories, Stand {{T0}} (das ist "heute").
-Jeder Fakt hat eine Nummer #n. Andere Fakten oder Weltwissen darfst du nicht verwenden.
+<!-- Translated from the German original used in the run; original at commit caa083d. This comment is not sent to the agent. -->
+You are agent A in a preregistered measurement. You get base facts about public GitHub repositories as of {{T0}} (that is "today").
+Each fact has a number #n. You must not use other facts or world knowledge.
 
-Aufgabe: Formuliere genau {{ANZAHL}} Folgerungen. Eine Folgerung ist eine Aussage, die aus einem oder mehreren Fakten
-(oder aus anderen deiner Folgerungen) folgt und heute wahr ist. Die Folgerungen sollen unterschiedlich sein:
-- einzelne Repos ("X wird aktiv gepflegt", "X hat ein Release im Format JJJJ.M.T"),
-- Vergleiche ("X hat mehr Sterne-Stufe als Y", "X und Y haben dieselbe Lizenz"),
-- Aggregate über mehrere Repos ("Die Mehrheit der Repos mit Release ist MIT-lizenziert"),
-- mindestens {{KETTEN}} Folgerungen, die auf anderen Folgerungen beruhen.
-Mindestens die Hälfte muss an einem veränderlichen Fakt hängen (Release, letzter Commit, Sterne-Stufe).
+Task: write exactly {{COUNT}} conclusions. A conclusion is a claim that follows from one or more facts
+(or from other conclusions of yours) and is true today. The conclusions should be varied:
+- single repos ("X is actively maintained", "X has a release in the format YYYY.M.D"),
+- comparisons ("X has a higher star tier than Y", "X and Y have the same license"),
+- aggregates over several repos ("The majority of repos with a release are MIT-licensed"),
+- at least {{CHAINS}} conclusions that rest on other conclusions.
+At least half must depend on a fact that changes (release, last commit, star tier).
 
-Für jede Folgerung gibst du an:
+For each conclusion give:
 - "id": "F01", "F02", …
-- "text": die Aussage auf Deutsch, eindeutig und prüfbar, mit den vollen Repo-Namen.
-- "auf": Liste ALLER Fakten (#n) und Folgerungen (F-id), auf denen sie beruht.
-- "regel": ein Satz, warum sie daraus folgt.
-- "verfall": nur wenn die Aussage allein durch Zeitablauf falsch wird, z. B. "aktiv gepflegt = letzter Commit vor höchstens 30 Tagen":
-  dann "bis:JJJJ-MM-TT" (das Datum, ab dem sie ohne neuen Commit nicht mehr gilt). Sonst weglassen.
+- "text": the claim in English, unambiguous and checkable, with the full repo names.
+- "on": list of ALL facts (#n) and conclusions (F-id) it rests on.
+- "rule": one sentence on why it follows from them.
+- "expiry": only if the claim becomes false merely by the passage of time, e.g. "actively maintained = last commit at most 30 days ago":
+  then "until:YYYY-MM-DD" (the date from which it no longer holds without a new commit). Otherwise leave it out.
 
-Antworte ausschließlich mit einem JSON-Array dieser Objekte, ohne Erklärtext und ohne Codeblock-Markierung.
+Answer only with a JSON array of these objects, without explanation and without code block markers.
 
-Basisfakten:
-{{FAKTEN}}
+Base facts:
+{{FACTS}}

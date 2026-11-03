@@ -4,7 +4,10 @@ As of 2026-10-25. Spec: `docs/SPEC-v0.2b.md`, script: `demo2b/run.sh`, full outp
 
 > Translated from German for v0.2.0. The script was re-run with the v0.2.0 binary on the converted demo 2 ledger
 > (2026-11-03); the outcome is the same, `output.txt` is the new English transcript. The three extra claims (6a, 6b, 6b-plain)
-> are now recorded with English texts.
+> are now recorded with English texts. The other German lines in `output.txt` are the ten claims the demo 2 agent recorded,
+> shown as they are in the ledger (translations: `demo2/claims.json`); paths such as `kasse/preise.py` are those of the recorded
+> German project. Re-run once more after the translation of the example project (2026-11-03): identical apart from timestamps
+> and the data folder name.
 
 The basis is a copy of the ledger from demo 2: the agent's 10 claims, all green. Three claims are added that back case #6 separately.
 Then the same break as in demo 2 follows (`MAX_RABATT` 30 → 50).

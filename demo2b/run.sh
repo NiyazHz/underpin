@@ -1,15 +1,18 @@
 #!/bin/sh
 # Demo 2b (v0.2b): quipu speaks up by itself. No agent and no tokens, on a copy of the demo 2 ledger.
 # Spec: docs/SPEC-v0.2b.md. Results: demo2b/RESULTS.md, transcript: demo2b/output.txt.
-# Usage: sh demo2b/run.sh   (recreates data/demo2b/; needs data/demo2/sitzung from demo 2)
+# Usage: sh demo2b/run.sh   (recreates data/demo2b/; needs data/demo2/session from demo 2)
+# The demo 2 session ran on the German original of the example project (package `kasse`, commit 984025a), so the paths
+# below (kasse/*.py, kasse/preise.py, MAX_RABATT) are those of the recorded project, and the agent's ten claims are German
+# (translations: demo2/claims.json).
 set -eu
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 Q=$REPO/target/release/quipu
-SOURCE=$REPO/data/demo2/sitzung/projekt
+SOURCE=$REPO/data/demo2/session/project
 Z=$REPO/data/demo2b
 [ -d "$SOURCE/.quipu" ] || { echo "missing: $SOURCE (demo 2)"; exit 1; }
-rm -rf "$Z" && mkdir -p "$Z" && cp -r "$SOURCE" "$Z/projekt"
-cd "$Z/projekt"
+rm -rf "$Z" && mkdir -p "$Z" && cp -r "$SOURCE" "$Z/project"
+cd "$Z/project"
 # No Python bytecode: the break changes the same number of bytes within the same second, an old .pyc would still apply
 find . -name __pycache__ -type d -prune -exec rm -rf {} +
 export PYTHONDONTWRITEBYTECODE=1

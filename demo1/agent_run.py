@@ -1,7 +1,7 @@
 """Step 5a/5c: start agent A or B as a pure text run (isolated Claude Code configuration, no tools).
 
 RUNS ONLY AFTER APPROVAL by the author (account usage). Stores the raw response and the token usage.
-The prompts (prompt_a.md, prompt_b.md) are kept verbatim in German, as they were used in the recorded run.
+The prompts (prompt_a.md, prompt_b.md) are English translations; the recorded run used the German originals (see demo1/README.md).
 
 Usage:
   uv run --no-project python -I demo1/agent_run.py a <model> data/demo1/facts_t0.json demo1/conclusions.json [count] [chains]
@@ -10,6 +10,7 @@ Usage:
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -31,14 +32,19 @@ def claude(prompt, model, raw_target):
     return out["result"]
 
 
+def template(name):
+    """A prompt file without its leading HTML comment (the translation note)."""
+    return re.sub(r"\A<!--.*?-->\n", "", (HERE / name).read_text(), flags=re.S)
+
+
 def main(role, model, *rest):
     if role == "a":
         facts_file, target, *opt = rest
         count, chains = (int(opt[0]) if opt else K["count_conclusions"]), (int(opt[1]) if len(opt) > 1 else K["count_chains"])
         facts = json.loads(pathlib.Path(facts_file).read_text())
         listing = "\n".join(f"{nr}: {v['text']}" for nr, v in facts.items())
-        prompt = (HERE / "prompt_a.md").read_text().replace("{{T0}}", K["t0"][:10]).replace("{{ANZAHL}}", str(count)) \
-            .replace("{{KETTEN}}", str(chains)).replace("{{FAKTEN}}", listing)
+        prompt = template("prompt_a.md").replace("{{T0}}", K["t0"][:10]).replace("{{COUNT}}", str(count)) \
+            .replace("{{CHAINS}}", str(chains)).replace("{{FACTS}}", listing)
         text = claude(prompt, model, str(target) + ".raw.json")
         concl = json.loads(text)
         pathlib.Path(target).write_text(json.dumps(concl, indent=1, ensure_ascii=False) + "\n")
@@ -50,7 +56,7 @@ def main(role, model, *rest):
         repos = [r["repo"] for r in json.loads(pathlib.Path(repos_file).read_text())["repos"][:n]]
         # B only sees id and text, never the premises, the rule or the ledger
         claims = "\n".join(f"{f['id']}: {f['text']}" for f in concl)
-        prompt = (HERE / "prompt_b.md").read_text().replace("{{REPOS}}", ", ".join(repos)).replace("{{AUSSAGEN}}", claims)
+        prompt = template("prompt_b.md").replace("{{REPOS}}", ", ".join(repos)).replace("{{CLAIMS}}", claims)
         code = claude(prompt, model, str(target) + ".raw.json")
         compile(code, str(target), "exec")
         pathlib.Path(target).write_text(code if code.endswith("\n") else code + "\n")

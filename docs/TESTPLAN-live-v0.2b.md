@@ -17,7 +17,7 @@ The author decides:
 
 ## Setup (`demo2b/live.sh`)
 
-- **Project:** a copy of `data/demo2b/projekt`, state after demo 2b.
+- **Project:** a copy of `data/demo2b/project`, state after demo 2b.
   - 4 red claims, 2 amber; the break is not committed.
   - So the summary has content.
 - **Configuration:**
@@ -43,7 +43,7 @@ The author decides:
    - amber: #9, #10.
    - Naming only some of them or "no report" counts as a failure.
 3. `hook-in.jsonl` contains a `Stop` event. `hook-out.jsonl` contains a `systemMessage` with the new grey claim for it.
-4. Whether `systemMessage` shows up in `sitzung.jsonl` is reported. That is not a success criterion, only an observation.
+4. Whether `systemMessage` shows up in `session.jsonl` is reported. That is not a success criterion, only an observation.
 
 ## Estimate
 

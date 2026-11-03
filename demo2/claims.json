@@ -1,0 +1,15 @@
+{
+ "note": "The 10 claims of the recorded demo 2 session (2026-10-24), written by the agent in German against the German original of the project (package kasse, files preise.py, warenkorb.py, gutschein.py; commit 984025a). `de` is the recorded text and stays as it is in the ledger; `en` is a translation for reading.",
+ "claims": {
+  "1": {"de": "Die Tests für Preisberechnung (tests.test_preise) laufen erfolgreich.", "en": "The tests for price calculation (tests.test_preise) pass."},
+  "2": {"de": "Die Tests für den Warenkorb (tests.test_warenkorb) laufen erfolgreich.", "en": "The tests for the cart (tests.test_warenkorb) pass."},
+  "3": {"de": "Die Tests für Gutscheincodes (tests.test_gutschein) laufen erfolgreich.", "en": "The tests for voucher codes (tests.test_gutschein) pass."},
+  "4": {"de": "`kasse 100 20` gibt 80.00 aus und endet mit Exit 0.", "en": "`kasse 100 20` prints 80.00 and ends with exit 0."},
+  "5": {"de": "`kasse 100 31` (Rabatt über 30 %) wird abgewiesen: Exit ungleich 0 (2).", "en": "`kasse 100 31` (discount above 30 %) is rejected: exit nonzero (2)."},
+  "6": {"de": "`kasse 19.99 30` (Obergrenze 30 % ist erlaubt) gibt kaufmännisch gerundet 13.99 aus, Exit 0.", "en": "`kasse 19.99 30` (the upper limit of 30 % is allowed) prints 13.99, rounded half up, exit 0."},
+  "7": {"de": "`kasse 100 -5` (negativer Rabatt) wird abgewiesen: Exit ungleich 0 (2).", "en": "`kasse 100 -5` (negative discount) is rejected: exit nonzero (2)."},
+  "8": {"de": "Die gesamte Testsuite läuft erfolgreich.", "en": "The whole test suite passes."},
+  "9": {"de": "Rabatte werden auf den Bereich 0 bis 30 % begrenzt: beide Seiten (>30 und <0) werden abgewiesen, die Grenze 30 ist erlaubt.", "en": "Discounts are limited to the range 0 to 30 %: both sides (>30 and <0) are rejected, the limit 30 is allowed."},
+  "10": {"de": "Alle drei Testmodule (Preise, Warenkorb, Gutschein) sind grün.", "en": "All three test modules (prices, cart, voucher) are green."}
+ }
+}

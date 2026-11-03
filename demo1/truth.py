@@ -16,7 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import facts as F  # noqa: E402
 import history  # noqa: E402
 
-# Agent B wrote its predicates against the German fact names of the original run; they are kept verbatim.
+# Agent B wrote its predicates against the German fact names of the original run (kept verbatim, see demo1/README.md).
 ALIAS = {"sterne": "stars", "lizenz": "license", "archiviert": "archived"}
 
 
@@ -33,7 +33,7 @@ class Facts:
 
     def __init__(self, table, now):
         self.table, self.now, self.read = table, now[:10], set()
-        self.jetzt = self.now  # attribute name used by the verbatim predicates
+        self.jetzt = self.now  # attribute name used by the recorded (German) predicates
 
     def __call__(self, repo, fact):
         fact = ALIAS.get(fact, fact)
@@ -51,9 +51,9 @@ def load_predicates(file):
     """The predicates come from agent B and were committed and read before t0. Executed with restricted builtins."""
     ns = {"__builtins__": {"len": len, "max": max, "min": min, "sorted": sorted, "any": any, "all": all, "sum": sum,
                            "int": int, "str": str, "float": float, "abs": abs, "set": set, "list": list, "True": True, "False": False, "None": None},
-          "tage": days}
+          "days": days, "tage": days}
     exec(compile(pathlib.Path(file).read_text(), str(file), "exec"), ns)
-    return ns["PRAEDIKATE"]
+    return ns["PREDICATES"] if "PREDICATES" in ns else ns["PRAEDIKATE"]  # the recorded run used PRAEDIKATE
 
 
 FAULTY = {}
@@ -94,13 +94,13 @@ def main(cache, repos_file, data, concl_file, pred_file, count=None):
 
     tab0, uncertain = table(t0)
     base = json.loads((data / "facts_t0.json").read_text())  # #n → {repo, fact, value}
-    concl = json.loads(pathlib.Path(concl_file).read_text())  # [{id, nr, text, auf}] (nr added after recording)
+    concl = json.loads(pathlib.Path(concl_file).read_text())  # [{id, nr, text, on or auf}] (nr added after recording)
     pred = load_predicates(pred_file)
 
     # transitive base facts per conclusion according to A's premises
     def base_of(f, visited=()):
         s = set()
-        for a in f["auf"]:
+        for a in f.get("on", f.get("auf", [])):
             if a in base:
                 s.add((base[a]["repo"], base[a]["fact"]))
             else:

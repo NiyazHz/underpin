@@ -12,7 +12,7 @@
 #10   green 275c53cf  [verified]  Alle drei Testmodule (Preise, Warenkorb, Gutschein) sind grün.
 
 ===== 1 Setup: pre-commit hook (blocking) =====
-pre-commit created: <repo>/data/demo2b/projekt/.git/hooks/pre-commit (aborts the commit if a check fails)
+pre-commit created: <repo>/data/demo2b/project/.git/hooks/pre-commit (aborts the commit if a check fails)
 
 ===== 2 Back case #6 separately, with output matching =====
 13.99
@@ -69,9 +69,9 @@ evidence #15 f0c60795: FAIL: exit 0  (files changed since last successful check 
 evidence #16 31d00138: ok  (files changed since last successful check on 2026-10-24T17:09:35Z: kasse/preise.py)
 evidence #17 3cb2f988: ok  (files changed since last successful check on 2026-10-24T17:09:36Z: kasse/preise.py)
 evidence #18 add60b80: FAIL: exit 1  (files changed since last successful check on 2026-10-24T17:09:36Z: kasse/preise.py)
-evidence #22 e79babea: ok  (files changed since last successful check on 2026-11-03T14:49:39Z: kasse/preise.py)
-evidence #24 e05d2942: FAIL: output does not match (expected: output matches /= 30$/)  (files changed since last successful check on 2026-11-03T14:49:39Z: kasse/preise.py)
-evidence #26 368e25ee: ok  (files changed since last successful check on 2026-11-03T14:49:39Z: kasse/preise.py)
+evidence #22 e79babea: ok  (files changed since last successful check on 2026-11-03T19:26:20Z: kasse/preise.py)
+evidence #24 e05d2942: FAIL: output does not match (expected: output matches /= 30$/)  (files changed since last successful check on 2026-11-03T19:26:20Z: kasse/preise.py)
+evidence #26 368e25ee: ok  (files changed since last successful check on 2026-11-03T19:26:20Z: kasse/preise.py)
 State changes (10):
 #1    red   747c1750  [refuted]  Die Tests für Preisberechnung (tests.test_preise) laufen erfolgreich.
 #2    green 9890689f  [verified]  Die Tests für den Warenkorb (tests.test_warenkorb) laufen erfolgreich.
@@ -105,6 +105,6 @@ Commits: 2 (2 before)
 
 ===== 8 Why is 6b red? =====
 #23   red   e431d3ec  [refuted]  6b: The upper limit for discounts is 30 %
-  - evidence #24 (command: grep -oE MAX_RABATT.=.[0-9]+ kasse/preise.py): check on 2026-11-03T14:49:40Z FAILED, value 0, expected exit 0 and output matches /= 30$/
-  - evidence #24 stale: files changed since last successful check on 2026-11-03T14:49:39Z: kasse/preise.py
+  - evidence #24 (command: grep -oE MAX_RABATT.=.[0-9]+ kasse/preise.py): check on 2026-11-03T19:26:21Z FAILED, value 0, expected exit 0 and output matches /= 30$/
+  - evidence #24 stale: files changed since last successful check on 2026-11-03T19:26:20Z: kasse/preise.py
 ok

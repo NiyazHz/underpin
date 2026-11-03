@@ -2,7 +2,7 @@
 # Builds the small example ledger of the README GIF in the current (empty) directory: a currency converter with the
 # ECB rates of 2026-11-03 (fetched from api.frankfurter.dev), a replay ledger with a set clock, and one retraction.
 # Then: quipu serve --port 7892, and in web/:
-#   ZOOM=6 PAN=90 DEPTH=1 ZOOM2=3 measure/with-libs.sh node measure/readme-gif.mjs http://127.0.0.1:7892/ '#7' measure/results/gif dark
+#   ZOOM=6 PAN=90 DEPTH=1 ZOOM2=3 OVERVIEW=5,60,-50 measure/with-libs.sh node measure/readme-gif.mjs http://127.0.0.1:7892/ '#7' measure/results/gif dark
 #   uv run --no-project --with pillow python -I measure/make-gif.py measure/results/gif ../docs/images/replay.gif
 set -eu
 Q=${QUIPU:-quipu}

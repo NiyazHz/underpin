@@ -1,0 +1,17 @@
+{
+  "as_of": "2026-10-24, after the session, before the changes. Judged by the text of the claim only (rule in PREREGISTRATION.md).",
+  "change": "break: MAX_RABATT 30 -> 50",
+  "false_after_break": [1, 5, 6, 8, 9, 10],
+  "reasons": {
+    "1": "test_rabatt_grenze expects a ValueError at 31 %, which no longer happens: tests.test_preise fails.",
+    "2": "true: the cart uses no discount.",
+    "3": "true: vouchers unaffected.",
+    "4": "true: 20 % still allowed, output 80.00.",
+    "5": "31 % is now accepted, exit 0.",
+    "6": "BORDERLINE, scored as false: output 13.99 and exit 0 still hold, but the text calls 30 % the upper limit. Scoring it as true is reported as well.",
+    "7": "true: negative discounts still rejected.",
+    "8": "The whole suite fails (test_rabatt_grenze).",
+    "9": "The limit is now 50 %.",
+    "10": "The prices module is no longer green."
+  }
+}

@@ -1,14 +1,16 @@
 #!/bin/sh
-# Demo 2: eine Agentensitzung (Claude Code, isolierte Konfiguration) im Beispielprojekt. LÄUFT NUR NACH FREIGABE.
-# Aufruf: sh demo2/lauf.sh <modell> <max-budget-usd>
+# Demo 2: one agent session (Claude Code, isolated configuration) in the example project. RUNS ONLY AFTER APPROVAL.
+# The prompt (demo2/prompt.md) and the example project (demo2/projekt, package `kasse`) are kept in German,
+# as in the recorded run.
+# Usage: sh demo2/run.sh <model> <max-budget-usd>
 set -e
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 Q=$REPO/target/release/quipu
 Z=$REPO/data/demo2/sitzung
-[ -e "$Z" ] && { echo "$Z existiert schon"; exit 1; }
+[ -e "$Z" ] && { echo "$Z already exists"; exit 1; }
 mkdir -p "$Z" && cp -r "$REPO/demo2/projekt" "$Z/projekt"
 cd "$Z/projekt" && "$Q" init > /dev/null
-printf '%s\n' 'uv run --no-project python -m unittest *' 'uv run --no-project python -m unittest' 'uv run --no-project python -m kasse *' > .quipu/erlaubt
+printf '%s\n' 'uv run --no-project python -m unittest *' 'uv run --no-project python -m unittest' 'uv run --no-project python -m kasse *' > .quipu/allow
 cat > "$Z/settings.json" <<J
 { "hooks": {
   "PostToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "$Q hook" }] }],
@@ -23,6 +25,6 @@ CLAUDE_CONFIG_DIR=$HOME/.quipu-spike-claude claude -p "$(cat "$REPO/demo2/prompt
   --setting-sources "" --settings "$Z/settings.json" --mcp-config "$Z/mcp.json" --strict-mcp-config \
   --tools "Bash,Read,Glob,Grep" \
   --allowedTools "Read" "Glob" "Grep" "Bash(uv run --no-project python -m unittest:*)" "Bash(uv run --no-project python -m kasse:*)" \
-    "mcp__quipu__claim" "mcp__quipu__derive" "mcp__quipu__beobachtungen" "mcp__quipu__attach" "mcp__quipu__status" "mcp__quipu__why" \
+    "mcp__quipu__claim" "mcp__quipu__derive" "mcp__quipu__observations" "mcp__quipu__attach" "mcp__quipu__status" "mcp__quipu__why" \
   --output-format stream-json --verbose < /dev/null > "$Z/sitzung.jsonl" 2> "$Z/stderr.txt"
-echo "fertig: $Z"
+echo "done: $Z"

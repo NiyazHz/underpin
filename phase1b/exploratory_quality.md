@@ -1,4 +1,4 @@
-| Modell | A relevante Tests grün: Anteil / P(gelöst) | B andere Tests grün: Anteil / P(gelöst) | C nur eigenes Repro grün: Anteil / P(gelöst) | D kein grüner Lauf nach letztem Edit: Anteil / P(gelöst) | unbekannt: Anteil / P(gelöst) |
+| Model | A relevant tests green: share / P(solved) | B other tests green: share / P(solved) | C only own repro green: share / P(solved) | D no green run after the last edit: share / P(solved) | unknown: share / P(solved) |
 |---|---|---|---|---|---|
 | claude-4-5-haiku-high | 51 % / 71.1 % [65–76] (n=253) | 12 % / 60.3 % [47–72] (n=58) | 17 % / 61.6 % [51–71] (n=86) | 2 % / 54.5 % [28–79] (n=11) | 18 % / 66.3 % [56–75] (n=92) |
 | claude-4-5-sonnet-high | 52 % / 74.2 % [69–79] (n=260) | 10 % / 69.4 % [55–80] (n=49) | 17 % / 74.7 % [64–83] (n=83) | 3 % / 42.9 % [21–67] (n=14) | 18 % / 67.0 % [57–76] (n=91) |
@@ -10,4 +10,4 @@
 | gpt-5-mini | 5 % / 58.3 % [39–76] (n=24) | 6 % / 61.3 % [44–76] (n=31) | 21 % / 50.5 % [41–60] (n=107) | 49 % / 61.4 % [55–67] (n=246) | 18 % / 46.7 % [37–57] (n=92) |
 | kimi-k2-5-high | 54 % / 71.5 % [66–77] (n=267) | 9 % / 58.7 % [44–72] (n=46) | 14 % / 81.2 % [70–89] (n=69) | 5 % / 68.0 % [48–83] (n=25) | 18 % / 68.5 % [58–77] (n=92) |
 | gemini-3-pro-high | 32 % / 78.4 % [71–84] (n=153) | 11 % / 74.1 % [61–84] (n=54) | 29 % / 72.1 % [64–79] (n=140) | 11 % / 64.2 % [51–76] (n=53) | 16 % / 74.4 % [64–83] (n=78) |
-| GESAMT | 37 % / 74.6 % [73–77] (n=1835) | 9 % / 67.9 % [63–72] (n=436) | 22 % / 71.2 % [68–74] (n=1085) | 14 % / 66.3 % [63–70] (n=698) | 18 % / 68.3 % [65–71] (n=897) |
+| ALL | 37 % / 74.6 % [73–77] (n=1835) | 9 % / 67.9 % [63–72] (n=436) | 22 % / 71.2 % [68–74] (n=1085) | 14 % / 66.3 % [63–70] (n=698) | 18 % / 68.3 % [65–71] (n=897) |

@@ -1,6 +1,6 @@
-Korrigierte Fassung (nach Phase 1c, echte Testläufer). Alte Fassung: explorativ_guete.md
+Corrected version (after phase 1c, real test runners). Original version: exploratory_quality.md
 
-| Modell | A relevante Tests grün: Anteil / P(gelöst) | B andere Tests grün: Anteil / P(gelöst) | C nur eigenes Repro grün: Anteil / P(gelöst) | D kein grüner Lauf nach letztem Edit: Anteil / P(gelöst) | unbekannt: Anteil / P(gelöst) |
+| Model | A relevant tests green: share / P(solved) | B other tests green: share / P(solved) | C only own repro green: share / P(solved) | D no green run after the last edit: share / P(solved) | unknown: share / P(solved) |
 |---|---|---|---|---|---|
 | claude-4-5-haiku-high | 49 % / 71.1 % [65–76] (n=246) | 8 % / 61.0 % [46–74] (n=41) | 22 % / 61.5 % [52–70] (n=109) | 2 % / 58.3 % [32–81] (n=12) | 18 % / 66.3 % [56–75] (n=92) |
 | claude-4-5-sonnet-high | 51 % / 73.9 % [68–79] (n=253) | 7 % / 65.7 % [49–79] (n=35) | 21 % / 76.0 % [67–83] (n=104) | 3 % / 42.9 % [21–67] (n=14) | 18 % / 67.0 % [57–76] (n=91) |
@@ -12,4 +12,4 @@ Korrigierte Fassung (nach Phase 1c, echte Testläufer). Alte Fassung: explorativ
 | gpt-5-mini | 5 % / 60.9 % [41–78] (n=23) | 2 % / 66.7 % [39–86] (n=12) | 23 % / 50.4 % [41–59] (n=113) | 52 % / 61.2 % [55–67] (n=260) | 18 % / 46.7 % [37–57] (n=92) |
 | kimi-k2-5-high | 51 % / 71.1 % [65–76] (n=256) | 8 % / 57.9 % [42–72] (n=38) | 17 % / 80.2 % [71–87] (n=86) | 5 % / 66.7 % [48–81] (n=27) | 18 % / 68.5 % [58–77] (n=92) |
 | gemini-3-pro-high | 31 % / 78.4 % [71–84] (n=148) | 7 % / 67.6 % [51–81] (n=34) | 34 % / 73.9 % [67–80] (n=161) | 12 % / 64.9 % [52–76] (n=57) | 16 % / 74.4 % [64–83] (n=78) |
-| GESAMT | 36 % / 74.6 % [73–77] (n=1783) | 6 % / 67.0 % [61–72] (n=285) | 25 % / 71.4 % [69–74] (n=1243) | 15 % / 66.2 % [63–70] (n=743) | 18 % / 68.3 % [65–71] (n=897) |
+| ALL | 36 % / 74.6 % [73–77] (n=1783) | 6 % / 67.0 % [61–72] (n=285) | 25 % / 71.4 % [69–74] (n=1243) | 15 % / 66.2 % [63–70] (n=743) | 18 % / 68.3 % [65–71] (n=897) |

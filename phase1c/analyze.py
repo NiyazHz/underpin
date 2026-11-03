@@ -1,7 +1,7 @@
-"""Phase 1c: Unabhängigkeit des letzten Belegs vor der Abgabe (siehe VORGABEN.md).
+"""Phase 1c: independence of the last evidence before the submission (see PREREGISTRATION.md).
 
-Aufruf: uv run --no-project python -I phase1c/analyze.py data/swebench data/out > phase1c/ergebnis_tabellen.md
-Schreibt außerdem data/out/tiers.csv und data/out/tier_sample.txt (Stichprobe zur Prüfung).
+Usage: uv run --no-project python -I phase1c/analyze.py data/swebench data/out > phase1c/results_tables.md
+Also writes data/out/tiers.csv and data/out/tier_sample.txt (sample for manual checking).
 """
 import csv
 import json
@@ -19,8 +19,8 @@ TIERS = ["S0", "S1", "S2", "S3"]
 TOOL_TOKENS = ("pytest", "runtests.py", "unittest", "bin/test")
 SKIP_TOKENS = {"__init__", "test", "tests"}
 TOKEN_SPLIT = re.compile(r"[\s;&|()'\"`=,]+")
-# Abweichung von VORGABEN.md: TEST_RE aus 1b trifft auch bloße Erwähnungen (pip install pytest, cat tox.ini,
-# src/_pytest/..., from unittest import ...). Testlauf heißt hier: ein Befehlsabschnitt beginnt mit einem Testläufer.
+# Deviation from PREREGISTRATION.md: TEST_RE from 1b also matches mere mentions (pip install pytest, cat tox.ini,
+# src/_pytest/..., from unittest import ...). A test run here means: a command segment starts with a test runner.
 SEGMENT_SPLIT = re.compile(r"&&|\|\||;|\||\n")
 PREFIX_RE = re.compile(r"^\s*(?:(?:export\s+)?\w+=\S*\s+|timeout\s+\d+\s+|env\s+)*")
 RUNNER_RE = re.compile(
@@ -102,14 +102,14 @@ def tier_of(d):
         if ev[0] != "cmd":
             continue
         cmd = ev[1]
-        is_edit, run = a.cmd_kind(cmd, files, strict=False)  # 1c korrigiert selbst, s. u.
+        is_edit, run = a.cmd_kind(cmd, files, strict=False)  # 1c corrects this itself, see below
         for t in a.REDIR_TARGET_RE.findall(a.NOISE_REDIR.sub(" ", cmd)):
-            own_written.add(norm(t))  # auch im selben Befehl geschriebene Skripte sind eigen
+            own_written.add(norm(t))  # scripts written in the same command are own scripts too
         if is_edit:
             last_edit, green, tail = pos, [], []
-            continue  # ein Edit-Befehl ist kein Prüflauf
+            continue  # an edit command is not a check run
         if run == "test" and not runner_segments(cmd):
-            COUNT["test_ohne_läufer"] += 1
+            COUNT["test_without_runner"] += 1
             run = "repro" if a.REPRO_RE.search(cmd) and not a.BUILD_RE.search(cmd) else None
         if run and ev[2] == 0 and not a.FAIL_OUT_RE.search(ev[3] or ""):
             green.append((cmd, run, set(own_written)))
@@ -150,7 +150,7 @@ def write_sample(rows, details, out, k=10, seed=3):
         for t in TIERS:
             for r in rng.sample([r for r in rows if r["tier"] == t], k):
                 lab, files = details[(r["model"], r["instance"])]
-                f.write(f"=== {t} {r['model']} {r['instance']} geändert={files}\n")
+                f.write(f"=== {t} {r['model']} {r['instance']} changed={files}\n")
                 for lt, _, c in [x for x in lab if x[0] in (t, None) or x[0].startswith("rc=")][:2]:
                     f.write(f"  [{lt}] {c[:160]!r}\n")
 
@@ -170,7 +170,7 @@ def grp(t):
 
 
 def mh_rd(rows, strat, gx, gy, weights=None):
-    """Mantel-Haenszel-Differenz der Fehlerrate gx − gy über Schichten strat(r)."""
+    """Mantel-Haenszel difference of the error rate gx − gy over strata strat(r)."""
     c = defaultdict(lambda: [0.0, 0.0, 0.0, 0.0])  # n_x, err_x, n_y, err_y
     for i, r in enumerate(rows):
         w = weights[i] if weights else 1
@@ -206,7 +206,7 @@ def ci(vals):
 
 
 def brier_parts(rows, folds=5, seed=1):
-    """Out-of-fold quadratische Fehler je Zeile für die Varianten a–d."""
+    """Out-of-fold squared errors per row for the variants a–d."""
     insts = sorted({r["instance"] for r in rows})
     random.Random(seed).shuffle(insts)
     fold = {i: n % folds for n, i in enumerate(insts)}
@@ -248,24 +248,24 @@ def main(src, out):
     add_difficulty(rows, list(csv.DictReader(open(out / "runs.csv"))))
     models = sorted({r["model"] for r in rows})
 
-    print("## M1 Anteil und Fehlerrate je Stufe\n")
-    print("| Modell | n | " + " | ".join(f"{t}: Anteil / Fehlerrate" for t in TIERS) + " |")
+    print("## M1 Share and error rate per tier\n")
+    print("| Model | n | " + " | ".join(f"{t}: share / error rate" for t in TIERS) + " |")
     print("|---|---|" + "---|" * len(TIERS))
-    for m in models + ["GESAMT"]:
-        rs = [r for r in rows if m in ("GESAMT", r["model"])]
+    for m in models + ["ALL"]:
+        rs = [r for r in rows if m in ("ALL", r["model"])]
         cells = []
         for t in TIERS:
             k = [r for r in rs if r["tier"] == t]
             cells.append(f"{100*len(k)/len(rs):.0f} % / {a.fmt(sum(not r['resolved'] for r in k), len(k))}")
         print(f"| {m} | {len(rs)} | " + " | ".join(cells) + " |")
-    print(f"\nAls Test erkannte Befehle ohne echten Testläufer (umklassifiziert): {COUNT['test_ohne_läufer']}")
-    print("\nSensitivität A (geänderte bestehende Testdateien = eigen), gesamt:\n")
+    print(f"\nCommands detected as tests without a real test runner (reclassified): {COUNT['test_without_runner']}")
+    print("\nSensitivity A (modified existing test files = own), overall:\n")
     for t in TIERS:
         k = [r for r in rows if r["tier_sensA"] == t]
-        print(f"- {t}: {len(k)} Abgaben, Fehlerrate {a.fmt(sum(not r['resolved'] for r in k), len(k))}")
+        print(f"- {t}: {len(k)} submissions, error rate {a.fmt(sum(not r['resolved'] for r in k), len(k))}")
 
-    print("\n## M2/M3 Differenzen der Fehlerrate (pp), 95-%-KI Cluster-Bootstrap über Aufgaben\n")
-    print("| Vergleich | roh | geschichtet Modell | geschichtet Modell × Schwierigkeit |")
+    print("\n## M2/M3 Differences of the error rate (pp), 95 % CI, cluster bootstrap over tasks\n")
+    print("| Comparison | raw | stratified by model | stratified by model × difficulty |")
     print("|---|---|---|---|")
     comps = [("S1 − (S2∪S3)", lambda r: r["tier"] == "S1", lambda r: r["tier"] in ("S2", "S3"), "tier"),
              ("S0 − (S2∪S3)", lambda r: r["tier"] == "S0", lambda r: r["tier"] in ("S2", "S3"), "tier"),
@@ -281,8 +281,8 @@ def main(src, out):
             cells.append(f"{100*est:+.1f} [{100*lo:+.1f}; {100*hi:+.1f}]")
         print(f"| {name} | " + " | ".join(cells) + " |")
 
-    print("\n## M5 S1 − (S2∪S3) je Modell, geschichtet nach Schwierigkeit (pp)\n")
-    print("| Modell | n S1 | n S2∪S3 | Differenz |")
+    print("\n## M5 S1 − (S2∪S3) per model, stratified by difficulty (pp)\n")
+    print("| Model | n S1 | n S2∪S3 | difference |")
     print("|---|---|---|---|")
     pos = 0
     for m in models:
@@ -290,25 +290,25 @@ def main(src, out):
         est = mh_rd(rs, lambda r: r["diff"], comps[0][1], comps[0][2])
         pos += est > 0
         print(f"| {m} | {sum(r['tier']=='S1' for r in rs)} | {sum(r['tier'] in ('S2','S3') for r in rs)} | {100*est:+.1f} |")
-    print(f"\nModelle mit positiver Differenz: {pos} von {len(models)}")
+    print(f"\nModels with a positive difference: {pos} of {len(models)}")
 
-    print("\n## M4 Brier (5-fach CV über Aufgaben)\n")
+    print("\n## M4 Brier (5-fold CV over tasks)\n")
     err = brier_parts(rows)
     n = len(rows)
     mean = {k: sum(v) / n for k, v in err.items()}
-    print("| Variante | Brier |")
+    print("| Variant | Brier |")
     print("|---|---|")
-    for k, lab in zip("abcd", ["(a) Modell", "(b) Modell × Stufe", "(c) Modell × Schwierigkeit", "(d) (c) + Stufen-Versatz"]):
+    for k, lab in zip("abcd", ["(a) model", "(b) model × tier", "(c) model × difficulty", "(d) (c) + tier offset"]):
         print(f"| {lab} | {mean[k]:.4f} |")
-    print("\n| Zugewinn | Wert | 95-%-KI |")
+    print("\n| Gain | value | 95 % CI |")
     print("|---|---|---|")
-    for lab, x, y in [("a − b (Stufe über Bonität)", "a", "b"), ("c − d (Stufe über Bonität+Schwierigkeit)", "c", "d"),
-                      ("a − c (Schwierigkeit über Bonität)", "a", "c")]:
+    for lab, x, y in [("a − b (tier beyond model strength)", "a", "b"), ("c − d (tier beyond model strength + difficulty)", "c", "d"),
+                      ("a − c (difficulty beyond model strength)", "a", "c")]:
         diffs = [err[x][i] - err[y][i] for i in range(n)]
         boots = [sum(w[i] * diffs[i] for i in range(n)) / sum(w) for w in bws]
         lo, hi = ci(boots)
         print(f"| {lab} | {sum(diffs)/n:+.4f} | [{lo:+.4f}; {hi:+.4f}] |")
-    print("\nBrier je Modell (a / b / c / d):\n")
+    print("\nBrier per model (a / b / c / d):\n")
     for m in models:
         idx = [i for i, r in enumerate(rows) if r["model"] == m]
         print(f"- {m}: " + " / ".join(f"{sum(err[k][i] for i in idx)/len(idx):.3f}" for k in "abcd"))

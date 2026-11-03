@@ -1,7 +1,7 @@
-"""Explorativ: Effekt von Belegstatus/Gütestufe innerhalb derselben Aufgabe
-(Ergebnis minus Mittel aller Modelle auf dieser Aufgabe), Bootstrap-KI über Aufgaben.
+"""Exploratory: effect of evidence status / quality tier within the same task
+(result minus the mean of all models on that task), bootstrap CI over tasks.
 
-Aufruf: uv run --no-project python -I phase1b/explore_within.py data/out
+Usage: uv run --no-project python -I phase1b/explore_within.py data/out
 """
 import csv
 import random
@@ -20,8 +20,8 @@ for r in runs:
     r["dm"] = (r["resolved"] == "True") - mean[r["instance"]]
 insts = sorted(mean)
 for key in ("final_status", "final_status_testonly", "tier"):
-    print(f"\n**{key}** (Abweichung der Lösungsquote vom Aufgabenmittel, Prozentpunkte, 95 %-Bootstrap über Aufgaben)\n")
-    print("| Stufe | n | Δ pp | KI |")
+    print(f"\n**{key}** (deviation of the solve rate from the task mean, percentage points, 95 % bootstrap over tasks)\n")
+    print("| Tier | n | Δ pp | CI |")
     print("|---|---|---|---|")
     by = defaultdict(lambda: defaultdict(list))
     for r in runs:

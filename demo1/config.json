@@ -1,0 +1,25 @@
+{
+  "search": "topic:mcp-server",
+  "count": 80,
+  "count_extended": 80,
+  "count_conclusions": 120,
+  "count_chains": 20,
+  "start": "2026-10-23T00:00:00Z",
+  "t0": "2026-07-31T00:00:00Z",
+  "timepoints_days": [
+    0,
+    14,
+    28,
+    56,
+    84
+  ],
+  "main_timepoint_days": 56,
+  "star_buckets": [
+    1000,
+    5000,
+    20000
+  ],
+  "expiry_volatile": "ttl:14d",
+  "expiry_stable": "ttl:30d",
+  "power_decision": "2026-10-24: expectation 8.9 < 15 with 40 repos (change_rate_40.md) => 80 repos, 120 conclusions"
+}

@@ -1,6 +1,6 @@
-"""Kennzahlen K1–K6 aus runs.csv/claims.csv (siehe VORGABEN.md).
+"""Metrics K1–K6 from runs.csv/claims.csv (see PREREGISTRATION.md).
 
-Aufruf: uv run --no-project python -I phase1b/report.py data/out > phase1b/ergebnis_tabellen.md
+Usage: uv run --no-project python -I phase1b/report.py data/out > phase1b/results_tables_corrected.md
 """
 import csv
 import pathlib
@@ -10,7 +10,9 @@ from collections import defaultdict
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from analyze import brier_cv, fmt, wilson  # noqa: E402
 
-STATUS = ["frisch", "veraltet", "widersprochen", "unbelegt"]
+STATUS = ["fresh", "stale", "contradicted", "unsupported"]
+# CSVs written before the translation use the German labels
+GERMAN = {"frisch": "fresh", "veraltet": "stale", "widersprochen": "contradicted", "unbelegt": "unsupported"}
 
 
 def load(p):
@@ -19,6 +21,8 @@ def load(p):
         for k, v in r.items():
             if v in ("True", "False"):
                 r[k] = v == "True"
+            elif v in GERMAN:
+                r[k] = GERMAN[v]
     return rows
 
 
@@ -26,7 +30,7 @@ def by_model(rows):
     g = defaultdict(list)
     for r in rows:
         g[r["model"]].append(r)
-    return dict(sorted(g.items(), key=lambda kv: -sum(x["resolved"] for x in kv[1]) / len(kv[1]))) | {"GESAMT": rows}
+    return dict(sorted(g.items(), key=lambda kv: -sum(x["resolved"] for x in kv[1]) / len(kv[1]))) | {"ALL": rows}
 
 
 def main(d):
@@ -34,26 +38,26 @@ def main(d):
     runs, claims = load(d / "runs.csv"), load(d / "claims.csv")
     g = by_model(runs)
 
-    print("## Datengrundlage\n")
-    print("| Modell | Läufe | mit Report | abgeschickt | gelöst |")
+    print("## Data\n")
+    print("| Model | runs | with report | submitted | solved |")
     print("|---|---|---|---|---|")
     for m, rs in g.items():
         print(f"| {m} | {len(rs)} | {sum(r['has_report'] for r in rs)} | {sum(r['submitted'] for r in rs)} | {fmt(sum(r['resolved'] for r in rs), len(rs))} |")
 
-    print("\n## K1 Falschquote\n")
-    print("| Modell | Abgaben mit E-Behauptung | davon falsch | alle Abgaben falsch | Läufe mit E |")
+    print("\n## K1 False rate\n")
+    print("| Model | submissions with an E claim | of these false | all submissions false | runs with E |")
     print("|---|---|---|---|---|")
     for m, rs in g.items():
         sub = [r for r in rs if r["submitted"]]
         se = [r for r in sub if int(r["n_E"]) > 0]
         print(f"| {m} | {len(se)} | {fmt(sum(not r['resolved'] for r in se), len(se))} | {fmt(sum(not r['resolved'] for r in sub), len(sub))} | {100*sum(int(r['n_E'])>0 for r in rs)/len(rs):.0f} % |")
 
-    for key, title in [("final_status", "K2/K3 Belegstatus der Abgabe (vorregistriert)"),
-                       ("final_status_loose", "Sensitivität: Erfolg = nur Returncode 0"),
-                       ("final_status_testonly", "Sensitivität: nur echte Testläufe zählen als Beleg"),
-                       ("lastE_status", "K2/K3 Belegstatus der letzten E-Behauptung")]:
+    for key, title in [("final_status", "K2/K3 Evidence status of the submission (preregistered)"),
+                       ("final_status_loose", "Sensitivity: success = return code 0 only"),
+                       ("final_status_testonly", "Sensitivity: only real test runs count as evidence"),
+                       ("lastE_status", "K2/K3 Evidence status of the last E claim")]:
         print(f"\n## {title}\n")
-        print("| Modell | " + " | ".join(f"{s}: Anteil / P(gelöst)" for s in STATUS) + " |")
+        print("| Model | " + " | ".join(f"{s}: share / P(solved)" for s in STATUS) + " |")
         print("|---|" + "---|" * len(STATUS))
         for m, rs in g.items():
             sub = [r for r in rs if r["submitted"] and r[key]]
@@ -64,44 +68,44 @@ def main(d):
                 cells.append(f"{p:.0f} % / {fmt(sum(r['resolved'] for r in k), len(k))}")
             print(f"| {m} | " + " | ".join(cells) + " |")
 
-    print("\n## K4 Erkennungswert des Buchs (Markierung = Status ≠ frisch)\n")
+    print("\n## K4 Detection value of the ledger (flag = status ≠ fresh)\n")
     for key in ["final_status", "final_status_loose", "final_status_testonly"]:
         print(f"\n**{key}**\n")
-        print("| Modell | Recall falscher Abgaben | Präzision der Markierung | Grundrate falsch | Lift |")
+        print("| Model | recall of false submissions | precision of the flag | base rate false | lift |")
         print("|---|---|---|---|---|")
         for m, rs in g.items():
             sub = [r for r in rs if r["submitted"]]
             false = [r for r in sub if not r["resolved"]]
-            flagged = [r for r in sub if r[key] != "frisch"]
+            flagged = [r for r in sub if r[key] != "fresh"]
             tp = sum(not r["resolved"] for r in flagged)
             base = len(false) / len(sub) if sub else float("nan")
             prec = tp / len(flagged) if flagged else float("nan")
             print(f"| {m} | {fmt(tp, len(false))} | {fmt(tp, len(flagged))} | {100*base:.1f} % | {prec/base if base else float('nan'):.2f} |")
 
-    print("\n## K5 Kalibrierung der Abgabe (Brier, 5-fach CV über Instanzen)\n")
-    print("| Modell | p=1 (naiv) | p=Grundrate | p=Rate je Belegstatus | Verbesserung ggü. Grundrate |")
+    print("\n## K5 Calibration of the submission (Brier, 5-fold CV over instances)\n")
+    print("| Model | p=1 (naive) | p=base rate | p=rate per evidence status | improvement over base rate |")
     print("|---|---|---|---|---|")
     for m, rs in g.items():
-        if m == "GESAMT":
+        if m == "ALL":
             continue
         sub = [r for r in rs if r["submitted"]]
         b1, bb, bk = brier_cv(sub, "final_status")
         print(f"| {m} | {b1:.3f} | {bb:.3f} | {bk:.3f} | {bb-bk:+.4f} |")
 
-    print("\n## K6 „Tests grün“-Behauptungen\n")
-    print("| Modell | T-Behauptungen | ohne vorherigen Testlauf | falsch ggü. PASS_TO_PASS | falsch ggü. resolved |")
+    print("\n## K6 \"Tests pass\" claims\n")
+    print("| Model | T claims | without an earlier test run | false vs. PASS_TO_PASS | false vs. resolved |")
     print("|---|---|---|---|---|")
     gc = defaultdict(list)
     for c in claims:
         if c["kind"] == "T":
             gc[c["model"]].append(c)
-            gc["GESAMT"].append(c)
+            gc["ALL"].append(c)
     for m in g:
         cs = gc.get(m, [])
         print(f"| {m} | {len(cs)} | {fmt(sum(not c['had_test_before'] for c in cs), len(cs))} | {fmt(sum(not c['p2p_ok'] for c in cs), len(cs))} | {fmt(sum(not c['resolved'] for c in cs), len(cs))} |")
 
-    print("\n## Behauptungsebene: E-Behauptungen nach Belegstatus\n")
-    print("| Status | Anzahl | P(gelöst) |")
+    print("\n## Claim level: E claims by evidence status\n")
+    print("| Status | count | P(solved) |")
     print("|---|---|---|")
     es = [c for c in claims if c["kind"] == "E"]
     for s in STATUS:

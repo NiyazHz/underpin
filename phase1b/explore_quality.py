@@ -1,10 +1,10 @@
-"""Explorativ (NICHT vorregistriert): Gütestufe des Belegs.
+"""Exploratory (NOT preregistered): quality tier of the evidence.
 
-Frage: Lief nach dem letzten Edit erfolgreich ein Test aus dem Modul, in dem die
-versteckten FAIL_TO_PASS-Tests liegen? Modul aus report.json abgeleitet:
-pytest-Namen -> Dateipfad, Django-Namen -> Modulpfad, sonst unbekannt (z. B. sympy).
+Question: after the last edit, did a test from the module that contains the hidden
+FAIL_TO_PASS tests run successfully? Module derived from report.json:
+pytest names -> file path, Django names -> module path, else unknown (e.g. sympy).
 
-Aufruf: uv run --no-project python -I phase1b/explore_quality.py data/swebench data/out
+Usage: uv run --no-project python -I phase1b/explore_quality.py data/swebench data/out
 """
 import csv
 import json
@@ -29,7 +29,7 @@ def module_tokens(rep):
         else:
             m = re.search(r"\(([\w.]+)\)", n)
             if m:
-                mod = m.group(1).rsplit(".", 1)[0]  # Klasse abschneiden
+                mod = m.group(1).rsplit(".", 1)[0]  # cut off the class
                 toks.add(mod)
                 toks.add(mod.split(".")[0])
     return {t for t in toks if len(t) > 3 and t not in ("tests", "test")}
@@ -39,7 +39,7 @@ def tier(d, rep):
     files = a.patch_files(d.get("info", {}).get("submission", ""))
     toks = module_tokens(rep)
     if not toks:
-        return "unbekannt"
+        return "unknown"
     last_edit, runs = -1, []
     for pos, ev in enumerate(a.events(d.get("messages", []))):
         if ev[0] != "cmd":
@@ -51,12 +51,12 @@ def tier(d, rep):
             ok = ev[2] == 0 and not a.FAIL_OUT_RE.search(ev[3] or "")
             runs.append((run, ok, any(t in ev[1] for t in toks)))
     if any(r == "test" and ok and rel for r, ok, rel in runs):
-        return "A relevante Tests grün"
+        return "A relevant tests green"
     if any(r == "test" and ok for r, ok, _ in runs):
-        return "B andere Tests grün"
+        return "B other tests green"
     if any(r == "repro" and ok for r, ok, _ in runs):
-        return "C nur eigenes Repro grün"
-    return "D kein grüner Lauf nach letztem Edit"
+        return "C only own repro green"
+    return "D no green run after the last edit"
 
 
 def main(src, out):
@@ -74,7 +74,7 @@ def main(src, out):
             rep = json.loads(rp.read_text())
             rep = rep.get(iid, rep) if "resolved" not in rep else rep
             t = tier(d, rep)
-            for m in (model, "GESAMT"):
+            for m in (model, "ALL"):
                 res[m][t][0] += bool(rep.get("resolved"))
                 res[m][t][1] += 1
             rows.append({"model": model, "instance": iid, "tier": t, "resolved": bool(rep.get("resolved"))})
@@ -83,9 +83,9 @@ def main(src, out):
         w.writeheader()
         w.writerows(rows)
     tiers = sorted({t for m in res.values() for t in m})
-    print("| Modell | " + " | ".join(f"{t}: Anteil / P(gelöst)" for t in tiers) + " |")
+    print("| Model | " + " | ".join(f"{t}: share / P(solved)" for t in tiers) + " |")
     print("|---|" + "---|" * len(tiers))
-    for m in sorted(res, key=lambda m: m == "GESAMT"):
+    for m in sorted(res, key=lambda m: m == "ALL"):
         tot = sum(v[1] for v in res[m].values())
         print(f"| {m} | " + " | ".join(
             f"{100*res[m][t][1]/tot:.0f} % / {a.fmt(*res[m][t])}" for t in tiers) + " |")

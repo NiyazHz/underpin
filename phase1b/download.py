@@ -1,5 +1,5 @@
-"""Lädt Trajektorien und Auswertungsberichte der mini-SWE-agent-v2.0.0-Läufe
-auf SWE-bench Verified aus dem öffentlichen Bucket swe-bench-submissions.
+"""Downloads trajectories and evaluation reports of the mini-SWE-agent v2.0.0 runs
+on SWE-bench Verified from the public bucket swe-bench-submissions.
 
 Aufruf: uv run --no-project python -I phase1b/download.py data/swebench
 """
@@ -53,7 +53,7 @@ _local = threading.local()
 
 
 def _conn(reset=False):
-    # Eine Verbindung pro Thread: Die DNS-Auflösung hängt hier oft, Keep-alive umgeht das
+    # One connection per thread: DNS resolution often hangs here, keep-alive avoids that
     if reset or not hasattr(_local, "c"):
         _local.c = http.client.HTTPSConnection(BUCKET.split("//")[1], timeout=120)
     return _local.c

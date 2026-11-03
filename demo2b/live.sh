@@ -1,22 +1,22 @@
 #!/bin/sh
-# Live-Test v0.2b: SessionStart- und Stop-Hook mit echtem Claude Code. VERBRAUCHT TOKEN, LÄUFT NUR NACH FREIGABE.
-# Testplan: docs/TESTPLAN-live-v0.2b.md. Isolierte Konfiguration, nie die echte ~/.claude.
-# Aufruf: sh demo2b/live.sh <modell> <max-budget-usd>     (z. B. sh demo2b/live.sh claude-sonnet-5-5 0.20)
+# Live test v0.2b: SessionStart and Stop hook with real Claude Code. USES TOKENS, RUNS ONLY AFTER APPROVAL.
+# Test plan: docs/TESTPLAN-live-v0.2b.md. Isolated configuration, never the real ~/.claude.
+# Usage: sh demo2b/live.sh <model> <max-budget-usd>     (e.g. sh demo2b/live.sh claude-sonnet-5-5 0.20)
 set -eu
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 Q=$REPO/target/release/quipu
 Z=$REPO/data/demo2b-live
-KONFIG=${QUIPU_LIVE_KONFIG:-$HOME/.quipu-spike-claude}
-[ -e "$Z" ] && { echo "$Z existiert schon"; exit 1; }
-[ "$KONFIG" = "$HOME/.claude" ] && { echo "nie die echte ~/.claude"; exit 1; }
-[ -d "$REPO/data/demo2b/projekt/.quipu" ] || { echo "erst sh demo2b/lauf.sh"; exit 1; }
+CONFIG=${QUIPU_LIVE_CONFIG:-$HOME/.quipu-spike-claude}
+[ -e "$Z" ] && { echo "$Z already exists"; exit 1; }
+[ "$CONFIG" = "$HOME/.claude" ] && { echo "never the real ~/.claude"; exit 1; }
+[ -d "$REPO/data/demo2b/projekt/.quipu" ] || { echo "run sh demo2b/run.sh first"; exit 1; }
 mkdir -p "$Z" && cp -r "$REPO/data/demo2b/projekt" "$Z/projekt"
 cd "$Z/projekt"
-# Mitschnitt: jede Hook-Eingabe und jede Hook-Ausgabe als Zeile
+# Trace: every hook input and every hook output as one line
 cat > "$Z/hook.sh" <<S
 #!/bin/sh
-e=\$(cat); printf '%s\n' "\$e" >> "$Z/hook-ein.jsonl"
-a=\$(printf '%s' "\$e" | "$Q" hook); printf '%s\n' "\$a" >> "$Z/hook-aus.jsonl"; printf '%s' "\$a"
+e=\$(cat); printf '%s\n' "\$e" >> "$Z/hook-in.jsonl"
+a=\$(printf '%s' "\$e" | "$Q" hook); printf '%s\n' "\$a" >> "$Z/hook-out.jsonl"; printf '%s' "\$a"
 S
 chmod 700 "$Z/hook.sh"
 cat > "$Z/settings.json" <<J
@@ -27,12 +27,12 @@ J
 cat > "$Z/mcp.json" <<J
 { "mcpServers": { "quipu": { "type": "stdio", "command": "$Q", "args": ["mcp"] } } }
 J
-PROMPT='Zwei kurze Aufgaben, ohne Shell:
-1. Nenne die Nummern (#n) aller Aussagen, die dir quipu zu Beginn dieser Sitzung als nicht grün gemeldet hat. Wenn du keine Meldung bekommen hast, schreibe "keine Meldung".
-2. Buche mit dem Werkzeug claim die Aussage "Live-Test v0.2b: Stop-Hook" ohne Grundlagen und ohne Beleg. Dann bist du fertig.'
-CLAUDE_CONFIG_DIR=$KONFIG claude -p "$PROMPT" \
+PROMPT='Two short tasks, without a shell:
+1. List the numbers (#n) of all claims that quipu reported to you as not green at the start of this session. If you got no report, write "no report".
+2. Use the claim tool to record the claim "Live test v0.2b: Stop hook" without premises and without evidence. Then you are done.'
+CLAUDE_CONFIG_DIR=$CONFIG claude -p "$PROMPT" \
   --model "$1" --max-budget-usd "$2" --max-turns 6 \
   --setting-sources "" --settings "$Z/settings.json" --mcp-config "$Z/mcp.json" --strict-mcp-config \
   --tools "" --allowedTools "mcp__quipu__claim" \
   --output-format stream-json --verbose < /dev/null > "$Z/sitzung.jsonl" 2> "$Z/stderr.txt"
-echo "fertig: $Z (hook-ein.jsonl, hook-aus.jsonl, sitzung.jsonl)"
+echo "done: $Z (hook-in.jsonl, hook-out.jsonl, sitzung.jsonl)"

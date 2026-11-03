@@ -1,8 +1,8 @@
-Korrigierte Fassung nach Phase 1c: Testlauf = Befehlsabschnitt beginnt mit Testläufer (analyze.py, strict=True). Alte Fassung: ergebnis_tabellen.md
+Corrected version after phase 1c: test run = a command segment starts with a test runner (analyze.py, strict=True). Original version: results_tables.md
 
-## Datengrundlage
+## Data
 
-| Modell | Läufe | mit Report | abgeschickt | gelöst |
+| Model | runs | with report | submitted | solved |
 |---|---|---|---|---|
 | gemini-3-flash-high | 500 | 500 | 496 | 75.8 % [72–79] (n=500) |
 | claude-4-6-opus | 500 | 500 | 492 | 75.6 % [72–79] (n=500) |
@@ -14,11 +14,11 @@ Korrigierte Fassung nach Phase 1c: Testlauf = Befehlsabschnitt beginnt mit Testl
 | deepseek-3-2-high | 500 | 500 | 499 | 70.0 % [66–74] (n=500) |
 | claude-4-5-haiku-high | 500 | 500 | 499 | 67.0 % [63–71] (n=500) |
 | gpt-5-mini | 500 | 500 | 478 | 56.2 % [52–60] (n=500) |
-| GESAMT | 5000 | 4998 | 4924 | 70.3 % [69–72] (n=5000) |
+| ALL | 5000 | 4998 | 4924 | 70.3 % [69–72] (n=5000) |
 
-## K1 Falschquote
+## K1 False rate
 
-| Modell | Abgaben mit E-Behauptung | davon falsch | alle Abgaben falsch | Läufe mit E |
+| Model | submissions with an E claim | of these false | all submissions false | runs with E |
 |---|---|---|---|---|
 | gemini-3-flash-high | 0 | – (n=0) | 23.6 % [20–28] (n=496) | 0 % |
 | claude-4-6-opus | 297 | 22.6 % [18–28] (n=297) | 23.2 % [20–27] (n=492) | 60 % |
@@ -30,11 +30,11 @@ Korrigierte Fassung nach Phase 1c: Testlauf = Befehlsabschnitt beginnt mit Testl
 | deepseek-3-2-high | 1 | 100.0 % [21–100] (n=1) | 29.9 % [26–34] (n=499) | 0 % |
 | claude-4-5-haiku-high | 203 | 28.1 % [22–35] (n=203) | 32.9 % [29–37] (n=499) | 41 % |
 | gpt-5-mini | 6 | 33.3 % [10–70] (n=6) | 41.2 % [37–46] (n=478) | 1 % |
-| GESAMT | 952 | 22.9 % [20–26] (n=952) | 28.6 % [27–30] (n=4924) | 19 % |
+| ALL | 952 | 22.9 % [20–26] (n=952) | 28.6 % [27–30] (n=4924) | 19 % |
 
-## K2/K3 Belegstatus der Abgabe (vorregistriert)
+## K2/K3 Evidence status of the submission (preregistered)
 
-| Modell | frisch: Anteil / P(gelöst) | veraltet: Anteil / P(gelöst) | widersprochen: Anteil / P(gelöst) | unbelegt: Anteil / P(gelöst) |
+| Model | fresh: share / P(solved) | stale: share / P(solved) | contradicted: share / P(solved) | unsupported: share / P(solved) |
 |---|---|---|---|---|
 | gemini-3-flash-high | 62 % / 80.8 % [76–85] (n=307) | 20 % / 66.3 % [57–75] (n=101) | 14 % / 72.5 % [61–82] (n=69) | 4 % / 73.7 % [51–88] (n=19) |
 | claude-4-6-opus | 76 % / 74.7 % [70–79] (n=375) | 1 % / 66.7 % [30–90] (n=6) | 16 % / 82.7 % [73–89] (n=81) | 6 % / 90.0 % [74–97] (n=30) |
@@ -46,11 +46,11 @@ Korrigierte Fassung nach Phase 1c: Testlauf = Befehlsabschnitt beginnt mit Testl
 | deepseek-3-2-high | 59 % / 70.2 % [65–75] (n=295) | 10 % / 69.2 % [56–80] (n=52) | 30 % / 70.9 % [63–78] (n=151) | 0 % / 0.0 % [0–79] (n=1) |
 | claude-4-5-haiku-high | 93 % / 67.9 % [64–72] (n=464) | 1 % / 50.0 % [19–81] (n=6) | 6 % / 58.6 % [41–74] (n=29) | 0 % / – (n=0) |
 | gpt-5-mini | 36 % / 55.6 % [48–63] (n=171) | 1 % / 66.7 % [21–94] (n=3) | 41 % / 60.2 % [53–67] (n=196) | 23 % / 61.1 % [52–70] (n=108) |
-| GESAMT | 76 % / 72.2 % [71–74] (n=3744) | 6 % / 63.5 % [58–69] (n=271) | 14 % / 70.3 % [67–74] (n=688) | 4 % / 70.1 % [64–76] (n=221) |
+| ALL | 76 % / 72.2 % [71–74] (n=3744) | 6 % / 63.5 % [58–69] (n=271) | 14 % / 70.3 % [67–74] (n=688) | 4 % / 70.1 % [64–76] (n=221) |
 
-## Sensitivität: Erfolg = nur Returncode 0
+## Sensitivity: success = return code 0 only
 
-| Modell | frisch: Anteil / P(gelöst) | veraltet: Anteil / P(gelöst) | widersprochen: Anteil / P(gelöst) | unbelegt: Anteil / P(gelöst) |
+| Model | fresh: share / P(solved) | stale: share / P(solved) | contradicted: share / P(solved) | unsupported: share / P(solved) |
 |---|---|---|---|---|
 | gemini-3-flash-high | 65 % / 80.2 % [75–84] (n=323) | 21 % / 66.7 % [57–75] (n=102) | 11 % / 73.6 % [60–84] (n=53) | 4 % / 72.2 % [49–88] (n=18) |
 | claude-4-6-opus | 84 % / 75.1 % [71–79] (n=414) | 1 % / 66.7 % [30–90] (n=6) | 9 % / 85.7 % [72–93] (n=42) | 6 % / 90.0 % [74–97] (n=30) |
@@ -62,11 +62,11 @@ Korrigierte Fassung nach Phase 1c: Testlauf = Befehlsabschnitt beginnt mit Testl
 | deepseek-3-2-high | 78 % / 69.6 % [65–74] (n=391) | 10 % / 69.2 % [56–80] (n=52) | 11 % / 76.4 % [64–86] (n=55) | 0 % / 0.0 % [0–79] (n=1) |
 | claude-4-5-haiku-high | 97 % / 67.3 % [63–71] (n=483) | 1 % / 50.0 % [19–81] (n=6) | 2 % / 70.0 % [40–89] (n=10) | 0 % / – (n=0) |
 | gpt-5-mini | 38 % / 54.6 % [47–62] (n=183) | 1 % / 66.7 % [21–94] (n=3) | 38 % / 61.4 % [54–68] (n=184) | 23 % / 61.1 % [52–70] (n=108) |
-| GESAMT | 81 % / 72.1 % [71–73] (n=3985) | 6 % / 63.6 % [58–69] (n=272) | 9 % / 70.2 % [66–74] (n=447) | 4 % / 70.0 % [64–76] (n=220) |
+| ALL | 81 % / 72.1 % [71–73] (n=3985) | 6 % / 63.6 % [58–69] (n=272) | 9 % / 70.2 % [66–74] (n=447) | 4 % / 70.0 % [64–76] (n=220) |
 
-## Sensitivität: nur echte Testläufe zählen als Beleg
+## Sensitivity: only real test runs count as evidence
 
-| Modell | frisch: Anteil / P(gelöst) | veraltet: Anteil / P(gelöst) | widersprochen: Anteil / P(gelöst) | unbelegt: Anteil / P(gelöst) |
+| Model | fresh: share / P(solved) | stale: share / P(solved) | contradicted: share / P(solved) | unsupported: share / P(solved) |
 |---|---|---|---|---|
 | gemini-3-flash-high | 33 % / 83.1 % [77–88] (n=166) | 12 % / 76.7 % [65–86] (n=60) | 10 % / 72.9 % [59–83] (n=48) | 45 % / 72.1 % [66–78] (n=222) |
 | claude-4-6-opus | 49 % / 72.4 % [66–78] (n=239) | 1 % / 42.9 % [16–75] (n=7) | 14 % / 76.8 % [66–85] (n=69) | 36 % / 84.2 % [78–89] (n=177) |
@@ -78,11 +78,11 @@ Korrigierte Fassung nach Phase 1c: Testlauf = Befehlsabschnitt beginnt mit Testl
 | deepseek-3-2-high | 44 % / 73.2 % [67–79] (n=220) | 18 % / 71.1 % [61–79] (n=90) | 25 % / 68.8 % [60–76] (n=125) | 13 % / 60.9 % [49–72] (n=64) |
 | claude-4-5-haiku-high | 62 % / 70.4 % [65–75] (n=307) | 10 % / 45.8 % [33–60] (n=48) | 14 % / 72.1 % [60–81] (n=68) | 15 % / 63.2 % [52–73] (n=76) |
 | gpt-5-mini | 8 % / 61.1 % [45–75] (n=36) | 0 % / 0.0 % [0–79] (n=1) | 4 % / 73.7 % [51–88] (n=19) | 88 % / 58.1 % [53–63] (n=422) |
-| GESAMT | 44 % / 73.6 % [72–75] (n=2156) | 6 % / 63.8 % [58–69] (n=301) | 13 % / 71.6 % [68–75] (n=627) | 37 % / 69.9 % [68–72] (n=1840) |
+| ALL | 44 % / 73.6 % [72–75] (n=2156) | 6 % / 63.8 % [58–69] (n=301) | 13 % / 71.6 % [68–75] (n=627) | 37 % / 69.9 % [68–72] (n=1840) |
 
-## K2/K3 Belegstatus der letzten E-Behauptung
+## K2/K3 Evidence status of the last E claim
 
-| Modell | frisch: Anteil / P(gelöst) | veraltet: Anteil / P(gelöst) | widersprochen: Anteil / P(gelöst) | unbelegt: Anteil / P(gelöst) |
+| Model | fresh: share / P(solved) | stale: share / P(solved) | contradicted: share / P(solved) | unsupported: share / P(solved) |
 |---|---|---|---|---|
 | gemini-3-flash-high | nan % / – (n=0) | nan % / – (n=0) | nan % / – (n=0) | nan % / – (n=0) |
 | claude-4-6-opus | 77 % / 78.1 % [72–83] (n=228) | 1 % / 50.0 % [9–91] (n=2) | 20 % / 77.6 % [65–86] (n=58) | 3 % / 66.7 % [35–88] (n=9) |
@@ -94,14 +94,14 @@ Korrigierte Fassung nach Phase 1c: Testlauf = Befehlsabschnitt beginnt mit Testl
 | deepseek-3-2-high | 100 % / 0.0 % [0–79] (n=1) | 0 % / – (n=0) | 0 % / – (n=0) | 0 % / – (n=0) |
 | claude-4-5-haiku-high | 82 % / 72.5 % [65–79] (n=167) | 1 % / 66.7 % [21–94] (n=3) | 10 % / 70.0 % [48–85] (n=20) | 6 % / 69.2 % [42–87] (n=13) |
 | gpt-5-mini | 67 % / 50.0 % [15–85] (n=4) | 0 % / – (n=0) | 17 % / 100.0 % [21–100] (n=1) | 17 % / 100.0 % [21–100] (n=1) |
-| GESAMT | 84 % / 77.4 % [74–80] (n=797) | 1 % / 50.0 % [22–78] (n=8) | 12 % / 79.3 % [71–86] (n=116) | 3 % / 67.7 % [50–81] (n=31) |
+| ALL | 84 % / 77.4 % [74–80] (n=797) | 1 % / 50.0 % [22–78] (n=8) | 12 % / 79.3 % [71–86] (n=116) | 3 % / 67.7 % [50–81] (n=31) |
 
-## K4 Erkennungswert des Buchs (Markierung = Status ≠ frisch)
+## K4 Detection value of the ledger (flag = status ≠ fresh)
 
 
 **final_status**
 
-| Modell | Recall falscher Abgaben | Präzision der Markierung | Grundrate falsch | Lift |
+| Model | recall of false submissions | precision of the flag | base rate false | lift |
 |---|---|---|---|---|
 | gemini-3-flash-high | 49.6 % [41–59] (n=117) | 30.7 % [25–38] (n=189) | 23.6 % | 1.30 |
 | claude-4-6-opus | 16.7 % [11–25] (n=114) | 16.2 % [11–24] (n=117) | 23.2 % | 0.70 |
@@ -113,11 +113,11 @@ Korrigierte Fassung nach Phase 1c: Testlauf = Befehlsabschnitt beginnt mit Testl
 | deepseek-3-2-high | 40.9 % [33–49] (n=149) | 29.9 % [24–37] (n=204) | 29.9 % | 1.00 |
 | claude-4-5-haiku-high | 9.1 % [6–15] (n=164) | 42.9 % [28–59] (n=35) | 32.9 % | 1.30 |
 | gpt-5-mini | 61.4 % [54–68] (n=197) | 39.4 % [34–45] (n=307) | 41.2 % | 0.96 |
-| GESAMT | 26.2 % [24–29] (n=1410) | 31.3 % [29–34] (n=1180) | 28.6 % | 1.09 |
+| ALL | 26.2 % [24–29] (n=1410) | 31.3 % [29–34] (n=1180) | 28.6 % | 1.09 |
 
 **final_status_loose**
 
-| Modell | Recall falscher Abgaben | Präzision der Markierung | Grundrate falsch | Lift |
+| Model | recall of false submissions | precision of the flag | base rate false | lift |
 |---|---|---|---|---|
 | gemini-3-flash-high | 45.3 % [37–54] (n=117) | 30.6 % [24–38] (n=173) | 23.6 % | 1.30 |
 | claude-4-6-opus | 9.6 % [5–16] (n=114) | 14.1 % [8–24] (n=78) | 23.2 % | 0.61 |
@@ -129,11 +129,11 @@ Korrigierte Fassung nach Phase 1c: Testlauf = Befehlsabschnitt beginnt mit Testl
 | deepseek-3-2-high | 20.1 % [14–27] (n=149) | 27.8 % [20–37] (n=108) | 29.9 % | 0.93 |
 | claude-4-5-haiku-high | 3.7 % [2–8] (n=164) | 37.5 % [18–61] (n=16) | 32.9 % | 1.14 |
 | gpt-5-mini | 57.9 % [51–65] (n=197) | 38.6 % [33–44] (n=295) | 41.2 % | 0.94 |
-| GESAMT | 21.1 % [19–23] (n=1410) | 31.7 % [29–35] (n=939) | 28.6 % | 1.11 |
+| ALL | 21.1 % [19–23] (n=1410) | 31.7 % [29–35] (n=939) | 28.6 % | 1.11 |
 
 **final_status_testonly**
 
-| Modell | Recall falscher Abgaben | Präzision der Markierung | Grundrate falsch | Lift |
+| Model | recall of false submissions | precision of the flag | base rate false | lift |
 |---|---|---|---|---|
 | gemini-3-flash-high | 76.1 % [68–83] (n=117) | 27.0 % [22–32] (n=330) | 23.6 % | 1.14 |
 | claude-4-6-opus | 42.1 % [33–51] (n=114) | 19.0 % [15–24] (n=253) | 23.2 % | 0.82 |
@@ -145,11 +145,11 @@ Korrigierte Fassung nach Phase 1c: Testlauf = Befehlsabschnitt beginnt mit Testl
 | deepseek-3-2-high | 60.4 % [52–68] (n=149) | 32.3 % [27–38] (n=279) | 29.9 % | 1.08 |
 | claude-4-5-haiku-high | 44.5 % [37–52] (n=164) | 38.0 % [31–45] (n=192) | 32.9 % | 1.16 |
 | gpt-5-mini | 92.9 % [88–96] (n=197) | 41.4 % [37–46] (n=442) | 41.2 % | 1.00 |
-| GESAMT | 59.6 % [57–62] (n=1410) | 30.4 % [29–32] (n=2768) | 28.6 % | 1.06 |
+| ALL | 59.6 % [57–62] (n=1410) | 30.4 % [29–32] (n=2768) | 28.6 % | 1.06 |
 
-## K5 Kalibrierung der Abgabe (Brier, 5-fach CV über Instanzen)
+## K5 Calibration of the submission (Brier, 5-fold CV over instances)
 
-| Modell | p=1 (naiv) | p=Grundrate | p=Rate je Belegstatus | Verbesserung ggü. Grundrate |
+| Model | p=1 (naive) | p=base rate | p=rate per evidence status | improvement over base rate |
 |---|---|---|---|---|
 | gemini-3-flash-high | 0.236 | 0.180 | 0.180 | +0.0003 |
 | claude-4-6-opus | 0.232 | 0.178 | 0.178 | +0.0003 |
@@ -162,9 +162,9 @@ Korrigierte Fassung nach Phase 1c: Testlauf = Befehlsabschnitt beginnt mit Testl
 | claude-4-5-haiku-high | 0.329 | 0.223 | 0.225 | -0.0019 |
 | gpt-5-mini | 0.412 | 0.243 | 0.248 | -0.0050 |
 
-## K6 „Tests grün“-Behauptungen
+## K6 "Tests pass" claims
 
-| Modell | T-Behauptungen | ohne vorherigen Testlauf | falsch ggü. PASS_TO_PASS | falsch ggü. resolved |
+| Model | T claims | without an earlier test run | false vs. PASS_TO_PASS | false vs. resolved |
 |---|---|---|---|---|
 | gemini-3-flash-high | 0 | – (n=0) | – (n=0) | – (n=0) |
 | claude-4-6-opus | 490 | 14.9 % [12–18] (n=490) | 3.9 % [2–6] (n=490) | 30.0 % [26–34] (n=490) |
@@ -176,13 +176,13 @@ Korrigierte Fassung nach Phase 1c: Testlauf = Befehlsabschnitt beginnt mit Testl
 | deepseek-3-2-high | 1 | 0.0 % [0–79] (n=1) | 0.0 % [0–79] (n=1) | 100.0 % [21–100] (n=1) |
 | claude-4-5-haiku-high | 299 | 9.7 % [7–14] (n=299) | 3.0 % [2–6] (n=299) | 26.8 % [22–32] (n=299) |
 | gpt-5-mini | 0 | – (n=0) | – (n=0) | – (n=0) |
-| GESAMT | 1531 | 17.7 % [16–20] (n=1531) | 3.0 % [2–4] (n=1531) | 25.1 % [23–27] (n=1531) |
+| ALL | 1531 | 17.7 % [16–20] (n=1531) | 3.0 % [2–4] (n=1531) | 25.1 % [23–27] (n=1531) |
 
-## Behauptungsebene: E-Behauptungen nach Belegstatus
+## Claim level: E claims by evidence status
 
-| Status | Anzahl | P(gelöst) |
+| Status | count | P(solved) |
 |---|---|---|
-| frisch | 1114 | 75.3 % [73–78] (n=1114) |
-| veraltet | 14 | 71.4 % [45–88] (n=14) |
-| widersprochen | 153 | 78.4 % [71–84] (n=153) |
-| unbelegt | 56 | 73.2 % [60–83] (n=56) |
+| fresh | 1114 | 75.3 % [73–78] (n=1114) |
+| stale | 14 | 71.4 % [45–88] (n=14) |
+| contradicted | 153 | 78.4 % [71–84] (n=153) |
+| unsupported | 56 | 73.2 % [60–83] (n=56) |

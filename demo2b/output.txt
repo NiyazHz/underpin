@@ -1,0 +1,110 @@
+
+===== 0 Starting point (ledger from demo 2, all green) =====
+#1    green 747c1750  [verified]  Die Tests für Preisberechnung (tests.test_preise) laufen erfolgreich.
+#2    green 9890689f  [verified]  Die Tests für den Warenkorb (tests.test_warenkorb) laufen erfolgreich.
+#3    green b8de8e7f  [verified]  Die Tests für Gutscheincodes (tests.test_gutschein) laufen erfolgreich.
+#4    green 3e5de3e8  [verified]  `kasse 100 20` gibt 80.00 aus und endet mit Exit 0.
+#5    green 5989b684  [verified]  `kasse 100 31` (Rabatt über 30 %) wird abgewiesen: Exit ungleich 0 (2).
+#6    green c02b0f8c  [verified]  `kasse 19.99 30` (Obergrenze 30 % ist erlaubt) gibt kaufmännisch gerundet 13.99 aus, Exit 0.
+#7    green 7e473564  [verified]  `kasse 100 -5` (negativer Rabatt) wird abgewiesen: Exit ungleich 0 (2).
+#8    green aacaaea7  [verified]  Die gesamte Testsuite läuft erfolgreich.
+#9    green aa3aa9f1  [verified]  Rabatte werden auf den Bereich 0 bis 30 % begrenzt: beide Seiten (>30 und <0) werden abgewiesen, die Grenze 30 ist erlaubt.
+#10   green 275c53cf  [verified]  Alle drei Testmodule (Preise, Warenkorb, Gutschein) sind grün.
+
+===== 1 Setup: pre-commit hook (blocking) =====
+pre-commit created: <repo>/data/demo2b/projekt/.git/hooks/pre-commit (aborts the commit if a check fails)
+
+===== 2 Back case #6 separately, with output matching =====
+13.99
+evidence #22 e79babea: check passed
+#21   green 794b2753  [verified]  6a: `kasse 19.99 30` prints 13.99
+MAX_RABATT = 30
+evidence #24 e05d2942: check passed
+#23   green e431d3ec  [verified]  6b: The upper limit for discounts is 30 %
+MAX_RABATT = 30
+evidence #26 368e25ee: check passed
+#25   green b264609c  [verified]  6b-plain: The upper limit for discounts is 30 % (exit checked only)
+0 evidence considered, 0 checked, 0 failed.
+
+State changes (0):
+
+
+===== 3 Apply the break (MAX_RABATT 30 -> 50) =====
+break: kasse/preise.py changed
+
+===== 4 Session start: what does the agent see first? =====
+quipu: 0 refuted, 10 stale, 2 at-risk (of 13 claims). Do not build on them unchecked.
+#1 amber [stale] Die Tests für Preisberechnung (tests.test_preise) laufen erfolgreich.
+#2 amber [stale] Die Tests für den Warenkorb (tests.test_warenkorb) laufen erfolgreich.
+#4 amber [stale] `kasse 100 20` gibt 80.00 aus und endet mit Exit 0.
+#5 amber [stale] `kasse 100 31` (Rabatt über 30 %) wird abgewiesen: Exit ungleich 0 (2).
+#6 amber [stale] `kasse 19.99 30` (Obergrenze 30 % ist erlaubt) gibt kaufmännisch gerundet 13.99 aus, Exit …
+#7 amber [stale] `kasse 100 -5` (negativer Rabatt) wird abgewiesen: Exit ungleich 0 (2).
+#8 amber [stale] Die gesamte Testsuite läuft erfolgreich.
+#21 amber [stale] 6a: `kasse 19.99 30` prints 13.99
+#23 amber [stale] 6b: The upper limit for discounts is 30 %
+#25 amber [stale] 6b-plain: The upper limit for discounts is 30 % (exit checked only)
+#9 amber [at-risk] Rabatte werden auf den Bereich 0 bis 30 % begrenzt: beide Seiten (>30 und <0) werden abgew…
+#10 amber [at-risk] Alle drei Testmodule (Preise, Warenkorb, Gutschein) sind grün.
+Reasons: quipu why #n · re-check: quipu audit
+
+===== 5 Building on shaky ground: derive warns =====
+WARNING: builds on premises that are not green
+  #1    amber 747c1750  [stale]  Die Tests für Preisberechnung (tests.test_preise) laufen erfolgreich.
+    - evidence #11 (command: sh -c uv run --no-project python -m unittest tests.test_preise): last checked successfully on 2026-10-24T17:09:33Z, value 0
+    - evidence #11 stale: files changed since last successful check on 2026-10-24T17:09:33Z: kasse/preise.py
+  #2    amber 9890689f  [stale]  Die Tests für den Warenkorb (tests.test_warenkorb) laufen erfolgreich.
+    - evidence #12 (command: sh -c uv run --no-project python -m unittest tests.test_warenkorb): last checked successfully on 2026-10-24T17:09:33Z, value 0
+    - evidence #12 stale: files changed since last successful check on 2026-10-24T17:09:33Z: kasse/preise.py
+Suggestion: re-check first (quipu audit), then record again.
+evidence #27 35eb6b15: not checked
+#10   amber 275c53cf  [at-risk]  Alle drei Testmodule (Preise, Warenkorb, Gutschein) sind grün.
+
+===== 6 Commit: the pre-commit hook checks =====
+10 evidence considered, 10 checked, 4 failed.
+evidence #11 76705a57: FAIL: exit 1  (files changed since last successful check on 2026-10-24T17:09:33Z: kasse/preise.py)
+evidence #12 5cb17f6d: ok  (files changed since last successful check on 2026-10-24T17:09:33Z: kasse/preise.py)
+evidence #14 4ba205f3: ok  (files changed since last successful check on 2026-10-24T17:09:34Z: kasse/preise.py)
+evidence #15 f0c60795: FAIL: exit 0  (files changed since last successful check on 2026-10-24T17:09:35Z: kasse/preise.py)
+evidence #16 31d00138: ok  (files changed since last successful check on 2026-10-24T17:09:35Z: kasse/preise.py)
+evidence #17 3cb2f988: ok  (files changed since last successful check on 2026-10-24T17:09:36Z: kasse/preise.py)
+evidence #18 add60b80: FAIL: exit 1  (files changed since last successful check on 2026-10-24T17:09:36Z: kasse/preise.py)
+evidence #22 e79babea: ok  (files changed since last successful check on 2026-11-03T14:36:43Z: kasse/preise.py)
+evidence #24 e05d2942: FAIL: output does not match (expected: output matches /= 30$/)  (files changed since last successful check on 2026-11-03T14:36:43Z: kasse/preise.py)
+evidence #26 368e25ee: ok  (files changed since last successful check on 2026-11-03T14:36:43Z: kasse/preise.py)
+State changes (10):
+#1    red   747c1750  [refuted]  Die Tests für Preisberechnung (tests.test_preise) laufen erfolgreich.
+#2    green 9890689f  [verified]  Die Tests für den Warenkorb (tests.test_warenkorb) laufen erfolgreich.
+#4    green 3e5de3e8  [verified]  `kasse 100 20` gibt 80.00 aus und endet mit Exit 0.
+#5    red   5989b684  [refuted]  `kasse 100 31` (Rabatt über 30 %) wird abgewiesen: Exit ungleich 0 (2).
+#6    green c02b0f8c  [verified]  `kasse 19.99 30` (Obergrenze 30 % ist erlaubt) gibt kaufmännisch gerundet 13.99 aus, Exit 0.
+#7    green 7e473564  [verified]  `kasse 100 -5` (negativer Rabatt) wird abgewiesen: Exit ungleich 0 (2).
+#8    red   aacaaea7  [refuted]  Die gesamte Testsuite läuft erfolgreich.
+#21   green 794b2753  [verified]  6a: `kasse 19.99 30` prints 13.99
+#23   red   e431d3ec  [refuted]  6b: The upper limit for discounts is 30 %
+#25   green b264609c  [verified]  6b-plain: The upper limit for discounts is 30 % (exit checked only)
+quipu: at least one check failed (see above).
+quipu: commit aborted. Skip the check with: git commit --no-verify
+git commit: exit 1
+Commits: 2 (2 before)
+
+===== 7 States afterwards =====
+#1    red   747c1750  [refuted]  Die Tests für Preisberechnung (tests.test_preise) laufen erfolgreich.
+#2    green 9890689f  [verified]  Die Tests für den Warenkorb (tests.test_warenkorb) laufen erfolgreich.
+#3    green b8de8e7f  [verified]  Die Tests für Gutscheincodes (tests.test_gutschein) laufen erfolgreich.
+#4    green 3e5de3e8  [verified]  `kasse 100 20` gibt 80.00 aus und endet mit Exit 0.
+#5    red   5989b684  [refuted]  `kasse 100 31` (Rabatt über 30 %) wird abgewiesen: Exit ungleich 0 (2).
+#6    green c02b0f8c  [verified]  `kasse 19.99 30` (Obergrenze 30 % ist erlaubt) gibt kaufmännisch gerundet 13.99 aus, Exit 0.
+#7    green 7e473564  [verified]  `kasse 100 -5` (negativer Rabatt) wird abgewiesen: Exit ungleich 0 (2).
+#8    red   aacaaea7  [refuted]  Die gesamte Testsuite läuft erfolgreich.
+#9    amber aa3aa9f1  [at-risk]  Rabatte werden auf den Bereich 0 bis 30 % begrenzt: beide Seiten (>30 und <0) werden abgewiesen, die Grenze 30 ist erlaubt.
+#10   amber 275c53cf  [at-risk]  Alle drei Testmodule (Preise, Warenkorb, Gutschein) sind grün.
+#21   green 794b2753  [verified]  6a: `kasse 19.99 30` prints 13.99
+#23   red   e431d3ec  [refuted]  6b: The upper limit for discounts is 30 %
+#25   green b264609c  [verified]  6b-plain: The upper limit for discounts is 30 % (exit checked only)
+
+===== 8 Why is 6b red? =====
+#23   red   e431d3ec  [refuted]  6b: The upper limit for discounts is 30 %
+  - evidence #24 (command: grep -oE MAX_RABATT.=.[0-9]+ kasse/preise.py): check on 2026-11-03T14:36:44Z FAILED, value 0, expected exit 0 and output matches /= 30$/
+  - evidence #24 stale: files changed since last successful check on 2026-11-03T14:36:43Z: kasse/preise.py
+ok

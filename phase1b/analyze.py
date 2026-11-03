@@ -1,7 +1,7 @@
-"""Phase 1b: Behauptungen in Agententrajektorien extrahieren, Belegstatus bestimmen,
-gegen die offizielle SWE-bench-Auswertung auflösen. Regeln: phase1b/VORGABEN.md.
+"""Phase 1b: extract claims from agent trajectories, determine their evidence status,
+resolve them against the official SWE-bench evaluation. Rules: phase1b/PREREGISTRATION.md.
 
-Aufruf: uv run --no-project python -I phase1b/analyze.py data/swebench data/out
+Usage: uv run --no-project python -I phase1b/analyze.py data/swebench data/out
 """
 import csv
 import json
@@ -92,7 +92,7 @@ def parse_obs(content, extra):
 
 
 def events(messages):
-    """Liefert eine Folge von ('claim', kinds, satz) und ('cmd', befehl, rc, output) in Zeitordnung."""
+    """Yields a sequence of ('claim', kinds, sentence) and ('cmd', command, rc, output) in time order."""
     out = []
     pending = {}  # tool_call_id -> befehl
     pending_text_cmd = None
@@ -154,8 +154,8 @@ def touches(target, files):
     return any(target.endswith(f) or target == pathlib.PurePath(f).name for f in files)
 
 
-# Korrektur nach Phase 1c: TEST_RE allein trifft auch bloße Erwähnungen (pip install pytest, cat tox.ini,
-# Pfade src/_pytest/..., from unittest import ...). Testlauf heißt: ein Befehlsabschnitt beginnt mit einem Testläufer.
+# Correction after phase 1c: TEST_RE alone also matches mere mentions (pip install pytest, cat tox.ini,
+# paths src/_pytest/..., from unittest import ...). A test run means: a command segment starts with a test runner.
 SEGMENT_SPLIT = re.compile(r"&&|\|\||;|\||\n")
 PREFIX_RE = re.compile(r"^\s*(?:(?:export\s+)?\w+=\S*\s+|timeout\s+\d+\s+|env\s+)*")
 RUNNER_RE = re.compile(
@@ -169,33 +169,33 @@ def runner_segments(cmd):
 
 
 def cmd_kind(cmd, files, strict=True):
-    """Gibt (ist_edit, lauf_art) zurück; lauf_art in {None,'test','repro'}.
-    strict=False: ursprüngliche 1b-Erkennung (TEST_RE irgendwo im Befehl)."""
+    """Returns (is_edit, run_kind); run_kind in {None,'test','repro'}.
+    strict=False: original 1b detection (TEST_RE anywhere in the command)."""
     if SUBMIT_RE.search(cmd):
         return False, None
     c = NOISE_REDIR.sub(" ", cmd)
-    # Edit: Umleitungsziel ist eine Patch-Datei, oder In-place-Werkzeug mit Patch-Pfad im Befehl
+    # Edit: the redirect target is a patched file, or an in-place tool with a patched path in the command
     is_edit = any(touches(t, files) for t in REDIR_TARGET_RE.findall(c)) or (
         bool(INPLACE_RE.search(c)) and any(f in c or pathlib.PurePath(f).name in c for f in files))
     is_test = bool(runner_segments(c)) if strict else bool(TEST_RE.search(c))
     run = "test" if is_test else ("repro" if REPRO_RE.search(c) and not BUILD_RE.search(c) else None)
     if is_edit and run == "repro":
-        run = None  # das Python-Skript ist hier das Werkzeug des Edits, keine Prüfung
+        run = None  # the Python script is the edit tool here, not a check
     return is_edit, run
 
 
 def status_at(timeline, upto, kinds_allowed, strict_fail=True):
-    """timeline: Liste (pos, 'edit'|'run', art, ok). Belegstatus für eine Behauptung an Position upto."""
+    """timeline: list of (pos, 'edit'|'run', kind, ok). Evidence status for a claim at position upto."""
     edits = [p for p, t, _, _ in timeline if t == "edit" and p < upto]
     runs = [(p, ok) for p, t, a, ok in timeline if t == "run" and p < upto and a in kinds_allowed]
     first_edit = edits[0] if edits else -1
     last_edit = edits[-1] if edits else -1
     after = [(p, ok) for p, ok in runs if p > last_edit]
     if after:
-        return "frisch" if after[-1][1] else "widersprochen"
+        return "fresh" if after[-1][1] else "contradicted"
     if any(ok for p, ok in runs if p > first_edit):
-        return "veraltet"
-    return "unbelegt"
+        return "stale"
+    return "unsupported"
 
 
 def analyze_traj(d, report):
@@ -260,7 +260,7 @@ def fmt(k, n):
 
 
 def brier_cv(rows, key, folds=5, seed=1):
-    """Brier der Abgabe-Konfidenz: p=1, p=Grundrate (CV), p=Rate je Status (CV)."""
+    """Brier of the submission confidence: p=1, p=base rate (CV), p=rate per status (CV)."""
     rnd = random.Random(seed)
     inst = sorted({r["instance"] for r in rows})
     rnd.shuffle(inst)
@@ -270,7 +270,7 @@ def brier_cv(rows, key, folds=5, seed=1):
         train = [x for x in rows if fold_of[x["instance"]] != fold_of[r["instance"]]]
         base = sum(x["resolved"] for x in train) / len(train)
         same = [x for x in train if x[key] == r[key]]
-        # Laplace-geglättet zur Grundrate, damit seltene Status nicht auf 0/1 springen
+        # Laplace-smoothed towards the base rate, so rare statuses do not jump to 0/1
         book = (sum(x["resolved"] for x in same) + 2 * base) / (len(same) + 2)
         y = 1.0 if r["resolved"] else 0.0
         b_one += (1 - y) ** 2
@@ -308,7 +308,7 @@ def main(src, out):
         w = csv.DictWriter(f, fieldnames=list(all_claims[0].keys()))
         w.writeheader()
         w.writerows(all_claims)
-    print(f"{len(all_rows)} Läufe, {len(all_claims)} Behauptungen")
+    print(f"{len(all_rows)} runs, {len(all_claims)} claims")
 
 
 if __name__ == "__main__":

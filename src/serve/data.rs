@@ -624,6 +624,10 @@ pub fn timeline(b: &Ledger, m: &Model) -> Value {
                             open.insert(target[i]);
                         }
                         open.insert(i as u32);
+                    } else if retracted[i] {
+                        // Recorded again after its retraction: counts again
+                        retracted[i] = false;
+                        open.extend([i as u32, target[i]]);
                     }
                     "record"
                 }
@@ -726,8 +730,53 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         crate::serve::synth::generate(d.path(), 1200).unwrap();
         let b = Ledger::open(d.path()).unwrap();
-        let m = Model::new(&b);
-        let zl = timeline(&b, &m);
+        let (amber_or_red, evidence_expired) = compare_timeline(&b);
+        assert!(amber_or_red > 20, "cascades occur: {amber_or_red}");
+        assert!(evidence_expired > 0, "time-based expiry occurs");
+    }
+
+    /// Evidence recorded again after its retraction counts again, in the timeline as in the full evaluation.
+    #[test]
+    fn timeline_after_retraction_and_recording_again() {
+        use crate::model::{Channel, Exit, Origin};
+        use crate::ops::{self, Ctx, RunArgs};
+        let d = tempfile::tempdir().unwrap();
+        crate::store::init(d.path(), false).unwrap();
+        let ctx = Ctx {
+            root: d.path().to_path_buf(),
+            author: "test".into(),
+            channel: Channel::Cli,
+            now: time::now_secs(),
+            time_set: false,
+            fetch: crate::check::Fetch::Net,
+        };
+        let run = || RunArgs {
+            claim: "#1".into(),
+            exit: Exit::Code(0),
+            files: vec![],
+            expiry: None,
+            checker: Origin::Own,
+            cwd: ".".into(),
+            argv: vec!["true".into()],
+            output: None,
+        };
+        ops::claim(&ctx, "A".into(), &[], None, false).unwrap();
+        ops::run(&ctx, run()).unwrap();
+        ops::retract(&ctx, "#2", "wrong".into()).unwrap();
+        ops::run(&ctx, run()).unwrap();
+        let b = Ledger::open(d.path()).unwrap();
+        compare_timeline(&b);
+        assert_eq!(
+            colors(&b, &Model::new(&b), b.entries.len(), ctx.now, false)[0],
+            color_code(Color::Green)
+        );
+    }
+
+    /// Steps through the timeline and compares every step with the full evaluation.
+    /// Returns the number of amber or red nodes at the end and how often evidence expired.
+    fn compare_timeline(b: &Ledger) -> (usize, usize) {
+        let m = Model::new(b);
+        let zl = timeline(b, &m);
         let mut color = vec![255u8; m.hashes.len()];
         let (mut amber_or_red, mut evidence_expired) = (0, 0);
         for s in zl["steps"].as_array().unwrap() {
@@ -745,12 +794,11 @@ mod tests {
             let now = time::parse(s["time"].as_str().unwrap()).unwrap();
             assert_eq!(
                 color,
-                colors(&b, &m, until, now, false),
+                colors(b, &m, until, now, false),
                 "step until {until}"
             );
             amber_or_red = color.iter().filter(|&&f| f == 1 || f == 3).count();
         }
-        assert!(amber_or_red > 20, "cascades occur: {amber_or_red}");
-        assert!(evidence_expired > 0, "time-based expiry occurs");
+        (amber_or_red, evidence_expired)
     }
 }

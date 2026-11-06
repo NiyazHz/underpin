@@ -12,7 +12,7 @@ pub struct Input {
     pub claims: Vec<(Hash, Vec<Hash>)>,
     /// claim → evidence
     pub evidence: HashMap<Hash, Vec<Hash>>,
-    /// retracted claims and evidence
+    /// claims and evidence whose retraction is in force (see `retractions_until`)
     pub retracted: HashSet<Hash>,
     /// evidence whose last check failed
     pub failed: HashSet<Hash>,
@@ -143,6 +143,30 @@ pub fn last_checks_until(b: &Ledger, n: usize) -> HashMap<Hash, (usize, bool)> {
     m
 }
 
+/// Retractions in force: object → index of the log entry that retracted it.
+pub fn retractions(b: &Ledger) -> HashMap<&Hash, usize> {
+    retractions_until(b, b.entries.len())
+}
+
+/// Like `retractions`, but only the first `n` log entries (timeline). A retraction applies to what was
+/// recorded before it: recording the same content again afterwards (same hash, e.g. the same command run
+/// again as evidence) makes the object count again.
+pub fn retractions_until(b: &Ledger, n: usize) -> HashMap<&Hash, usize> {
+    let mut m = HashMap::new();
+    for (i, z) in b.entries[..n].iter().enumerate() {
+        match &z.event {
+            Event::Retract { object, .. } => {
+                m.entry(object).or_insert(i);
+            }
+            Event::Record { object, .. } => {
+                m.remove(object);
+            }
+            _ => {}
+        }
+    }
+    m
+}
+
 /// Input from the ledger. `expired` decides per evidence (from M2: expiry classes).
 pub fn input(b: &Ledger, expired: impl Fn(&Hash) -> bool) -> Input {
     input_until(b, b.entries.len(), expired)
@@ -166,12 +190,10 @@ pub fn input_until(b: &Ledger, n: usize, expired: impl Fn(&Hash) -> bool) -> Inp
                         .push(object.clone()),
                 }
             }
-            Event::Retract { object, .. } => {
-                e.retracted.insert(object.clone());
-            }
             _ => {}
         }
     }
+    e.retracted = retractions_until(b, n).into_keys().cloned().collect();
     for (b, (_, ok)) in last_checks_until(b, n) {
         if !ok {
             e.failed.insert(b);

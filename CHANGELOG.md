@@ -81,6 +81,9 @@ First public release.
   so the agent's PostToolUse hook no longer waits for a long test run. They read and plan under the lock and append the results
   under a short one; entries outside a replay ledger carry the time of writing, so the log stays in time order.
 - `web/dist` no longer depends on the previous build: Tailwind also scanned `dist/` and the test scripts for class names.
+- A retraction applies to what was recorded before it. Recording the same evidence again (same content, so the same hash) after
+  its retraction left it retracted for good; it now counts again, in `status`, `why`, `audit`, the cascade and the serve timeline.
+  The same holds for a claim recorded again.
 
 ## [0.1.0] – 2026-10-24
 

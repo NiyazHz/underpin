@@ -35,10 +35,17 @@ pub(crate) fn last_check<'a>(b: &'a Ledger, h: &str, only_ok: bool) -> Option<&'
     })
 }
 
+/// The retraction in force for an object, if any (see `eval::retractions_until`).
 pub(crate) fn retraction_of<'a>(b: &'a Ledger, h: &str) -> Option<&'a Entry> {
-    b.entries
-        .iter()
-        .find(|z| matches!(&z.event, Event::Retract { object, .. } if object == h))
+    let mut found = None;
+    for z in &b.entries {
+        match &z.event {
+            Event::Retract { object, .. } if object == h => found = found.or(Some(z)),
+            Event::Record { object, .. } if object == h => found = None,
+            _ => {}
+        }
+    }
+    found
 }
 
 pub(super) fn why_node(

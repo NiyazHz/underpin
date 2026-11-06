@@ -241,6 +241,40 @@ fn retracting_wrong_evidence() {
     assert_eq!(b.color(&a), "green");
 }
 
+/// A retraction applies to what was recorded before it: the same evidence recorded again counts again
+/// (in status, why and the audit plan), and so does a claim recorded again.
+#[test]
+fn recording_again_after_a_retraction_counts_again() {
+    let b = Ledger::new();
+    let a = b.claim("A", &[]);
+    let c = b.claim("C", &[&a]);
+    b.j(&["run", &a, "--", "true"]);
+    b.j(&["derive", &c, "--rule", "from A"]);
+    b.j(&["retract", "#3", "--reason", "wrong run"]);
+    assert_eq!(b.color(&a), "grey");
+    assert_eq!(b.color(&c), "amber");
+    let again = b.j(&["run", &a, "--", "true"]);
+    assert_eq!(again["nr"], 5, "same content, new record");
+    assert_eq!(again["claim"]["color"], "green", "{again}");
+    assert_eq!(b.color(&a), "green");
+    assert_eq!(b.color(&c), "green", "the cascade agrees");
+    let why = b.raw(&["why", &a]).1;
+    assert!(!why.contains("retracted"), "{why}");
+    let plan = b.j(&["audit", "--all", "--dry-run"]);
+    assert_eq!(plan["evidence"].as_array().unwrap().len(), 1, "{plan}");
+    // Retracting again applies again; so does recording a retracted claim again
+    b.j(&["retract", "#5", "--reason", "again"]);
+    assert_eq!(b.color(&a), "grey");
+    b.j(&["retract", &a, "--reason", "claim withdrawn"]);
+    assert_eq!(b.color(&a), "red");
+    b.claim("A", &[]);
+    assert_eq!(
+        b.color(&a),
+        "grey",
+        "claim counts again, its evidence stays retracted"
+    );
+}
+
 #[test]
 fn fsck_detects_flipped_byte() {
     for target in ["object", "log"] {

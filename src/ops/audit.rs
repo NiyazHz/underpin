@@ -123,14 +123,7 @@ pub fn audit(ctx: &Ctx, a: AuditArgs, confirm: &mut dyn FnMut(&str) -> bool) -> 
 /// The evidence to check, in log order: stale evidence (all active evidence with `all`), without
 /// derivations and without anything retracted or backing a retracted claim.
 fn due(b: &Ledger, now: i64, all: bool) -> Vec<Due> {
-    let retracted: HashSet<&Hash> = b
-        .entries
-        .iter()
-        .filter_map(|z| match &z.event {
-            Event::Retract { object, .. } => Some(object),
-            _ => None,
-        })
-        .collect();
+    let retracted = eval::retractions(b);
     let vf = Expiry::new(b, now);
     let last = eval::last_checks(b);
     let mut seen = HashSet::new();
@@ -139,13 +132,13 @@ fn due(b: &Ledger, now: i64, all: bool) -> Vec<Due> {
         let Event::Record { object, .. } = &z.event else {
             continue;
         };
-        if !seen.insert(object) || retracted.contains(object) {
+        if !seen.insert(object) || retracted.contains_key(object) {
             continue;
         }
         let Object::Evidence { claim, payload, .. } = &b.objects[object] else {
             continue;
         };
-        if retracted.contains(claim) || matches!(payload, Payload::Derivation { .. }) {
+        if retracted.contains_key(claim) || matches!(payload, Payload::Derivation { .. }) {
             continue;
         }
         // Also due: failed file evidence whose files changed since the failure

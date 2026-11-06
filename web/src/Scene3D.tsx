@@ -51,7 +51,7 @@ const LARGE = 4000;
 /** Viewing direction of the overview: from the front, 24° above the plane. */
 const ELEVATION = (24 * Math.PI) / 180;
 const FOV = 42;
-/** ?e2e: the canvas gets a `quipuView()` for the UI tests (web/e2e) */
+/** ?e2e: the canvas gets a `underpinView()` for the UI tests (web/e2e) */
 const E2E = new URLSearchParams(location.search).has("e2e");
 
 function palette() {
@@ -208,7 +208,7 @@ function Controls(p: { graph: Graph; flight: Props["flight"]; overview: number; 
   // For the UI tests: share of the nodes inside the picture and how much of the picture they span (0..1), once the flight is over
   useEffect(() => {
     if (!E2E) return;
-    (gl.domElement as HTMLCanvasElement & { quipuView?: () => unknown }).quipuView = () => {
+    (gl.domElement as HTMLCanvasElement & { underpinView?: () => unknown }).underpinView = () => {
       if (anim.current) return null;
       const q = p.graph.pos;
       const v = new THREE.Vector3();
@@ -555,8 +555,8 @@ function Pointer(p: Props & Extra) {
           last = i;
           current.current.onHover(i);
           // for measure/motion.mjs: number of reported changes (flicker)
-          const w = window as unknown as { __quipuHover?: { changes: number; i: number | null } };
-          w.__quipuHover = { changes: (w.__quipuHover?.changes ?? 0) + 1, i };
+          const w = window as unknown as { __underpinHover?: { changes: number; i: number | null } };
+          w.__underpinHover = { changes: (w.__underpinHover?.changes ?? 0) + 1, i };
         },
         i === null ? 250 : last === null ? 40 : 90,
       );
@@ -826,7 +826,7 @@ function FpsCounter() {
     if (t - s.t0 >= 1000) {
       const fps = (1000 * s.n) / (t - s.t0);
       s.values.push(fps);
-      (window as unknown as { __quipuFps: number[] }).__quipuFps = s.values;
+      (window as unknown as { __underpinFps: number[] }).__underpinFps = s.values;
       const el = document.getElementById("fps");
       if (el) el.textContent = `${fps.toFixed(0)} fps`;
       s.n = 0;

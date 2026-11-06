@@ -2,11 +2,11 @@
 
 use std::process::Command;
 
-fn quipu(dir: &std::path::Path, args: &[&str]) -> String {
-    let o = Command::new(env!("CARGO_BIN_EXE_quipu"))
+fn underpin(dir: &std::path::Path, args: &[&str]) -> String {
+    let o = Command::new(env!("CARGO_BIN_EXE_underpin"))
         .args(args)
         .current_dir(dir)
-        .env("QUIPU_AUTHOR", "t")
+        .env("UNDERPIN_AUTHOR", "t")
         .output()
         .unwrap();
     assert!(
@@ -19,10 +19,10 @@ fn quipu(dir: &std::path::Path, args: &[&str]) -> String {
 
 fn example() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
-    quipu(d.path(), &["init"]);
-    quipu(d.path(), &["claim", "base"]);
-    quipu(d.path(), &["run", "#1", "--", "true"]);
-    quipu(
+    underpin(d.path(), &["init"]);
+    underpin(d.path(), &["claim", "base"]);
+    underpin(d.path(), &["run", "#1", "--", "true"]);
+    underpin(
         d.path(),
         &[
             "claim",
@@ -31,18 +31,18 @@ fn example() -> tempfile::TempDir {
             "#1",
         ],
     );
-    quipu(d.path(), &["derive", "#3", "--rule", "r"]);
-    quipu(d.path(), &["claim", "unsupported"]);
-    quipu(d.path(), &["claim", "retracted"]);
-    quipu(d.path(), &["retract", "#6", "--reason", "g"]);
+    underpin(d.path(), &["derive", "#3", "--rule", "r"]);
+    underpin(d.path(), &["claim", "unsupported"]);
+    underpin(d.path(), &["claim", "retracted"]);
+    underpin(d.path(), &["retract", "#6", "--reason", "g"]);
     d
 }
 
 #[test]
 fn dot_has_nodes_edges_and_colors() {
     let d = example();
-    let dot = quipu(d.path(), &["graph", "--dot"]);
-    assert!(dot.starts_with("digraph quipu {"));
+    let dot = underpin(d.path(), &["graph", "--dot"]);
+    assert!(dot.starts_with("digraph underpin {"));
     assert_eq!(dot.matches(" -> ").count(), 1);
     for color in ["#2e7d32", "#9e9e9e", "#c62828"] {
         assert!(dot.contains(color), "{color}: {dot}");
@@ -52,7 +52,7 @@ fn dot_has_nodes_edges_and_colors() {
 #[test]
 fn html_self_contained_and_safe() {
     let d = example();
-    quipu(d.path(), &["graph", "--html", "-o", "g.html"]);
+    underpin(d.path(), &["graph", "--html", "-o", "g.html"]);
     let h = std::fs::read_to_string(d.path().join("g.html")).unwrap();
     // self-contained: no scripts, styles or fonts loaded from elsewhere
     for forbidden in ["<script src", "<link", "@import", "url(http"] {

@@ -335,7 +335,7 @@ pub fn fetch(url: &str) -> Result<Vec<u8>> {
     }
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(30)))
-        .user_agent(concat!("quipu/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("underpin/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
     let mut r = agent

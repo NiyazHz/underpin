@@ -1,5 +1,5 @@
 #!/bin/sh
-# Demo 2b (v0.2b): quipu speaks up by itself. No agent and no tokens, on a copy of the demo 2 ledger.
+# Demo 2b (v0.2b): underpin speaks up by itself. No agent and no tokens, on a copy of the demo 2 ledger.
 # Spec: docs/SPEC-v0.2b.md. Results: demo2b/RESULTS.md, transcript: demo2b/output.txt.
 # Usage: sh demo2b/run.sh   (recreates data/demo2b/; needs data/demo2/session from demo 2)
 # The demo 2 session ran on the German original of the example project (package `kasse`, commit 984025a), so the paths
@@ -7,16 +7,18 @@
 # (translations: demo2/claims.json).
 set -eu
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-Q=$REPO/target/release/quipu
+Q=$REPO/target/release/underpin
 SOURCE=$REPO/data/demo2/session/project
 Z=$REPO/data/demo2b
-[ -d "$SOURCE/.quipu" ] || { echo "missing: $SOURCE (demo 2)"; exit 1; }
+# The demo 2 session was recorded when the project was called quipu: its ledger folder is `.quipu`. The copy gets the new name.
+[ -d "$SOURCE/.quipu" ] || [ -d "$SOURCE/.underpin" ] || { echo "missing: $SOURCE (demo 2)"; exit 1; }
 rm -rf "$Z" && mkdir -p "$Z" && cp -r "$SOURCE" "$Z/project"
 cd "$Z/project"
+[ -d .quipu ] && [ ! -e .underpin ] && mv .quipu .underpin
 # No Python bytecode: the break changes the same number of bytes within the same second, an old .pyc would still apply
 find . -name __pycache__ -type d -prune -exec rm -rf {} +
 export PYTHONDONTWRITEBYTECODE=1
-export QUIPU="$Q" QUIPU_AUTHOR=demo2b GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export UNDERPIN="$Q" UNDERPIN_AUTHOR=demo2b GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 G() { git -c user.name=demo2b -c user.email=demo2b@example.invalid "$@"; }
 nr() { sed -n '1s/^\(#[0-9]*\).*/\1/p'; }
 section() { printf '\n===== %s =====\n' "$1"; }
@@ -37,7 +39,7 @@ B=$("$Q" claim '6b: The upper limit for discounts is 30 %' | nr)
 "$Q" run "$B" --files 'kasse/*.py' --output-regex '= 30$' -- grep -oE 'MAX_RABATT.=.[0-9]+' kasse/preise.py
 C=$("$Q" claim '6b-plain: The upper limit for discounts is 30 % (exit checked only)' | nr)
 "$Q" run "$C" --files 'kasse/*.py' -- grep -oE 'MAX_RABATT.=.[0-9]+' kasse/preise.py
-echo 'grep -oE MAX_RABATT.=.[0-9]+ kasse/preise.py' >> .quipu/allow
+echo 'grep -oE MAX_RABATT.=.[0-9]+ kasse/preise.py' >> .underpin/allow
 G add -A && G commit -qm "6a/6b backed"
 
 section "3 Apply the break (MAX_RABATT 30 -> 50)"

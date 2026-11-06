@@ -1,11 +1,11 @@
 #!/bin/sh
 # Builds the small example ledger of the README GIF in the current (empty) directory: a currency converter with the
 # ECB rates of 2026-11-03 (fetched from api.frankfurter.dev), a replay ledger with a set clock, and one retraction.
-# Then: quipu serve --port 7892, and in web/:
+# Then: underpin --now 2026-11-03T15:00:00Z serve --port 7892 (fixed clock: the relative times stay the same), and in web/:
 #   ZOOM=6 PAN=90 DEPTH=1 ZOOM2=3 OVERVIEW=5,60,-50 measure/with-libs.sh node measure/readme-gif.mjs http://127.0.0.1:7892/ '#7' measure/results/gif dark
 #   uv run --no-project --with pillow python -I measure/make-gif.py measure/results/gif ../docs/images/replay.gif
 set -eu
-Q=${QUIPU:-quipu}
+Q=${UNDERPIN:-underpin}
 cat > fx.sh <<'SH'
 #!/bin/sh
 # fx.sh AMOUNT FROM TO: converts with the ECB rates of 2026-11-03 (rates-2026-11-03.txt)
@@ -19,8 +19,8 @@ set -e
 [ "$(sh fx.sh 10 EUR JPY)" = "1769.50 JPY" ]
 echo ok
 SH
-t() { export QUIPU_NOW="2026-11-03T$1:00Z"; }
-export QUIPU_AUTHOR=agent
+t() { export UNDERPIN_NOW="2026-11-03T$1:00Z"; }
+export UNDERPIN_AUTHOR=agent
 $Q init --replay >/dev/null
 U="https://api.frankfurter.dev/v1/2026-11-03?symbols=USD,JPY"
 t 14:02; $Q claim "ECB reference rate on 2026-11-03: 1 EUR = 1.1179 USD" --topic rates
@@ -37,5 +37,5 @@ t 14:15; $Q claim "The README example (100 EUR in USD and JPY) is correct" --on 
 t 14:16; $Q derive '#11' --rule "the example shows exactly these two outputs"
 t 14:18; $Q claim "Release 0.3 can ship" --on '#11' --on '#5' --topic release
 t 14:19; $Q derive '#13' --rule "docs correct and tests green"
-export QUIPU_AUTHOR=reviewer
+export UNDERPIN_AUTHOR=reviewer
 t 14:31; $Q retract '#1' --reason "rate was read from /latest in the session, not from the 2026-11-03 source"

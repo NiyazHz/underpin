@@ -1,10 +1,10 @@
 # Third-party notices
 
-The web UI in `web/dist/` (embedded into the `quipu` binary) bundles the following npm packages. This list contains all
+The web UI in `web/dist/` (embedded into the `underpin` binary) bundles the following npm packages. This list contains all
 production dependencies from `web/package-lock.json` (development-only packages such as Vite, TypeScript and Playwright are
 not bundled; a few listed packages are type definitions that do not end up in the bundle), generated from the lockfile and the
 packages' own license files. The CSS bundle also contains output of Tailwind CSS 4.3.3 (MIT, a build-time dependency).
-`quipu graph --html` additionally embeds Cytoscape.js 3.30.2 (MIT), see `vendor/cytoscape/`.
+`underpin graph --html` additionally embeds Cytoscape.js 3.30.2 (MIT), see `vendor/cytoscape/`.
 
 Rust crates are not redistributed in this repository; cargo downloads them when building. Their licenses are listed in
 each crate's metadata (`cargo metadata`).

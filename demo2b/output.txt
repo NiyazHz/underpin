@@ -1,3 +1,5 @@
+This project was called quipu until 2026-11-06; commands here use the old name.
+
 
 ===== 0 Starting point (ledger from demo 2, all green) =====
 #1    green 747c1750  [verified]  Die Tests für Preisberechnung (tests.test_preise) laufen erfolgreich.

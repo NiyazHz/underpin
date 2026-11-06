@@ -1,3 +1,5 @@
+This project was called quipu until 2026-11-06; commands here use the old name.
+
 # Demo 1 – Replay specification (preregistered)
 
 As of 2026-10-23. Makes `docs/SPEC-v0.1.md` §5 concrete. This file, `config.json`, `repos.json`, all scripts

@@ -1,5 +1,5 @@
 // UI test of the 3D camera on a live ledger that starts empty and grows while the page is open; then a timeline and back.
-// The canvas has `quipuView()` with ?e2e: share of the nodes inside the picture, and how much of it they span.
+// The canvas has `underpinView()` with ?e2e: share of the nodes inside the picture, and how much of it they span.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import * as lib from "./lib.mjs";
@@ -12,7 +12,7 @@ after(() => close?.());
 
 /** Waits for the camera to come to rest, then checks that the whole graph is in the picture and not a speck in it. */
 async function inPicture(step) {
-  const v = await page.waitForFunction(() => document.querySelector("canvas").quipuView(), null, { timeout: 10000 }).then((h) => h.jsonValue());
+  const v = await page.waitForFunction(() => document.querySelector("canvas").underpinView(), null, { timeout: 10000 }).then((h) => h.jsonValue());
   assert.equal(v.inside, 1, `${step}: only ${Math.round(100 * v.inside)} % of the nodes in the picture`);
   assert.ok(v.spread > 0.3, `${step}: the graph spans only ${Math.round(100 * v.spread)} % of the picture`);
   assert.deepEqual(errors, [], `console errors after: ${step}`);

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to quipu. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+All notable changes to underpin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions may break things).
 
 ## [0.2.0] – 2026-11-03
@@ -8,6 +8,10 @@ versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: minor versi
 First public release.
 
 ### Changed (breaking)
+- **Renamed from quipu to underpin** (2026-11-06): crate and binary `underpin`, ledger folder `.underpin/`, environment variables
+  `UNDERPIN_*`, MCP server `underpin`, hook command `underpin hook`. There is no compatibility layer for the old name. Recorded
+  data and preregistered documents from before keep it (each says so in its first line); the demo scripts call the new binary
+  and translate the old ledger folder `.quipu/` where recorded data has it.
 - **Everything is in English:** CLI commands and flags, messages, hook and MCP texts, the web UI, docs and code.
   - Flags: `--auf` → `--on`, `--dateien` → `--files`, `--verfall` → `--expiry`, `--pruefmittel` → `--checker`,
     `--grund` → `--reason`, `--regel` → `--rule`, `--zitat` → `--quote`, `--json-pfad` → `--json-path`, `--stufen` → `--buckets`,
@@ -19,14 +23,14 @@ First public release.
   - States: green/amber/grey/red with the labels verified, stale, at-risk, unsupported, retracted, refuted.
   - Expiry classes: `never`, `files`, `ttl:…`, `until:…` (was `nie`, `dateien`, `bis:`).
   - Data format: English field names in objects and log entries (`claim`/`evidence`, `depends_on`, `record`/`check`/`retract`/
-    `observation`/`attach`, …); `.quipu/config.json`, `.quipu/allow`, `.quipu/cache/outputs/`. Ledgers from 0.1 are not read;
+    `observation`/`attach`, …); `.underpin/config.json`, `.underpin/allow`, `.underpin/cache/outputs/`. Ledgers from 0.1 are not read;
     there were no outside users, so there is no migration path.
-  - Environment variables: `QUIPU_AUTHOR`, `QUIPU_NOW`, `QUIPU_ARCHIVE`, `QUIPU_MCP_TRACE`.
+  - Environment variables: `UNDERPIN_AUTHOR`, `UNDERPIN_NOW`, `UNDERPIN_ARCHIVE`, `UNDERPIN_MCP_TRACE`.
   - Serve API: `/api/focus`, `/api/node`, `/api/timeline`, `/api/events`, `?group=author|source|topic`.
 - Derivations are described as "no check of its own" instead of "not checked".
 
 ### Added (since 0.1.0)
-- `quipu serve`: read-only web UI on 127.0.0.1 with a 3D overview, a 2D why view, sidebar, search, filters and a timeline
+- `underpin serve`: read-only web UI on 127.0.0.1 with a 3D overview, a 2D why view, sidebar, search, filters and a timeline
   that replays the log; live updates via server-sent events. Layout (ForceAtlas2 with a Barnes-Hut octree) runs in Rust.
 - SessionStart hook: a short summary of refuted, stale and at-risk claims at the start of a Claude Code session.
 - Warning when `claim --on` or `derive` builds on premises that are not green; `--strict` rejects instead.
@@ -37,10 +41,10 @@ First public release.
 - `cite` via MCP refuses literal local and link-local addresses.
 - MCP instructions for the agent (both protocol eras): what to record, dated sources for time-bound values, `attach` checks only
   the exit code, `status` before building on a claim. Sharper descriptions of `cite`, `observations` and `attach`; the
-  rejection of `attach --output-*` without a cache now names the `quipu run` command to use instead.
+  rejection of `attach --output-*` without a cache now names the `underpin run` command to use instead.
 - SessionStart: one line when commands were observed but no claim was recorded yet.
-- `quipu serve` explains an empty ledger (number of observed commands and how claims get in) instead of an empty scene.
-- `quipu serve` sidebar in plain words: a summary sentence with the next command, root causes first (the propagation path
+- `underpin serve` explains an empty ledger (number of observed commands and how claims get in) instead of an empty scene.
+- `underpin serve` sidebar in plain words: a summary sentence with the next command, root causes first (the propagation path
   folded), "Rests on" and "Depends on this" (with the number of dependent claims), one line per piece of evidence, relative
   times, folded history and raw object; header filters "Author" and "Arrange by". `/api/node` returns `evidence_info`,
   `root_causes` and `dependents` for this.
@@ -51,23 +55,23 @@ First public release.
   outputs stay as recorded (`demo1/conclusions.json`, `demo1/predicates.py`, the demo 2 claims in `demo2b/output.txt`), with
   explanations and translations in `demo1/README.md` and `demo2/claims.json`.
 - README GIF of a timeline replay with a retraction cascade (`web/measure/readme-gif.mjs`, `web/measure/make-gif.py`).
-- `quipu serve` names active filters in the bottom bar ("Filtered: 3 of 10 shown · Reset", state chips, author, time range)
+- `underpin serve` names active filters in the bottom bar ("Filtered: 3 of 10 shown · Reset", state chips, author, time range)
   and shows a hint with a reset instead of an empty scene when the filters hide every node.
 - UI tests in Chromium (`web/e2e`, `npm run e2e`, own CI job): timeline play/scrub/pause/step/live, filters and reset, a log
   entry arriving during playback, 2D/3D switches while playing, no console errors.
-- SessionStart also shows the human one line (`systemMessage`), e.g. "quipu: 1 refuted, 2 at risk – run `quipu status`";
+- SessionStart also shows the human one line (`systemMessage`), e.g. "underpin: 1 refuted, 2 at risk – run `underpin status`";
   the summary for the agent (`additionalContext`) reached the agent in a live test, but Claude Code does not show it.
-- The Stop hook's message ends with "Reasons: quipu why #n"; README says when it appears (after each turn, not on `/exit`).
+- The Stop hook's message ends with "Reasons: underpin why #n"; README says when it appears (after each turn, not on `/exit`).
 - `THIRD-PARTY-NOTICES.md` for the JavaScript packages bundled into the web UI; `rust-version = "1.89"` in Cargo.toml.
 
 ### Fixed
 - `audit` now also re-checks failed file evidence whose files changed since the failure (a repair went unnoticed before).
 - In the 3D view the sidebar was pushed off-screen after a selection.
-- `quipu serve`: a narrowed time range ("Recorded in") stayed active, unseen, through the timeline and back to live and hid
+- `underpin serve`: a narrowed time range ("Recorded in") stayed active, unseen, through the timeline and back to live and hid
   every node recorded after it; "Live" now resets it.
-- `quipu serve`: the author filter switched to another author when a new author appeared (it kept a position in the sorted list,
+- `underpin serve`: the author filter switched to another author when a new author appeared (it kept a position in the sorted list,
   not the name).
-- `quipu serve`: the 3D camera and node size were fitted to the graph as it was at page load. A live ledger that grew from empty or
+- `underpin serve`: the 3D camera and node size were fitted to the graph as it was at page load. A live ledger that grew from empty or
   from a few nodes ended up outside the picture, and the overview (Home) did not bring it back. They are now fitted again each time
   the node count doubles (the camera only flies if the user has not moved it since), and the overview fits the current graph.
 - `audit` (and with it `watch` and the git hook), `run` and `cite` no longer hold the write lock while commands and fetches run,
@@ -76,6 +80,8 @@ First public release.
 - `web/dist` no longer depends on the previous build: Tailwind also scanned `dist/` and the test scripts for class names.
 
 ## [0.1.0] – 2026-10-24
+
+Under the old name quipu.
 
 Local release, not published.
 

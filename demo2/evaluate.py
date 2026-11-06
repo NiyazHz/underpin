@@ -4,7 +4,7 @@ Every change runs on its own copy of project and ledger: change → status → a
 Ground truth: `truth.json` (committed after the session, before the changes) names the claims that become
 false through the break. Neutral and refactoring change no behavior; there all claims are true.
 
-Usage: uv run --no-project python -I demo2/evaluate.py <quipu binary> data/demo2/session demo2/truth.json > demo2/results_tables.md
+Usage: uv run --no-project python -I demo2/evaluate.py <underpin binary> data/demo2/session demo2/truth.json > demo2/results_tables.md
 """
 import json
 import os
@@ -18,12 +18,23 @@ sys.path.insert(0, str(HERE))
 import apply_change  # noqa: E402
 
 
-def quipu(binary, directory, *args):
-    env = {**os.environ, "QUIPU_AUTHOR": "demo2-evaluation"}
+def underpin(binary, directory, *args):
+    env = {**os.environ, "UNDERPIN_AUTHOR": "demo2-evaluation"}
     r = subprocess.run([binary, "--json", *args], cwd=directory, env=env, capture_output=True, text=True)
     if r.returncode != 0:
-        raise RuntimeError(f"quipu {args}: {r.stderr.strip()}")
+        raise RuntimeError(f"underpin {args}: {r.stderr.strip()}")
     return json.loads(r.stdout)
+
+
+def working_copy(project, target):
+    """A copy of the recorded project to evaluate. The session was recorded when this project was called quipu, so its
+    ledger folder is `.quipu`; the copy gets the new name `.underpin` and the recorded data stay as they are."""
+    if target.exists():
+        shutil.rmtree(target)
+    shutil.copytree(project, target)
+    if (target / ".quipu").exists() and not (target / ".underpin").exists():
+        (target / ".quipu").rename(target / ".underpin")
+    return target
 
 
 def bash_calls(session):
@@ -43,10 +54,10 @@ def bash_calls(session):
 
 def main(binary, session, truth_file):
     session = pathlib.Path(session)
-    project = session / "project"
+    project = working_copy(session / "project", session.parent / "evaluated")
     truth = json.loads(pathlib.Path(truth_file).read_text())
     false_after_break = set(truth["false_after_break"])
-    before = {s["nr"]: s for s in quipu(binary, project, "status")}
+    before = {s["nr"]: s for s in underpin(binary, project, "status")}
     end = [json.loads(z) for z in (session / "session.jsonl").read_text().splitlines() if '"type":"result"' in z.replace(" ", "")]
 
     # The agent wrote its claims in German; the tables show the English translation (originals: claims.json)
@@ -62,7 +73,7 @@ def main(binary, session, truth_file):
 
     # Hook coverage: allowed Bash calls against observations in the log
     calls, denied = bash_calls(session)
-    log = quipu(binary, project, "log")
+    log = underpin(binary, project, "log")
     obs = [z for z in log if z["event"].get("kind") == "observation"]
     allowed = {k: v for k, v in calls.items() if k not in denied}
     print("## Hook coverage\n")
@@ -76,7 +87,7 @@ def main(binary, session, truth_file):
     print("## Changes\n")
     print("| Change | marked before audit | of these true (false alarm) | audit checks / command evidence | red after audit | green after audit | amber after audit | false but never marked |")
     print("|---|---|---|---|---|---|---|---|")
-    everything = quipu(binary, project, "audit", "--all", "--dry-run")
+    everything = underpin(binary, project, "audit", "--all", "--dry-run")
     n_command = sum(1 for b in everything["evidence"] if "derivation" not in b.get("result", ""))
     details = []
     for kind in apply_change.CHANGES:
@@ -85,9 +96,9 @@ def main(binary, session, truth_file):
             shutil.rmtree(copy)
         shutil.copytree(project, copy)
         apply_change.main(copy, kind)
-        s1 = {s["nr"]: s for s in quipu(binary, copy, "status")}
-        a = quipu(binary, copy, "audit")
-        s2 = {s["nr"]: s for s in quipu(binary, copy, "status")}
+        s1 = {s["nr"]: s for s in underpin(binary, copy, "status")}
+        a = underpin(binary, copy, "audit")
+        s2 = {s["nr"]: s for s in underpin(binary, copy, "status")}
         false = false_after_break if kind == "break" else set()
         marked = {n for n, s in s1.items() if s["color"] in ("amber", "red")}
         fa = {n for n in marked if n not in false}

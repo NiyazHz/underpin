@@ -1,3 +1,5 @@
+This project was called quipu until 2026-11-06; commands here use the old name.
+
 # Test plan: SessionStart and Stop hook live with Claude Code (v0.2b)
 
 As of 2026-10-25. **Not run.** The test uses tokens. The isolated login in `~/.quipu-spike-claude` has been deleted.

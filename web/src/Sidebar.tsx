@@ -216,16 +216,16 @@ function claimSummary(k: NodeDetail, graph: Graph, now: string): { text: ReactNo
     );
   } else if (own) {
     for (const e of own.evidence) {
-      if (e.status === "failed") ((next = "quipu audit"), parts.push(<>Refuted: {evidenceLabel(e)} failed its check {e.checked && <When iso={e.checked} now={now} />}.</>));
+      if (e.status === "failed") ((next = "underpin audit"), parts.push(<>Refuted: {evidenceLabel(e)} failed its check {e.checked && <When iso={e.checked} now={now} />}.</>));
       if (e.status === "expired")
-        ((next = "quipu audit --stale"), parts.push(<>Stale: {evidenceLabel(e)} has not been re-checked {e.last_ok ? `for ${since(e.last_ok, now)}` : "successfully yet"}.</>));
-      if (e.status === "files_changed") ((next = "quipu audit --stale"), parts.push(<>Stale: files changed since its check{e.files ? ` (${e.files})` : ""}.</>));
+        ((next = "underpin audit --stale"), parts.push(<>Stale: {evidenceLabel(e)} has not been re-checked {e.last_ok ? `for ${since(e.last_ok, now)}` : "successfully yet"}.</>));
+      if (e.status === "files_changed") ((next = "underpin audit --stale"), parts.push(<>Stale: files changed since its check{e.files ? ` (${e.files})` : ""}.</>));
       if (e.status === "retracted") parts.push(<>Its evidence #{e.nr} was retracted{e.retraction ? `: ${e.retraction.reason}` : ""}.</>);
-      if (e.status === "unchecked") ((next ??= "quipu audit"), parts.push(<>{evidenceLabel(e)} was never checked.</>));
+      if (e.status === "unchecked") ((next ??= "underpin audit"), parts.push(<>{evidenceLabel(e)} was never checked.</>));
     }
     if (own.state.includes("unsupported") && parts.length === 0) {
       parts.push("No evidence yet.");
-      next = `quipu run '${nr}' -- <command>   or   quipu cite '${nr}' <url> --quote <text>`;
+      next = `underpin run '${nr}' -- <command>   or   underpin cite '${nr}' <url> --quote <text>`;
     }
   }
   if (below.length > 0) {
@@ -267,9 +267,9 @@ function claimSummary(k: NodeDetail, graph: Graph, now: string): { text: ReactNo
               : "has a problem";
       parts.push(<>At risk: {where} {what}.</>);
     } else parts.push(<>At risk: {words.join("; ") || "a premise further down has a problem"}.</>);
-    if (stale.length) next ??= "quipu audit --stale";
-    else if (failed.length) next ??= "quipu audit";
-    else next ??= `quipu why '${nr}'`;
+    if (stale.length) next ??= "underpin audit --stale";
+    else if (failed.length) next ??= "underpin audit";
+    else next ??= `underpin why '${nr}'`;
   }
   if (parts.length === 0) {
     const checked = k.evidence_info

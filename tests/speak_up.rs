@@ -16,7 +16,7 @@ impl Drop for Child {
     }
 }
 
-const BIN: &str = env!("CARGO_BIN_EXE_quipu");
+const BIN: &str = env!("CARGO_BIN_EXE_underpin");
 
 /// Runs with its own HOME and CLAUDE_CONFIG_DIR (never the real ones).
 struct Env {
@@ -47,9 +47,9 @@ impl Env {
             .current_dir(dir)
             .env("HOME", &self.home)
             .env("CLAUDE_CONFIG_DIR", &self.config)
-            .env("QUIPU_AUTHOR", "test")
-            .env_remove("QUIPU_NOW")
-            .env_remove("QUIPU_ARCHIVE")
+            .env("UNDERPIN_AUTHOR", "test")
+            .env_remove("UNDERPIN_NOW")
+            .env_remove("UNDERPIN_ARCHIVE")
             .env_remove("CLAUDE_CODE_SESSION_ID");
         c
     }
@@ -109,7 +109,7 @@ fn nr(v: &Value) -> String {
 }
 
 fn log(d: &Path) -> Vec<u8> {
-    std::fs::read(d.join(".quipu/log.jsonl")).unwrap()
+    std::fs::read(d.join(".underpin/log.jsonl")).unwrap()
 }
 
 fn color(u: &Env, d: &Path, r: &str) -> String {
@@ -175,20 +175,20 @@ fn session_start_shows_red_stale_at_risk() {
     let z: Vec<&str> = t.lines().collect();
     assert_eq!(z.len(), 5, "{t}");
     assert!(
-        z[0].starts_with("quipu: 1 refuted, 1 stale, 1 at-risk"),
+        z[0].starts_with("underpin: 1 refuted, 1 stale, 1 at-risk"),
         "{t}"
     );
     assert!(z[1].starts_with("#3 red [refuted]"), "{t}");
     assert!(z[2].starts_with("#7 amber [stale]"), "{t}");
     assert!(z[3].starts_with("#9 amber [at-risk]"), "{t}");
     assert!(
-        z[4].contains("quipu why") && z[4].contains("quipu audit"),
+        z[4].contains("underpin why") && z[4].contains("underpin audit"),
         "{t}"
     );
     assert!(!t.contains("grey without") && !t.contains("withdrawn") && !t.contains("always true"));
     assert_eq!(
         session_notice(&u, &d).as_deref(),
-        Some("quipu: 1 refuted, 1 stale, 1 at risk – run `quipu status`")
+        Some("underpin: 1 refuted, 1 stale, 1 at risk – run `underpin status`")
     );
 }
 
@@ -225,7 +225,7 @@ fn session_start_limited_and_empty_when_green() {
     );
     assert_eq!(
         session_notice(&u, &d).as_deref(),
-        Some("quipu: 1 stale, 100 at risk – run `quipu status`"),
+        Some("underpin: 1 stale, 100 at risk – run `underpin status`"),
         "zero counts are left out"
     );
 
@@ -374,7 +374,7 @@ fn audit_allowed_only_runs_nothing_foreign() {
     );
     assert!(!d.join("trace").exists());
     // The observed form `sh -c X` is compared with the words of X
-    std::fs::write(d.join(".quipu/allow"), "touch *\n").unwrap();
+    std::fs::write(d.join(".underpin/allow"), "touch *\n").unwrap();
     assert_eq!(u.j(&d, &["audit", "--allowed-only"])["checked"], 1);
     assert!(d.join("trace").exists());
 }
@@ -391,8 +391,8 @@ fn git(d: &Path, args: &[&str]) -> (i32, String) {
         ])
         .args(args)
         .current_dir(d)
-        .env("QUIPU", BIN)
-        .env("QUIPU_AUTHOR", "test")
+        .env("UNDERPIN", BIN)
+        .env("UNDERPIN_AUTHOR", "test")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .stdin(Stdio::null())
@@ -413,7 +413,7 @@ fn git_project(u: &Env) -> (PathBuf, PathBuf) {
     u.ok(&d, &["init"]);
     std::fs::write(d.join("value.txt"), "30\n").unwrap();
     std::fs::write(d.join("check.sh"), "grep -qx 30 value.txt\n").unwrap();
-    std::fs::write(d.join(".quipu/allow"), "sh check.sh\n").unwrap();
+    std::fs::write(d.join(".underpin/allow"), "sh check.sh\n").unwrap();
     u.ok(&d, &["claim", "the limit is 30"]);
     u.ok(
         &d,
@@ -433,7 +433,7 @@ fn install_git_creates_replaces_own_leaves_foreign() {
     assert!(t.contains("created"), "{t}");
     let s = std::fs::read_to_string(&hook).unwrap();
     assert!(
-        s.contains("# quipu-pre-commit") && s.contains("'project'"),
+        s.contains("# underpin-pre-commit") && s.contains("'project'"),
         "{s}"
     );
     use std::os::unix::fs::PermissionsExt;
@@ -448,7 +448,7 @@ fn install_git_creates_replaces_own_leaves_foreign() {
     std::fs::write(&hook, "#!/bin/sh\necho foreign\n").unwrap();
     let (c, _, err) = u.raw(&d, &["hooks", "install-git"], "");
     assert_eq!(c, 1);
-    assert!(err.contains("not created by quipu"), "{err}");
+    assert!(err.contains("not created by underpin"), "{err}");
     assert_eq!(
         std::fs::read_to_string(&hook).unwrap(),
         "#!/bin/sh\necho foreign\n"
@@ -599,7 +599,7 @@ fn output_matching_catches_what_the_exit_misses() {
 
 #[test]
 fn objects_without_expectation_keep_their_format() {
-    use quipu_ledger::model::{Exit, Object, Origin, Payload, canonical};
+    use underpin::model::{Exit, Object, Origin, Payload, canonical};
     let o = Object::Evidence {
         claim: "a".repeat(64),
         payload: Payload::Command {
@@ -644,7 +644,7 @@ fn attach_without_consent_no_cache() {
     let d = u.ledger("no-consent");
     bash_hook(&u, &d, "python -m checkout 19.99 30", "13.99\n");
     assert!(
-        !d.join(".quipu/cache").exists(),
+        !d.join(".underpin/cache").exists(),
         "nothing stored without consent"
     );
     u.ok(&d, &["claim", "prints 13.99"]);
@@ -654,7 +654,7 @@ fn attach_without_consent_no_cache() {
         "",
     );
     assert_eq!(c, 2, "{out}");
-    assert!(out.contains("quipu run"), "{out}");
+    assert!(out.contains("underpin run"), "{out}");
     // The hash is in the log: --output-same works without the cache
     assert_eq!(
         u.j(&d, &["attach", "@1", "#1", "--output-same"])["ok"],
@@ -670,7 +670,7 @@ fn attach_with_consent_permissions_and_clear() {
     std::fs::create_dir_all(&d).unwrap();
     u.ok(&d, &["init", "--claude", "--keep-outputs", "--yes"]);
     bash_hook(&u, &d, "python -m checkout 19.99 30", "13.99\n");
-    let c = d.join(".quipu/cache/outputs");
+    let c = d.join(".underpin/cache/outputs");
     let files: Vec<PathBuf> = std::fs::read_dir(&c)
         .unwrap()
         .map(|e| e.unwrap().path())
@@ -682,7 +682,7 @@ fn attach_with_consent_permissions_and_clear() {
         (0o600, 0o700, 0o700)
     );
     assert_eq!(
-        std::fs::read_to_string(d.join(".quipu/cache/.gitignore")).unwrap(),
+        std::fs::read_to_string(d.join(".underpin/cache/.gitignore")).unwrap(),
         "*\n"
     );
     u.ok(&d, &["claim", "prints 13.99"]);
@@ -720,7 +720,7 @@ fn cache_never_via_serve_or_mcp() {
     bash_hook(&u, &d, "cat token.txt", &format!("TOKEN={SECRET}\n"));
     u.ok(&d, &["claim", "the token is set"]);
     u.ok(&d, &["attach", "@1", "#1", "--output-regex", "^TOKEN="]);
-    let cache = all_files(&d.join(".quipu/cache/outputs"));
+    let cache = all_files(&d.join(".underpin/cache/outputs"));
     assert!(std::fs::read_to_string(&cache[0]).unwrap().contains(SECRET));
     let hash = cache[0].file_name().unwrap().to_string_lossy().to_string();
 
@@ -812,9 +812,9 @@ fn cache_never_via_serve_or_mcp() {
         paths.push(format!("/api/focus?id={id}&depth=3"));
     }
     for p in [
-        format!("/.quipu/cache/outputs/{hash}"),
-        format!("/../.quipu/cache/outputs/{hash}"),
-        format!("/%2e%2e/.quipu/cache/outputs/{hash}"),
+        format!("/.underpin/cache/outputs/{hash}"),
+        format!("/../.underpin/cache/outputs/{hash}"),
+        format!("/%2e%2e/.underpin/cache/outputs/{hash}"),
         format!("/cache/outputs/{hash}"),
         format!("/{hash}"),
     ] {
@@ -856,7 +856,7 @@ fn init_claude_merges_and_never_touches_global() {
         t.contains("Nothing written") && t.contains("+ ") && t.contains("SessionStart"),
         "{t}"
     );
-    assert!(!d.join(".quipu").exists());
+    assert!(!d.join(".underpin").exists());
     assert_eq!(
         std::fs::read_to_string(d.join(".claude/settings.json")).unwrap(),
         old_settings
@@ -867,24 +867,30 @@ fn init_claude_merges_and_never_touches_global() {
     );
 
     u.ok(&d, &["init", "--claude", "--yes"]);
-    assert!(d.join(".quipu/config.json").exists());
+    assert!(d.join(".underpin/config.json").exists());
     let s = read(&d.join(".claude/settings.json"));
     assert_eq!(s["permissions"]["allow"], json!(["Read"]));
     assert_eq!(s["hooks"]["Stop"][0]["hooks"][0]["command"], "echo foreign");
-    assert_eq!(s["hooks"]["Stop"][1]["hooks"][0]["command"], "quipu hook");
+    assert_eq!(
+        s["hooks"]["Stop"][1]["hooks"][0]["command"],
+        "underpin hook"
+    );
     for e in ["SessionStart", "PostToolUse", "PostToolUseFailure"] {
-        assert_eq!(s["hooks"][e][0]["hooks"][0]["command"], "quipu hook", "{e}");
+        assert_eq!(
+            s["hooks"][e][0]["hooks"][0]["command"], "underpin hook",
+            "{e}"
+        );
     }
     assert_eq!(s["hooks"]["PostToolUse"][0]["matcher"], "Bash");
     assert!(s["hooks"]["SessionStart"][0].get("matcher").is_none());
     let m = read(&d.join(".mcp.json"));
     assert_eq!(m["mcpServers"]["other"]["command"], "x");
     assert_eq!(
-        m["mcpServers"]["quipu"],
-        json!({ "type": "stdio", "command": "quipu", "args": ["mcp"] })
+        m["mcpServers"]["underpin"],
+        json!({ "type": "stdio", "command": "underpin", "args": ["mcp"] })
     );
     assert!(
-        !read(&d.join(".quipu/config.json"))
+        !read(&d.join(".underpin/config.json"))
             .as_object()
             .unwrap()
             .contains_key("keep_outputs")
@@ -911,7 +917,7 @@ fn init_claude_merges_and_never_touches_global() {
     u.ok(&new, &["init", "--claude", "--absolute", "--yes"]);
     let bin = std::fs::canonicalize(BIN).unwrap();
     assert_eq!(
-        read(&new.join(".mcp.json"))["mcpServers"]["quipu"]["command"],
+        read(&new.join(".mcp.json"))["mcpServers"]["underpin"]["command"],
         json!(bin)
     );
     u.global_unchanged();
@@ -923,7 +929,7 @@ fn init_claude_rejects_global_targets() {
     // root = HOME
     let (c, _, err) = u.raw(&u.home, &["init", "--claude", "--yes"], "");
     assert!(c == 1 && err.contains("$HOME"), "{err}");
-    assert!(!u.home.join(".quipu").exists() && !u.home.join(".mcp.json").exists());
+    assert!(!u.home.join(".underpin").exists() && !u.home.join(".mcp.json").exists());
     // root inside ~/.claude
     let inside = u.home.join(".claude/project");
     std::fs::create_dir_all(&inside).unwrap();
@@ -955,6 +961,6 @@ fn init_claude_rejects_global_targets() {
     std::fs::write(k.join(".mcp.json"), "{broken").unwrap();
     let (c, _, err) = u.raw(&k, &["init", "--claude", "--yes"], "");
     assert!(c == 1 && err.contains("not valid JSON"), "{err}");
-    assert!(!k.join(".quipu").exists() && !k.join(".claude").exists());
+    assert!(!k.join(".underpin").exists() && !k.join(".claude").exists());
     u.global_unchanged();
 }

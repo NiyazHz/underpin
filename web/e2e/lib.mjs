@@ -1,22 +1,22 @@
-// Shared setup of the UI tests: a ledger in a temporary directory, `quipu serve` on a free port, Chromium.
+// Shared setup of the UI tests: a ledger in a temporary directory, `underpin serve` on a free port, Chromium.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
 
-const QUIPU = resolve(process.env.QUIPU ?? "../target/release/quipu");
+const UNDERPIN = resolve(process.env.UNDERPIN ?? "../target/release/underpin");
 
-/** A replay ledger whose clock moves one minute per quipu call (deterministic). */
+/** A replay ledger whose clock moves one minute per underpin call (deterministic). */
 export function ledger() {
-  const dir = mkdtempSync(join(tmpdir(), "quipu-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "underpin-e2e-"));
   let minute = 0;
   const q = (author, ...args) => {
     const now = new Date(Date.UTC(2026, 10, 1, 10, minute++)).toISOString().replace(".000", "");
-    return execFileSync(QUIPU, args, {
+    return execFileSync(UNDERPIN, args, {
       cwd: dir,
       encoding: "utf8",
-      env: { ...process.env, QUIPU_NOW: now, QUIPU_AUTHOR: author, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+      env: { ...process.env, UNDERPIN_NOW: now, UNDERPIN_AUTHOR: author, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
     });
   };
   q("agent", "init", "--replay");
@@ -25,7 +25,7 @@ export function ledger() {
 
 /** Serves the ledger and opens it in Chromium; collects console errors. */
 export async function open(dir, query = "") {
-  const server = spawn(QUIPU, ["serve", "--port", "0"], { cwd: dir, env: { ...process.env, QUIPU_NOW: "2026-11-01T12:00:00Z" } });
+  const server = spawn(UNDERPIN, ["serve", "--port", "0"], { cwd: dir, env: { ...process.env, UNDERPIN_NOW: "2026-11-01T12:00:00Z" } });
   const url = await new Promise((ok, fail) => {
     let out = "";
     server.stdout.on("data", (d) => {
@@ -33,7 +33,7 @@ export async function open(dir, query = "") {
       const m = /http:\/\/127\.0\.0\.1:\d+\//.exec(out);
       if (m) ok(m[0]);
     });
-    server.on("exit", (c) => fail(new Error(`quipu serve exited (${c}): ${out}`)));
+    server.on("exit", (c) => fail(new Error(`underpin serve exited (${c}): ${out}`)));
   });
   const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });

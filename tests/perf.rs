@@ -1,10 +1,10 @@
 //! Non-functional (SPEC §4): `status` on 10,000 claims in under 1 s.
 //! Usage: cargo test --release --test perf -- --ignored
 
-use quipu_ledger::model::{Channel, Event, Object, Origin, Payload};
-use quipu_ledger::store::{self, Ledger};
 use std::process::Command;
 use std::time::Instant;
+use underpin::model::{Channel, Event, Object, Origin, Payload};
+use underpin::store::{self, Ledger};
 
 #[test]
 #[ignore]
@@ -55,7 +55,7 @@ fn status_on_ten_thousand_claims() {
         .unwrap();
     assert!(Ledger::fsck(d.path()).unwrap().is_empty());
     let t = Instant::now();
-    let o = Command::new(env!("CARGO_BIN_EXE_quipu"))
+    let o = Command::new(env!("CARGO_BIN_EXE_underpin"))
         .args(["--json", "status"])
         .current_dir(d.path())
         .output()

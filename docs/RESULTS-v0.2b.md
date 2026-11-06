@@ -1,3 +1,5 @@
+This project was called quipu until 2026-11-06; commands here use the old name.
+
 # quipu v0.2b – Results: quipu speaks up by itself
 
 As of 2026-10-25. Spec and deviations: `docs/SPEC-v0.2b.md`. Demo: `demo2b/RESULTS.md`.

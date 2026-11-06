@@ -1,13 +1,13 @@
 [package]
-name = "quipu-ledger"
-description = "Git for knowledge: an append-only ledger of claims, evidence and dependencies that re-checks evidence and flags what breaks"
+name = "underpin"
+description = "A claim–evidence ledger for AI agents (CLI · MCP · hooks): re-checks evidence and flags what breaks"
 license = "MIT OR Apache-2.0"
 version = "0.2.0"
 edition = "2024"
 rust-version = "1.89"
-repository = "https://github.com/NiyazHz/quipu"
+repository = "https://github.com/NiyazHz/underpin"
 readme = "README.md"
-keywords = ["provenance", "claims", "mcp", "ai-agents", "knowledge"]
+keywords = ["provenance", "claims", "evidence", "mcp", "ai-agents"]
 categories = ["command-line-utilities", "development-tools"]
 exclude = ["data/", "phase1b/", "phase1c/", "demo1/", "demo2/", "demo2b/", "docs/images/", "web/node_modules/", "web/measure/"]
 
@@ -26,7 +26,7 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "net", "time", "mac
 ureq = "3.5.0"
 
 [[bin]]
-name = "quipu"
+name = "underpin"
 path = "src/main.rs"
 
 [dev-dependencies]

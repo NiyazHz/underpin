@@ -1,7 +1,7 @@
 """Step 7: ground truth and metrics K1–K5 (see demo1/PREREGISTRATION.md).
 
-Independent of quipu: facts come from the history (facts.py), truth from the predicates written by agent B.
-From quipu only the markings after `audit` are read (status_<date>.json from inventory.py).
+Independent of underpin: facts come from the history (facts.py), truth from the predicates written by agent B.
+From underpin only the markings after `audit` are read (status_<date>.json from inventory.py).
 
 Usage: uv run --no-project python -I demo1/truth.py data/demo1/cache demo1/repos.json data/demo1 \
         demo1/conclusions.json demo1/predicates.py [count] > demo1/replay_results.md
@@ -21,7 +21,7 @@ ALIAS = {"sterne": "stars", "lizenz": "license", "archiviert": "archived"}
 
 
 def typed(w):
-    """quipu value (canonical JSON, date or bucket) → Python value for the predicates."""
+    """underpin value (canonical JSON, date or bucket) → Python value for the predicates."""
     out = {}
     for k, v in w.items():
         out[k] = json.loads(v) if k in ("release", "license", "archived") else v

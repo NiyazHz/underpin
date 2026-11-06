@@ -1,4 +1,4 @@
-"""Step 3: build the replay archive (URL × time → response) for `quipu --archive`.
+"""Step 3: build the replay archive (URL × time → response) for `underpin --archive`.
 
 Usage: uv run --no-project python -I demo1/archive.py data/demo1/cache demo1/repos.json data/demo1/archive [count]
 Also writes <archive>/uncertain.json: per repo the facts that are not scored in the replay.

@@ -1,5 +1,5 @@
-// UI tests of `quipu serve` in Chromium: timeline, filters and live updates, against a small ledger built here.
-// Usage (from web/): npm run e2e   (needs the release binary, or QUIPU=<path to quipu>; locally via measure/with-libs.sh)
+// UI tests of `underpin serve` in Chromium: timeline, filters and live updates, against a small ledger built here.
+// Usage (from web/): npm run e2e   (needs the release binary, or UNDERPIN=<path to underpin>; locally via measure/with-libs.sh)
 // The scene container carries data-nodes / data-recorded / data-shown: nodes in the snapshot, nodes recorded at the
 // current timeline step, nodes the filters let through. "All visible" means shown == recorded == nodes.
 import { after, before, test } from "node:test";

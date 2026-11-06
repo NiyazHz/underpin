@@ -10,7 +10,7 @@ change the data that the results were computed from.
 
 | File | What it is |
 |---|---|
-| `conclusions.json` | Agent A's 120 conclusions, as returned (plus the quipu number `nr` added when recording). |
+| `conclusions.json` | Agent A's 120 conclusions, as returned (plus the underpin number `nr` added when recording). |
 | `predicates.py` | Agent B's predicates (Python), as returned. They were committed and read before the evaluation. |
 | `conclusions.json.raw.json`, `predicates.py.raw.json` | The JSON reply of the Claude CLI for each call: session id, usage, cost and the returned text. |
 

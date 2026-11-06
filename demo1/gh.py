@@ -13,7 +13,7 @@ import time
 import urllib.parse
 
 HOST = "api.github.com"
-UA = "quipu-demo1 (research, unauthenticated)"
+UA = "underpin-demo1 (research, unauthenticated)"
 _conn = None
 
 

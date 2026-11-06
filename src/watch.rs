@@ -1,4 +1,4 @@
-//! quipu speaks up outside Claude Code: pre-commit hook and `watch`. Both run commands only via the
+//! underpin speaks up outside Claude Code: pre-commit hook and `watch`. Both run commands only via the
 //! allowlist (`audit --allowed-only`), like evidence from MCP and hooks.
 
 use crate::check::{self, Fetch};
@@ -12,7 +12,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 /// Marker line: only a hook containing this line is replaced.
-pub const MARKER: &str = "# quipu-pre-commit";
+pub const MARKER: &str = "# underpin-pre-commit";
 
 /// Exit code of `audit --strict` when a check fails (1 = error, 2 = rejected).
 pub const CODE_FAILED: u8 = 3;
@@ -44,23 +44,23 @@ pub fn hook_script(rel: &str, block: bool) -> String {
         format!("\"$(git rev-parse --show-toplevel)\"/{}", sh_quote(rel))
     };
     let end = if block {
-        "  echo \"quipu: commit aborted. Skip the check with: git commit --no-verify\" >&2\n  exit 1"
+        "  echo \"underpin: commit aborted. Skip the check with: git commit --no-verify\" >&2\n  exit 1"
     } else {
-        "  echo \"quipu: committing anyway (to block: quipu hooks install-git --block)\" >&2"
+        "  echo \"underpin: committing anyway (to block: underpin hooks install-git --block)\" >&2"
     };
     format!(
-        "#!/bin/sh\n{MARKER}: created by `quipu hooks install-git`, replaced there.\n\
-# Checks stale evidence; runs only commands from .quipu/allow. Checks the working tree, not the index.\n\
-Q=${{QUIPU:-quipu}}\n\
-if ! command -v \"$Q\" >/dev/null 2>&1; then echo \"quipu: not in PATH, audit skipped\" >&2; exit 0; fi\n\
+        "#!/bin/sh\n{MARKER}: created by `underpin hooks install-git`, replaced there.\n\
+# Checks stale evidence; runs only commands from .underpin/allow. Checks the working tree, not the index.\n\
+Q=${{UNDERPIN:-underpin}}\n\
+if ! command -v \"$Q\" >/dev/null 2>&1; then echo \"underpin: not in PATH, audit skipped\" >&2; exit 0; fi\n\
 cd {target} || exit 0\n\
 \"$Q\" audit --allowed-only --strict >&2\n\
 s=$?\n\
 if [ $s -eq {CODE_FAILED} ]; then\n\
-  echo \"quipu: at least one check failed (see above).\" >&2\n\
+  echo \"underpin: at least one check failed (see above).\" >&2\n\
 {end}\n\
 elif [ $s -ne 0 ]; then\n\
-  echo \"quipu: audit did not run (exit $s), commit continues\" >&2\n\
+  echo \"underpin: audit did not run (exit $s), commit continues\" >&2\n\
 fi\n\
 exit 0\n"
     )
@@ -86,8 +86,8 @@ pub fn install_git(root: &Path, block: bool) -> Result<Reply> {
         Ok(old) if old.contains(MARKER) => true,
         Ok(_) => {
             return err(format!(
-                "{} exists and was not created by quipu; nothing changed. \
-Add by hand: QUIPU=quipu; \"$QUIPU\" audit --allowed-only",
+                "{} exists and was not created by underpin; nothing changed. \
+Add by hand: UNDERPIN=underpin; \"$UNDERPIN\" audit --allowed-only",
                 target.display()
             ));
         }
@@ -161,7 +161,7 @@ pub fn watch(ctx: &Ctx, settle: &str, offline: bool) -> Result<std::convert::Inf
         match &state {
             None => {
                 println!(
-                    "quipu watch: {} file(s) behind {} pattern(s), settle {}s. Stop with Ctrl+C.",
+                    "underpin watch: {} file(s) behind {} pattern(s), settle {}s. Stop with Ctrl+C.",
                     s.len(),
                     m.len(),
                     settle.as_secs()
@@ -194,7 +194,7 @@ pub fn watch(ctx: &Ctx, settle: &str, offline: bool) -> Result<std::convert::Inf
             };
             match ops::audit(&c, args, &mut |_| false) {
                 Ok(a) => println!("{} change detected\n{}", time::format(c.now), a.text),
-                Err(Error(e)) => eprintln!("quipu watch: audit: {e}"),
+                Err(Error(e)) => eprintln!("underpin watch: audit: {e}"),
             }
         }
         std::thread::sleep(Duration::from_millis(500));

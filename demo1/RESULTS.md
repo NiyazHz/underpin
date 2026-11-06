@@ -1,3 +1,5 @@
+This project was called quipu until 2026-11-06; commands here use the old name.
+
 # Demo 1 replay: results
 
 As of 2026-10-24. Preregistered in `docs/SPEC-v0.1.md` §5 and `demo1/PREREGISTRATION.md`. Tables: `replay_results.md`.

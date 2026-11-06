@@ -1,3 +1,5 @@
+This project was called quipu until 2026-11-06; commands here use the old name.
+
 # quipu v0.2c – Visualization reworked (round 1)
 
 As of 2026-10-26. Commissioned by the author: no permanent rotation, a calm camera, more modern and nicer in 3D and 2D,

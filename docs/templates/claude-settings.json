@@ -1,16 +1,16 @@
 {
   "hooks": {
     "SessionStart": [
-      { "hooks": [{ "type": "command", "command": "quipu hook" }] }
+      { "hooks": [{ "type": "command", "command": "underpin hook" }] }
     ],
     "PostToolUse": [
-      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "quipu hook" }] }
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "underpin hook" }] }
     ],
     "PostToolUseFailure": [
-      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "quipu hook" }] }
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "underpin hook" }] }
     ],
     "Stop": [
-      { "hooks": [{ "type": "command", "command": "quipu hook" }] }
+      { "hooks": [{ "type": "command", "command": "underpin hook" }] }
     ]
   }
 }

@@ -1,4 +1,4 @@
-// Types and requests of the read-only JSON API of `quipu serve` (see src/serve/mod.rs).
+// Types and requests of the read-only JSON API of `underpin serve` (see src/serve/mod.rs).
 
 export type Grouping = "author" | "source" | "topic";
 

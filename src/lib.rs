@@ -1,4 +1,4 @@
-//! quipu: git for knowledge. An append-only ledger of claims, evidence and dependencies.
+//! underpin: a claim–evidence ledger for AI agents (CLI · MCP · hooks). Append-only claims, evidence and dependencies.
 //! Spec: docs/SPEC-v0.1.md
 
 pub mod check;

@@ -60,12 +60,12 @@ impl Ctx {
         now: Option<String>,
         archive: Option<PathBuf>,
     ) -> Result<Ctx> {
-        let root =
-            store::find_root(here).ok_or_else(|| Error("no ledger found (quipu init)".into()))?;
+        let root = store::find_root(here)
+            .ok_or_else(|| Error("no ledger found (underpin init)".into()))?;
         let replay = store::config(&root)?.replay;
         if (now.is_some() || archive.is_some()) && !replay {
             return err(
-                "--now and --archive are only allowed in a replay ledger (quipu init --replay)",
+                "--now and --archive are only allowed in a replay ledger (underpin init --replay)",
             );
         }
         let time_set = now.is_some();
@@ -258,17 +258,17 @@ pub(crate) fn premise_warning(b: &Ledger, now: i64, premises: &[Hash]) -> Option
         lines.truncate(7);
         if more > 0 {
             lines.push(format!(
-                "  … {more} more lines (quipu why #{})",
+                "  … {more} more lines (underpin why #{})",
                 b.number(g).unwrap_or(0)
             ));
         }
         t.extend(lines.into_iter().map(|l| format!("  {l}")));
         j.push(w);
     }
-    t.push("Suggestion: re-check first (quipu audit), then record again.".into());
+    t.push("Suggestion: re-check first (underpin audit), then record again.".into());
     Some((
         t.join("\n"),
-        json!({ "premises": j, "suggestion": "re-check first (quipu audit), then record again" }),
+        json!({ "premises": j, "suggestion": "re-check first (underpin audit), then record again" }),
     ))
 }
 

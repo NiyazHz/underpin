@@ -46,7 +46,7 @@ jobs:
           test -z "$(git status --porcelain web/dist)"
 
   e2e:
-    # UI tests in Chromium against `quipu serve` with a small ledger (web/e2e).
+    # UI tests in Chromium against `underpin serve` with a small ledger (web/e2e).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

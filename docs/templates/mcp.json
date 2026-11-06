@@ -1,5 +1,5 @@
 {
   "mcpServers": {
-    "quipu": { "type": "stdio", "command": "quipu", "args": ["mcp"] }
+    "underpin": { "type": "stdio", "command": "underpin", "args": ["mcp"] }
   }
 }

@@ -1,4 +1,4 @@
-//! The ledger on disk: `.quipu/objects/<hash>.json`, `.quipu/log.jsonl` (hash chain), file lock.
+//! The ledger on disk: `.underpin/objects/<hash>.json`, `.underpin/log.jsonl` (hash chain), file lock.
 
 use crate::model::{Channel, Entry, Event, Hash, Object, canonical, hash_bytes};
 use serde::{Deserialize, Serialize};
@@ -7,14 +7,14 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-pub const DIR: &str = ".quipu";
+pub const DIR: &str = ".underpin";
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct Config {
     pub version: u32,
     #[serde(default)]
     pub replay: bool,
-    /// The hook stores command outputs in `.quipu/cache/outputs/` (only after consent, v0.2b)
+    /// The hook stores command outputs in `.underpin/cache/outputs/` (only after consent, v0.2b)
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub keep_outputs: bool,
 }
@@ -55,7 +55,7 @@ pub fn err<T>(s: impl Into<String>) -> Result<T> {
     Err(Error(s.into()))
 }
 
-/// Searches `.quipu` from the start directory upwards (like git).
+/// Searches `.underpin` from the start directory upwards (like git).
 pub fn find_root(start: &Path) -> Option<PathBuf> {
     let mut p = start.to_path_buf();
     loop {

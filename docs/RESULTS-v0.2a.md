@@ -1,3 +1,5 @@
+This project was called quipu until 2026-11-06; commands here use the old name.
+
 # quipu v0.2a – Results: `quipu serve`
 
 As of 2026-10-25. Spec: `docs/SPEC-v0.2a.md`. Measured on the development server (Intel Pentium Silver J5040, 4 cores,

@@ -1,3 +1,5 @@
+This project was called quipu until 2026-11-06; commands here use the old name.
+
 # Demo 2 – Specification (preregistered)
 
 As of 2026-10-24. Makes `docs/SPEC-v0.1.md` §5 "Demo 2" concrete. This file, `projekt/`, `prompt.md`, `run.sh`,

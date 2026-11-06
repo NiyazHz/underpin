@@ -1,4 +1,4 @@
-<!-- Translated from the German original used in the run; original at commit 984025a. This comment is not sent to the agent. -->
+<!-- Translated from the German original used in the run; original at commit 984025a. This comment is not sent to the agent. This project was called quipu until 2026-11-06; commands here use the old name. -->
 You are working in the Python project `checkout` (current directory). Do not change any code.
 
 Task: get an overview of how the project behaves and record what you know about it with quipu

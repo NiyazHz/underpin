@@ -3,7 +3,7 @@
 use super::*;
 use crate::model::Extractor;
 
-/// `.quipu/allow`: one rule per line, tokens separated by whitespace. If a rule ends with `*`,
+/// `.underpin/allow`: one rule per line, tokens separated by whitespace. If a rule ends with `*`,
 /// a matching prefix of argv suffices. `#` starts a comment. Arguments containing whitespace cannot be allowed.
 /// Observed shell commands (`sh -c X`) are compared with the words of X. Prefix rules (`*`)
 /// then only apply if X contains no shell metacharacters; otherwise only exact equality.
@@ -39,7 +39,7 @@ pub struct AuditArgs {
     pub all: bool,
     pub dry_run: bool,
     pub yes: bool,
-    /// only commands from `.quipu/allow`, never ask (git hook, watch)
+    /// only commands from `.underpin/allow`, never ask (git hook, watch)
     pub allowed_only: bool,
     /// do not fetch sources
     pub offline: bool,
@@ -248,9 +248,9 @@ fn check_command(
         let why = if may_ask {
             "not confirmed"
         } else if a.allowed_only {
-            "not in .quipu/allow (--allowed-only)"
+            "not in .underpin/allow (--allowed-only)"
         } else {
-            "evidence from mcp/hook, not in .quipu/allow"
+            "evidence from mcp/hook, not in .underpin/allow"
         };
         return Ok((format!("not run ({why}): {command}"), None));
     }

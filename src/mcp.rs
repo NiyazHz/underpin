@@ -22,7 +22,7 @@ const META_CAPS: &str = "io.modelcontextprotocol/clientCapabilities";
 
 /// Shown by clients in the agent's system prompt (legacy `initialize` and modern `server/discover`).
 pub const INSTRUCTIONS: &str = "\
-quipu is an append-only ledger of claims, their evidence and their premises. Record as you work, without being asked.
+underpin is an append-only ledger of claims, their evidence and their premises. Record as you work, without being asked.
 What to record: facts that later steps build on, such as test results, values from external sources, causes found \
 while debugging, and decisions with their reasons. Record the claim with claim (premises in `on` as #n), then back it:
 - a source: cite with quote or json_path;
@@ -31,10 +31,10 @@ while debugging, and decisions with their reasons. Record the claim with claim (
 Time-bound values: put the date in the claim and cite a dated URL (a date, tag or commit instead of `latest` or `main`) \
 with expiry never. Cite a `latest` URL only with a ttl (e.g. ttl:1d); it goes stale on purpose.
 attach checks only the exit code of an observation (output_same also pins the output hash). To check what a command \
-printed, run it via Bash as `quipu run #n --output-contains TEXT -- <command>` (or --output-regex). \
+printed, run it via Bash as `underpin run #n --output-contains TEXT -- <command>` (or --output-regex). \
 output_contains/output_regex on attach work only if the project keeps outputs.
 Before building on a claim, call status. If a reply starts with WARNING, a premise is not green: \
-re-check it first (why #n, then `quipu audit --stale`), then continue.
+re-check it first (why #n, then `underpin audit --stale`), then continue.
 States: green verified, amber stale/at-risk, grey unsupported, red retracted/refuted. Green means backed and \
 re-checkable, not true.";
 
@@ -68,7 +68,7 @@ impl Server {
         let stdin = std::io::stdin();
         let mut out = std::io::stdout().lock();
         // Optional trace for debugging: every message in both directions as one line
-        let mut trace = std::env::var_os("QUIPU_MCP_TRACE").and_then(|p| {
+        let mut trace = std::env::var_os("UNDERPIN_MCP_TRACE").and_then(|p| {
             std::fs::OpenOptions::new()
                 .create(true)
                 .append(true)
@@ -208,7 +208,7 @@ impl Server {
                 json!({ "content": [{ "type": "text", "text": a.text }], "structuredContent": structured, "isError": a.code != 0 })
             }
             Err(Error(m)) => {
-                json!({ "content": [{ "type": "text", "text": format!("quipu: {m}") }], "isError": true })
+                json!({ "content": [{ "type": "text", "text": format!("underpin: {m}") }], "isError": true })
             }
         }
     }
@@ -306,7 +306,7 @@ impl Server {
 }
 
 fn server_info() -> Value {
-    json!({ "name": "quipu", "version": env!("CARGO_PKG_VERSION") })
+    json!({ "name": "underpin", "version": env!("CARGO_PKG_VERSION") })
 }
 
 fn error_reply(id: Value, code: i64, m: &str, data: Option<Value>) -> Value {
@@ -328,7 +328,7 @@ fn tools() -> Value {
           "inputSchema": { "type": "object", "required": ["text"], "properties": {
             "text": s("The claim"), "on": { "type": "array", "items": { "type": "string" }, "description": "Premises as #n" }, "topic": s("Topic (free tag)"),
             "strict": strict } } },
-        { "name": "cite", "description": "Fetch a source and record it as evidence. quipu fetches and extracts itself; rejected if the extractor does not apply. For values that change over time cite a dated URL (date, tag or commit in the URL) with expiry never; a `latest` URL only with a ttl.",
+        { "name": "cite", "description": "Fetch a source and record it as evidence. underpin fetches and extracts itself; rejected if the extractor does not apply. For values that change over time cite a dated URL (date, tag or commit in the URL) with expiry never; a `latest` URL only with a ttl.",
           "inputSchema": { "type": "object", "required": ["claim", "url"], "properties": {
             "claim": s("#n"), "url": s("http(s) URL"), "quote": s("verbatim quote in the content"),
             "json_path": s("JSON path such as .tag_name or .[0].commit.committer.date"),
@@ -340,7 +340,7 @@ fn tools() -> Value {
             "strict": strict } } },
         { "name": "observations", "description": "Bash commands observed by the hook (newest last) as @n with exit code; outputs are not shown. Attach one to a claim with attach.",
           "inputSchema": { "type": "object", "properties": { "limit": { "type": "integer", "description": "default 20" } } } },
-        { "name": "attach", "description": "Attach observation @n as command evidence to claim #n. Checks the exit code (default 0; for negative claims a number or \"nonzero\"). output_same pins the output hash. output_contains/output_regex need the project's output cache (init --keep-outputs); otherwise check output via Bash with `quipu run #n --output-contains TEXT -- <command>`.",
+        { "name": "attach", "description": "Attach observation @n as command evidence to claim #n. Checks the exit code (default 0; for negative claims a number or \"nonzero\"). output_same pins the output hash. output_contains/output_regex need the project's output cache (init --keep-outputs); otherwise check output via Bash with `underpin run #n --output-contains TEXT -- <command>`.",
           "inputSchema": { "type": "object", "required": ["observation", "claim"], "properties": {
             "observation": s("@n"), "claim": s("#n"), "exit": { "type": ["integer", "string"], "description": "expected exit, default 0" },
             "files": { "type": "array", "items": { "type": "string" }, "description": "file patterns; the evidence goes stale when they change" },

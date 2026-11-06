@@ -1,4 +1,4 @@
-//! Acceptance v0.2a (`quipu serve`): only 127.0.0.1, Host header, no write paths, read-only, escaping, SSE, paths.
+//! Acceptance v0.2a (`underpin serve`): only 127.0.0.1, Host header, no write paths, read-only, escaping, SSE, paths.
 
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -22,13 +22,13 @@ impl Drop for Server {
     }
 }
 
-fn quipu(dir: &Path, args: &[&str]) -> String {
-    let o = Command::new(env!("CARGO_BIN_EXE_quipu"))
+fn underpin(dir: &Path, args: &[&str]) -> String {
+    let o = Command::new(env!("CARGO_BIN_EXE_underpin"))
         .args(args)
         .current_dir(dir)
-        .env("QUIPU_AUTHOR", "test")
-        .env_remove("QUIPU_NOW")
-        .env_remove("QUIPU_ARCHIVE")
+        .env("UNDERPIN_AUTHOR", "test")
+        .env_remove("UNDERPIN_NOW")
+        .env_remove("UNDERPIN_ARCHIVE")
         .stdin(Stdio::null())
         .output()
         .unwrap();
@@ -44,18 +44,18 @@ fn quipu(dir: &Path, args: &[&str]) -> String {
 fn start() -> Server {
     let dir = tempfile::tempdir().unwrap();
     let d = dir.path();
-    quipu(d, &["init"]);
+    underpin(d, &["init"]);
     std::fs::write(d.join("a.txt"), "one").unwrap();
-    quipu(d, &["claim", "a.txt has content"]);
-    quipu(
+    underpin(d, &["claim", "a.txt has content"]);
+    underpin(
         d,
         &["run", "#1", "--files", "a.txt", "--", "test", "-s", "a.txt"],
     );
-    quipu(d, &["claim", EVIL, "--on", "#1"]);
-    quipu(d, &["derive", "#3", "--rule", "follows"]);
-    quipu(d, &["claim", "will be retracted"]);
-    quipu(d, &["retract", "#5", "--reason", "wrong"]);
-    let mut child = Command::new(env!("CARGO_BIN_EXE_quipu"))
+    underpin(d, &["claim", EVIL, "--on", "#1"]);
+    underpin(d, &["derive", "#3", "--rule", "follows"]);
+    underpin(d, &["claim", "will be retracted"]);
+    underpin(d, &["retract", "#5", "--reason", "wrong"]);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_underpin"))
         .args(["serve", "--port", "0"])
         .current_dir(d)
         .stdout(Stdio::piped())
@@ -316,7 +316,7 @@ fn static_files_and_paths() {
         "/..%2fCargo.toml",
         "/%2e%2e%2f%2e%2e%2fCargo.toml",
         "//etc/passwd",
-        "/.quipu/log.jsonl",
+        "/.underpin/log.jsonl",
     ] {
         let (c, _, r) = get(&s, path);
         assert!(c == 404 || c == 400, "{path}: {c}");
@@ -355,7 +355,7 @@ fn sse_reports_new_record() {
     };
     assert!(wait_for_snapshot(&mut r), "first snapshot event");
     let t0 = Instant::now();
-    quipu(s.dir.path(), &["claim", "new"]);
+    underpin(s.dir.path(), &["claim", "new"]);
     assert!(wait_for_snapshot(&mut r), "snapshot after claim");
     assert!(t0.elapsed() < Duration::from_secs(2), "{:?}", t0.elapsed());
 }

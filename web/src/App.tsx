@@ -1,4 +1,4 @@
-// UI of `quipu serve`: header (counters/filters, search, grouping, view), scene, sidebar, timeline.
+// UI of `underpin serve`: header (counters/filters, search, grouping, view), scene, sidebar, timeline.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Network, Rotate3d, Scan } from "lucide-react";
 import { api, COLORS, COLOR_NAMES, type Graph, type Grouping } from "./api";
@@ -205,7 +205,7 @@ export default function App() {
       <header className="relative z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-panel px-4 py-2.5">
         <div className="mr-1 flex items-center gap-2">
           <Logo />
-          <b className="text-[15px] font-semibold tracking-tight">quipu</b>
+          <b className="text-[15px] font-semibold tracking-tight">underpin</b>
           <span className={cn("size-1.5 rounded-full", live ? "bg-[var(--s-green)]" : "bg-[var(--s-grey)]")} title={live ? "live connection" : "not connected"} />
         </div>
         <div className="flex flex-wrap gap-1" title="Claims per state; click to hide/show">
@@ -377,7 +377,7 @@ function EmptyHint({ observations }: { observations: number }) {
           example:
         </p>
         <pre className="mt-2 overflow-x-auto rounded-lg border bg-background px-3 py-2 text-xs">
-          {"quipu claim \"The tests pass\"\nquipu run '#1' -- cargo test"}
+          {"underpin claim \"The tests pass\"\nunderpin run '#1' -- cargo test"}
         </pre>
       </div>
     </div>
@@ -399,7 +399,7 @@ function FilteredOut({ reset }: { reset: () => void }) {
   );
 }
 
-/** Logo: three knotted cords (quipu). */
+/** Logo: three knotted cords (from the former name quipu; a new logo follows). */
 function Logo() {
   return (
     <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">

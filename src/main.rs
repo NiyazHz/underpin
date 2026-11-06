@@ -1,29 +1,29 @@
 use clap::{Parser, Subcommand};
-use quipu_ledger::model::{Channel, Extractor};
-use quipu_ledger::ops::{self, AuditArgs, Ctx, OutputSpec, Reply, RunArgs};
-use quipu_ledger::store::{self, Error, Result};
 use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
+use underpin::model::{Channel, Extractor};
+use underpin::ops::{self, AuditArgs, Ctx, OutputSpec, Reply, RunArgs};
+use underpin::store::{self, Error, Result};
 
 #[derive(Parser)]
 #[command(
-    name = "quipu",
+    name = "underpin",
     version,
-    about = "Git for knowledge: claims, evidence, dependencies"
+    about = "A claim–evidence ledger for AI agents (CLI · MCP · hooks)"
 )]
 struct Cli {
     /// Output as JSON
     #[arg(long, global = true)]
     json: bool,
-    /// Author of the record (default: $QUIPU_AUTHOR, else $USER)
+    /// Author of the record (default: $UNDERPIN_AUTHOR, else $USER)
     #[arg(long, global = true)]
     author: Option<String>,
     /// Set the clock (replay ledger only), RFC 3339 or YYYY-MM-DD
-    #[arg(long, global = true, env = "QUIPU_NOW")]
+    #[arg(long, global = true, env = "UNDERPIN_NOW")]
     now: Option<String>,
     /// Read sources from an archive instead of the network (replay ledger only)
-    #[arg(long, global = true, env = "QUIPU_ARCHIVE")]
+    #[arg(long, global = true, env = "UNDERPIN_ARCHIVE")]
     archive: Option<PathBuf>,
     #[command(subcommand)]
     command: Cmd,
@@ -42,7 +42,7 @@ enum Cmd {
         /// with --claude: actually write
         #[arg(long, requires = "claude")]
         yes: bool,
-        /// with --claude: register the path of this binary instead of `quipu` (if PATH is missing, e.g. fish)
+        /// with --claude: register the path of this binary instead of `underpin` (if PATH is missing, e.g. fish)
         #[arg(long, requires = "claude")]
         absolute: bool,
         /// with --claude: the hook stores command outputs (for attach with output matching). Risk: outputs may contain secrets
@@ -141,7 +141,7 @@ enum Cmd {
         /// run commands from CLI evidence without asking (never for mcp/hook evidence)
         #[arg(long, conflicts_with = "allowed_only")]
         yes: bool,
-        /// only run commands from .quipu/allow, never ask (git hook, watch)
+        /// only run commands from .underpin/allow, never ask (git hook, watch)
         #[arg(long)]
         allowed_only: bool,
         /// do not fetch sources
@@ -225,7 +225,7 @@ enum Cmd {
 
 #[derive(Subcommand)]
 enum HooksCmd {
-    /// pre-commit hook: `quipu audit --allowed-only` before every commit
+    /// pre-commit hook: `underpin audit --allowed-only` before every commit
     InstallGit {
         /// abort the commit if a check fails (default: report only)
         #[arg(long)]
@@ -281,7 +281,7 @@ fn main() -> ExitCode {
             ExitCode::from(a.code)
         }
         Err(Error(m)) => {
-            eprintln!("quipu: {m}");
+            eprintln!("underpin: {m}");
             ExitCode::from(if hook { 0 } else { 1 })
         }
     }
@@ -297,9 +297,9 @@ fn execute(cli: Cli) -> Result<Reply> {
         keep_outputs,
     } = cli.command
     {
-        return quipu_ledger::setup::init_claude(
+        return underpin::setup::init_claude(
             &here,
-            quipu_ledger::setup::Options {
+            underpin::setup::Options {
                 replay,
                 yes,
                 absolute,
@@ -326,7 +326,7 @@ fn execute(cli: Cli) -> Result<Reply> {
         std::io::Read::read_to_string(&mut std::io::stdin(), &mut input)?;
         let payload: serde_json::Value =
             serde_json::from_str(&input).map_err(|e| Error(format!("hook input: {e}")))?;
-        let out = quipu_ledger::hook::hook(&payload)?;
+        let out = underpin::hook::hook(&payload)?;
         return Ok(Reply {
             code: 0,
             text: out.as_ref().map(|v| v.to_string()).unwrap_or_default(),
@@ -338,13 +338,13 @@ fn execute(cli: Cli) -> Result<Reply> {
         let author = cli
             .author
             .clone()
-            .unwrap_or_else(|| quipu_ledger::hook::author_from_session(session.as_deref()));
-        quipu_ledger::mcp::Server::new(here, author, cli.now, cli.archive).run()?;
+            .unwrap_or_else(|| underpin::hook::author_from_session(session.as_deref()));
+        underpin::mcp::Server::new(here, author, cli.now, cli.archive).run()?;
         std::process::exit(0);
     }
     let author = cli
         .author
-        .or_else(|| std::env::var("QUIPU_AUTHOR").ok())
+        .or_else(|| std::env::var("UNDERPIN_AUTHOR").ok())
         .or_else(|| std::env::var("USER").ok())
         .unwrap_or_else(|| "unknown".into());
     let ctx = Ctx::open(&here, author, Channel::Cli, cli.now, cli.archive)?;
@@ -443,7 +443,7 @@ fn execute(cli: Cli) -> Result<Reply> {
             )
         }
         Cmd::Why { claim } => ops::why(&ctx, &claim),
-        Cmd::Observations { limit } => quipu_ledger::hook::observations(&ctx, limit),
+        Cmd::Observations { limit } => underpin::hook::observations(&ctx, limit),
         Cmd::Attach {
             observation,
             claim,
@@ -453,7 +453,7 @@ fn execute(cli: Cli) -> Result<Reply> {
             checker,
             output,
         } => {
-            let args = quipu_ledger::hook::AttachArgs {
+            let args = underpin::hook::AttachArgs {
                 observation,
                 claim,
                 exit: ops::parse_exit(&exit)?,
@@ -462,7 +462,7 @@ fn execute(cli: Cli) -> Result<Reply> {
                 checker: ops::parse_checker(&checker)?,
                 output: output.spec()?,
             };
-            quipu_ledger::hook::attach(&ctx, args)
+            underpin::hook::attach(&ctx, args)
         }
         Cmd::Graph {
             dot: _,
@@ -483,7 +483,7 @@ fn execute(cli: Cli) -> Result<Reply> {
             }
         }
         Cmd::Serve { port } => {
-            quipu_ledger::serve::start(quipu_ledger::serve::Options {
+            underpin::serve::start(underpin::serve::Options {
                 root: ctx.root.clone(),
                 port,
                 fixed_now: ctx.time_set.then_some(ctx.now),
@@ -496,14 +496,12 @@ fn execute(cli: Cli) -> Result<Reply> {
         }
         Cmd::Hooks {
             what: HooksCmd::InstallGit { block },
-        } => quipu_ledger::watch::install_git(&ctx.root, block),
-        Cmd::Watch { settle, offline } => {
-            match quipu_ledger::watch::watch(&ctx, &settle, offline)? {}
-        }
+        } => underpin::watch::install_git(&ctx.root, block),
+        Cmd::Watch { settle, offline } => match underpin::watch::watch(&ctx, &settle, offline)? {},
         Cmd::Cache {
             what: CacheCmd::Clear,
         } => {
-            let n = quipu_ledger::check::clear_cache(&ctx.root)?;
+            let n = underpin::check::clear_cache(&ctx.root)?;
             Ok(Reply {
                 code: 0,
                 text: format!("{n} stored output(s) deleted"),

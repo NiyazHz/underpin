@@ -1,10 +1,10 @@
 //! Acceptance criteria M2: expiry, audit (safety, dry run), replay mode, why.
 
-use quipu_ledger::model::{Channel, Exit, Origin};
-use quipu_ledger::ops::{self, Ctx, RunArgs};
 use serde_json::Value;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use underpin::model::{Channel, Exit, Origin};
+use underpin::ops::{self, Ctx, RunArgs};
 
 struct Ledger(tempfile::TempDir);
 
@@ -22,12 +22,12 @@ impl Ledger {
         self.0.path()
     }
     fn raw(&self, args: &[&str]) -> (i32, String, String) {
-        let o = Command::new(env!("CARGO_BIN_EXE_quipu"))
+        let o = Command::new(env!("CARGO_BIN_EXE_underpin"))
             .args(args)
             .current_dir(self.path())
-            .env("QUIPU_AUTHOR", "test")
-            .env_remove("QUIPU_NOW")
-            .env_remove("QUIPU_ARCHIVE")
+            .env("UNDERPIN_AUTHOR", "test")
+            .env_remove("UNDERPIN_NOW")
+            .env_remove("UNDERPIN_ARCHIVE")
             .stdin(Stdio::null())
             .output()
             .unwrap();
@@ -50,7 +50,7 @@ impl Ledger {
         self.j(&a)[0]["color"].as_str().unwrap().to_string()
     }
     fn log_lines(&self) -> usize {
-        std::fs::read_to_string(self.path().join(".quipu/log.jsonl"))
+        std::fs::read_to_string(self.path().join(".underpin/log.jsonl"))
             .unwrap()
             .lines()
             .count()
@@ -186,12 +186,12 @@ fn files_expiry_and_allowlist() {
     assert_eq!(r["checked"], 0);
     assert_eq!(b.log_lines(), n);
     // The allowlist allows the command
-    std::fs::write(b.path().join(".quipu/allow"), "# comment\ntest -s *\n").unwrap();
+    std::fs::write(b.path().join(".underpin/allow"), "# comment\ntest -s *\n").unwrap();
     let r = b.j(&["audit"]);
     assert_eq!(r["checked"], 1, "{r}");
     assert_eq!(b.color(&a, &[]), "green", "new file hashes stored");
     // --yes confirms CLI evidence
-    std::fs::write(b.path().join(".quipu/allow"), "").unwrap();
+    std::fs::write(b.path().join(".underpin/allow"), "").unwrap();
     std::fs::write(b.path().join("a.txt"), "three").unwrap();
     assert_eq!(b.j(&["audit", "--yes"])["checked"], 1);
     assert_eq!(b.color(&a, &[]), "green");
@@ -246,7 +246,7 @@ fn hook_evidence_only_with_allowlist() {
             .unwrap()
             .contains("mcp/hook")
     );
-    std::fs::write(b.path().join(".quipu/allow"), "true\n").unwrap();
+    std::fs::write(b.path().join(".underpin/allow"), "true\n").unwrap();
     assert_eq!(b.j(&["audit"])["checked"], 1);
 }
 

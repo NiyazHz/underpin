@@ -1,6 +1,6 @@
 """Fact schema of demo 1 and reconstruction of the facts at a point in time from the history.
 
-Used by archive.py (responses for quipu) and truth.py (ground truth, independent of quipu).
+Used by archive.py (responses for underpin) and truth.py (ground truth, independent of underpin).
 Both read the same history, so K0 in the replay is 1 by construction (see PREREGISTRATION.md).
 """
 import json
@@ -67,7 +67,7 @@ def responses(raw, t):
 
 
 def values(resp):
-    """Fact values from the responses, in the format quipu stores (canonical JSON, or bucket/date)."""
+    """Fact values from the responses, in the format underpin stores (canonical JSON, or bucket/date)."""
     j = lambda v: json.dumps(v, separators=(",", ":"), ensure_ascii=False)  # noqa: E731
     w = {}
     if "tag_name" in resp["release"]:

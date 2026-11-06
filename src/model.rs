@@ -143,7 +143,7 @@ pub enum Channel {
     Hook,
 }
 
-/// One line in `.quipu/log.jsonl`. `prev` is the hash of the previous line (canonical, without line ending).
+/// One line in `.underpin/log.jsonl`. `prev` is the hash of the previous line (canonical, without line ending).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Entry {
     pub prev: Option<Hash>,

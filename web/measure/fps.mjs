@@ -20,10 +20,10 @@ page.on("pageerror", (e) => errors.push(String(e)));
 const t0 = Date.now();
 await page.goto(`${url}/?fps=1&rotate=1${extra}`);
 await page.waitForSelector("canvas", { timeout: 60000 });
-await page.waitForFunction(() => (window.__quipuFps ?? []).length >= 1, null, { timeout: 60000 });
+await page.waitForFunction(() => (window.__underpinFps ?? []).length >= 1, null, { timeout: 60000 });
 const loaded = (Date.now() - t0) / 1000;
 await page.waitForTimeout(seconds * 1000);
-const fps = await page.evaluate(() => window.__quipuFps);
+const fps = await page.evaluate(() => window.__underpinFps);
 const renderer = await page.evaluate(() => {
   const gl = document.createElement("canvas").getContext("webgl2");
   const ext = gl?.getExtension("WEBGL_debug_renderer_info");

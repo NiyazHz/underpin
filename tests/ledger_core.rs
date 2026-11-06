@@ -18,10 +18,10 @@ impl Ledger {
         self.0.path()
     }
     fn raw(&self, args: &[&str]) -> (i32, String, String) {
-        let o = Command::new(env!("CARGO_BIN_EXE_quipu"))
+        let o = Command::new(env!("CARGO_BIN_EXE_underpin"))
             .args(args)
             .current_dir(self.path())
-            .env("QUIPU_AUTHOR", "test")
+            .env("UNDERPIN_AUTHOR", "test")
             .output()
             .unwrap();
         (
@@ -52,7 +52,7 @@ impl Ledger {
             .to_string()
     }
     fn log_lines(&self) -> usize {
-        std::fs::read_to_string(self.path().join(".quipu/log.jsonl"))
+        std::fs::read_to_string(self.path().join(".underpin/log.jsonl"))
             .unwrap()
             .lines()
             .count()
@@ -63,10 +63,10 @@ impl Ledger {
 fn init_twice_overwrites_nothing() {
     let b = Ledger::new();
     b.claim("x", &[]);
-    let before = std::fs::read(b.path().join(".quipu/log.jsonl")).unwrap();
+    let before = std::fs::read(b.path().join(".underpin/log.jsonl")).unwrap();
     assert_eq!(b.j(&["init"])["new"], false);
     assert_eq!(
-        std::fs::read(b.path().join(".quipu/log.jsonl")).unwrap(),
+        std::fs::read(b.path().join(".underpin/log.jsonl")).unwrap(),
         before
     );
 }
@@ -249,9 +249,9 @@ fn fsck_detects_flipped_byte() {
         b.j(&["run", &a, "--", "true"]);
         assert_eq!(b.raw(&["fsck"]).0, 0);
         let p = if target == "log" {
-            b.path().join(".quipu/log.jsonl")
+            b.path().join(".underpin/log.jsonl")
         } else {
-            let d = std::fs::read_dir(b.path().join(".quipu/objects"))
+            let d = std::fs::read_dir(b.path().join(".underpin/objects"))
                 .unwrap()
                 .next()
                 .unwrap()

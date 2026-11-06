@@ -6,11 +6,11 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-fn quipu(dir: &Path, args: &[&str], stdin: &str) -> (i32, String, String) {
-    let mut c = Command::new(env!("CARGO_BIN_EXE_quipu"))
+fn underpin(dir: &Path, args: &[&str], stdin: &str) -> (i32, String, String) {
+    let mut c = Command::new(env!("CARGO_BIN_EXE_underpin"))
         .args(args)
         .current_dir(dir)
-        .env("QUIPU_AUTHOR", "test")
+        .env("UNDERPIN_AUTHOR", "test")
         .env_remove("CLAUDE_CODE_SESSION_ID")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -29,14 +29,14 @@ fn quipu(dir: &Path, args: &[&str], stdin: &str) -> (i32, String, String) {
 fn j(dir: &Path, args: &[&str]) -> Value {
     let mut a = vec!["--json"];
     a.extend_from_slice(args);
-    let (c, out, err) = quipu(dir, &a, "");
+    let (c, out, err) = underpin(dir, &a, "");
     assert_eq!(c, 0, "{args:?}: {err}");
     serde_json::from_str(out.trim()).unwrap()
 }
 
 fn ledger() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
-    assert_eq!(quipu(d.path(), &["init"], "").0, 0);
+    assert_eq!(underpin(d.path(), &["init"], "").0, 0);
     d
 }
 
@@ -58,7 +58,7 @@ fn hook_records_observations_and_attach_makes_evidence() {
         "cargo test",
         json!({ "tool_response": { "stdout": "ok", "stderr": "", "interrupted": false, "isImage": false } }),
     );
-    let (c, out, _) = quipu(d.path(), &["hook"], &ok);
+    let (c, out, _) = underpin(d.path(), &["hook"], &ok);
     assert_eq!(
         (c, out.as_str()),
         (0, ""),
@@ -70,21 +70,21 @@ fn hook_records_observations_and_attach_makes_evidence() {
         "ls missing",
         json!({ "error": "Exit code 2\nls: missing: No such file", "is_interrupt": false }),
     );
-    quipu(d.path(), &["hook"], &fail);
+    underpin(d.path(), &["hook"], &fail);
     let no_code = hook_input(
         d.path(),
         "PostToolUseFailure",
         "broken",
         json!({ "error": "spawn failed" }),
     );
-    quipu(d.path(), &["hook"], &no_code);
-    quipu(
+    underpin(d.path(), &["hook"], &no_code);
+    underpin(
         d.path(),
         &["hook"],
         &hook_input(
             d.path(),
             "PostToolUse",
-            "quipu status",
+            "underpin status",
             json!({ "tool_response": {} }),
         ),
     );
@@ -98,7 +98,7 @@ fn hook_records_observations_and_attach_makes_evidence() {
     assert_eq!(
         exits,
         vec![json!(0), json!(2), Value::Null],
-        "quipu's own calls are not observed: {b}"
+        "underpin's own calls are not observed: {b}"
     );
     let a = format!("#{}", j(d.path(), &["claim", "tests pass"])["nr"]);
     assert_eq!(j(d.path(), &["attach", "@1", &a])["ok"], true);
@@ -113,26 +113,26 @@ fn hook_records_observations_and_attach_makes_evidence() {
         "an unknown exit matches nothing"
     );
     // attach records with channel=hook, audit does not run it without an allowlist
-    let log = std::fs::read_to_string(d.path().join(".quipu/log.jsonl")).unwrap();
+    let log = std::fs::read_to_string(d.path().join(".underpin/log.jsonl")).unwrap();
     assert!(
         log.lines()
             .any(|l| l.contains("\"attach\"") && l.contains("\"channel\":\"hook\""))
     );
     assert_eq!(j(d.path(), &["audit", "--all", "--yes"])["checked"], 0);
     // fsck knows the new events
-    assert_eq!(quipu(d.path(), &["fsck"], "").0, 0);
+    assert_eq!(underpin(d.path(), &["fsck"], "").0, 0);
 }
 
 #[test]
 fn hook_without_ledger_and_with_garbage_never_disturbs() {
     let d = tempfile::tempdir().unwrap();
-    let (c, out, _) = quipu(
+    let (c, out, _) = underpin(
         d.path(),
         &["hook"],
         &hook_input(d.path(), "PostToolUse", "ls", json!({})),
     );
     assert_eq!((c, out.as_str()), (0, ""));
-    let (c, out, _) = quipu(d.path(), &["hook"], "not json");
+    let (c, out, _) = underpin(d.path(), &["hook"], "not json");
     assert_eq!((c, out.as_str()), (0, ""));
 }
 
@@ -152,7 +152,7 @@ fn stop_hook_reports_non_green_claims_of_the_session() {
     let stop =
         json!({ "session_id": "session-1234567890", "cwd": d.path(), "hook_event_name": "Stop" })
             .to_string();
-    let (c, out, _) = quipu(d.path(), &["hook"], &stop);
+    let (c, out, _) = underpin(d.path(), &["hook"], &stop);
     assert_eq!(c, 0);
     let v: Value = serde_json::from_str(out.trim()).unwrap();
     let m = v["systemMessage"].as_str().unwrap();
@@ -165,12 +165,12 @@ fn stop_hook_reports_non_green_claims_of_the_session() {
         d.path(),
         &["--author", "claude:session-", "run", "#1", "--", "true"],
     );
-    assert_eq!(quipu(d.path(), &["hook"], &stop).1.trim(), "");
+    assert_eq!(underpin(d.path(), &["hook"], &stop).1.trim(), "");
 }
 
 fn mcp(dir: &Path, messages: &[Value]) -> Vec<Value> {
     let input: String = messages.iter().map(|n| n.to_string() + "\n").collect();
-    let (c, out, err) = quipu(dir, &["mcp"], &input);
+    let (c, out, err) = underpin(dir, &["mcp"], &input);
     assert_eq!(c, 0, "{err}");
     out.lines()
         .map(|l| serde_json::from_str(l).unwrap())
@@ -228,7 +228,7 @@ fn mcp_modern_discover_and_tools() {
     );
     assert_eq!(r[7]["error"]["code"], -32602, "clientCapabilities missing");
     // A record via MCP carries the channel mcp
-    let log = std::fs::read_to_string(d.path().join(".quipu/log.jsonl")).unwrap();
+    let log = std::fs::read_to_string(d.path().join(".underpin/log.jsonl")).unwrap();
     assert!(log.contains("\"channel\":\"mcp\""));
 }
 
@@ -298,7 +298,7 @@ fn mcp_instructions_in_both_protocol_variants() {
         "dated URL",
         "only with a ttl",
         "attach checks only the exit code",
-        "quipu run #n --output-contains",
+        "underpin run #n --output-contains",
         "call status",
         "WARNING",
     ] {
@@ -311,7 +311,7 @@ fn session_start_hints_when_commands_but_no_claims() {
     let d = ledger();
     let start = json!({ "session_id": "session-1234567890", "cwd": d.path(), "hook_event_name": "SessionStart", "source": "startup" }).to_string();
     assert_eq!(
-        quipu(d.path(), &["hook"], &start).1.trim(),
+        underpin(d.path(), &["hook"], &start).1.trim(),
         "",
         "empty ledger: silent"
     );
@@ -322,9 +322,9 @@ fn session_start_hints_when_commands_but_no_claims() {
             c,
             json!({ "tool_response": { "stdout": "ok", "stderr": "" } }),
         );
-        quipu(d.path(), &["hook"], &p);
+        underpin(d.path(), &["hook"], &p);
     }
-    let out = quipu(d.path(), &["hook"], &start).1;
+    let out = underpin(d.path(), &["hook"], &start).1;
     let v: Value = serde_json::from_str(out.trim()).unwrap();
     let t = v["hookSpecificOutput"]["additionalContext"]
         .as_str()
@@ -340,7 +340,7 @@ fn session_start_hints_when_commands_but_no_claims() {
     );
     j(d.path(), &["claim", "x"]);
     assert_eq!(
-        quipu(d.path(), &["hook"], &start).1.trim(),
+        underpin(d.path(), &["hook"], &start).1.trim(),
         "",
         "gone with the first claim"
     );
@@ -358,10 +358,10 @@ fn hook_does_not_wait_for_a_slow_audit() {
     j(d.path(), &["claim", "The check passes"]);
     j(d.path(), &["run", "#1", "--", "sh", "check.sh"]);
     std::fs::write(d.path().join("slow"), "").unwrap();
-    let audit = Command::new(env!("CARGO_BIN_EXE_quipu"))
+    let audit = Command::new(env!("CARGO_BIN_EXE_underpin"))
         .args(["audit", "--all", "--yes"])
         .current_dir(d.path())
-        .env("QUIPU_AUTHOR", "test")
+        .env("UNDERPIN_AUTHOR", "test")
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
@@ -380,7 +380,7 @@ fn hook_does_not_wait_for_a_slow_audit() {
         "cargo build",
         json!({ "tool_response": { "stdout": "", "stderr": "", "interrupted": false, "isImage": false } }),
     );
-    assert_eq!(quipu(d.path(), &["hook"], &input).0, 0);
+    assert_eq!(underpin(d.path(), &["hook"], &input).0, 0);
     let waited = t.elapsed();
     assert!(
         waited.as_millis() < 1500,
@@ -410,5 +410,5 @@ fn hook_does_not_wait_for_a_slow_audit() {
         .map(|z| z["time"].as_str().unwrap())
         .collect();
     assert!(times.is_sorted(), "times in log order: {times:?}");
-    assert_eq!(quipu(d.path(), &["fsck"], "").0, 0);
+    assert_eq!(underpin(d.path(), &["fsck"], "").0, 0);
 }

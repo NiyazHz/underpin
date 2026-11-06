@@ -3,6 +3,8 @@ tags: [quipu, phase-1b, preregistration]
 date: 2026-10-23
 ---
 
+This project was called quipu until 2026-11-06; commands here use the old name.
+
 # Phase 1b – Preregistration (fixed before the analysis)
 
 Written **before** any data was analyzed. Beforehand I only looked at two trajectories to check the format: `astropy__astropy-12907` by Gemini 2.5 Pro (v1 format) and by Claude Opus 4.6 (v2 format). A copy is in the repo as `phase1b/PREREGISTRATION.md`; the commit timestamp serves as evidence.

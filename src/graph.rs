@@ -49,7 +49,7 @@ pub fn dot(b: &Ledger, z: &HashMap<Hash, State>) -> String {
             .replace('\n', " ")
     };
     let mut s = String::from(
-        "digraph quipu {\n  rankdir=LR;\n  node [shape=box, style=\"rounded,filled\", fontname=\"sans-serif\", fontcolor=\"white\"];\n",
+        "digraph underpin {\n  rankdir=LR;\n  node [shape=box, style=\"rounded,filled\", fontname=\"sans-serif\", fontcolor=\"white\"];\n",
     );
     for (h, premises) in nodes(b, z) {
         let zs = z[h];
@@ -111,7 +111,7 @@ const TEMPLATE: &str = r#"<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>quipu graph</title>
+<title>underpin graph</title>
 <style>
   :root { --bg: #ffffff; --fg: #1c1c1c; --panel: #f4f4f2; --line: #d6d6d0; }
   @media (prefers-color-scheme: dark) { :root { --bg: #161616; --fg: #e8e8e4; --panel: #222220; --line: #3a3a36; } }
@@ -129,7 +129,7 @@ const TEMPLATE: &str = r#"<!doctype html>
 </style>
 </head>
 <body>
-<div id="head"><b>quipu</b><span>{{SUMMARY}}</span><span class="leg"><span style="background:#2e7d32"></span>verified<span style="background:#f9a825"></span>stale/at-risk<span style="background:#9e9e9e"></span>unsupported<span style="background:#c62828"></span>retracted/refuted</span><span>as of {{TIME}}</span></div>
+<div id="head"><b>underpin</b><span>{{SUMMARY}}</span><span class="leg"><span style="background:#2e7d32"></span>verified<span style="background:#f9a825"></span>stale/at-risk<span style="background:#9e9e9e"></span>unsupported<span style="background:#c62828"></span>retracted/refuted</span><span>as of {{TIME}}</span></div>
 <div id="main"><div id="cy"></div><div id="panel"><p>Click a node for its state and reasons. Edges point from the premise to the conclusion. Green means backed and re-checkable, not true.</p></div></div>
 <script>{{CYTOSCAPE}}</script>
 <script>
@@ -155,7 +155,7 @@ cy.on('tap', 'node', ev => {
     '<h2>#' + d.nr + ' ' + esc(d.text) + '</h2><p><b>' + esc(d.state) + '</b></p>' +
     '<ul>' + d.reasons.map(g => '<li>' + esc(g) + '</li>').join('') + '</ul>' +
     '<p>depends on: ' + premises + '<br>premise for: ' + conclusions + '</p><p><code>' + esc(d.hash) + '</code></p>' +
-    '<p>More: <code>quipu why #' + d.nr + '</code></p>';
+    '<p>More: <code>underpin why #' + d.nr + '</code></p>';
 });
 </script>
 </body>

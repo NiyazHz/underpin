@@ -1,4 +1,4 @@
-//! `quipu serve`: read-only web UI on 127.0.0.1. See docs/SPEC-v0.2a.md.
+//! `underpin serve`: read-only web UI on 127.0.0.1. See docs/SPEC-v0.2a.md.
 //! Only GET/HEAD, Host header check against DNS rebinding, strict CSP, no writes, no commands.
 
 pub mod data;
@@ -156,7 +156,7 @@ pub fn start(o: Options) -> Result<()> {
             positions: Mutex::new(HashMap::new()),
             timeline: Mutex::new(None),
         });
-        println!("quipu serve: http://127.0.0.1:{port}/  (read-only, Ctrl+C stops)");
+        println!("underpin serve: http://127.0.0.1:{port}/  (read-only, Ctrl+C stops)");
         use std::io::Write;
         let _ = std::io::stdout().flush();
         axum::serve(listener, router(state))

@@ -1,3 +1,5 @@
+This project was called quipu until 2026-11-06; commands here use the old name.
+
 # Demo 2b: results (scripted, no agent, no tokens)
 
 As of 2026-10-25. Spec: `docs/SPEC-v0.2b.md`, script: `demo2b/run.sh`, full output: `demo2b/output.txt`.

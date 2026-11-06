@@ -1,3 +1,5 @@
+This project was called quipu until 2026-11-06; commands here use the old name.
+
 # quipu v0.1 – Specification (preregistered)
 
 As of 2026-10-23. Approved by the author, revised after an independent review. The list of changes against the draft

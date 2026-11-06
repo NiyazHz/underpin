@@ -66,18 +66,18 @@ for (const motion of ["no-preference", "reduce"]) {
     await page.mouse.move(mx, my);
     await page.waitForTimeout(800);
     const hov = await canvas();
-    r.hover_detected = (await page.evaluate(() => window.__quipuHover?.i ?? null)) !== null;
+    r.hover_detected = (await page.evaluate(() => window.__underpinHover?.i ?? null)) !== null;
     r.hover_brightness_rest_to_hover = [await brightness(page, rest), await brightness(page, hov)].map((x) => +x.toFixed(2));
     r.hover_does_not_dim = r.hover_brightness_rest_to_hover[1] >= r.hover_brightness_rest_to_hover[0] - 0.5;
     // Wiggling across the edge of the node: 40 small steps in 2 s
-    const w0 = await page.evaluate(() => window.__quipuHover?.changes ?? 0);
+    const w0 = await page.evaluate(() => window.__underpinHover?.changes ?? 0);
     for (let k = 0; k < 40; k++) {
       await page.mouse.move(mx + 14 * Math.sin(k * 1.3), my + 10 * Math.cos(k * 0.9));
       await page.waitForTimeout(50);
     }
     await page.mouse.move(mx, my);
     await page.waitForTimeout(600);
-    r.hover_changes_while_wiggling = (await page.evaluate(() => window.__quipuHover?.changes ?? 0)) - w0;
+    r.hover_changes_while_wiggling = (await page.evaluate(() => window.__underpinHover?.changes ?? 0)) - w0;
     await page.mouse.move(5, 400);
     await page.waitForTimeout(1200);
     r.hover_disappears = same(rest, await canvas());

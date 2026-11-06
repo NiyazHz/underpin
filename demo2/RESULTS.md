@@ -1,3 +1,5 @@
+This project was called quipu until 2026-11-06; commands here use the old name.
+
 # Demo 2: results (case study, one session)
 
 As of 2026-10-24. Specification: `PREREGISTRATION.md`, tables: `results_tables.md`. Session: Claude Code 2.1.310, Sonnet 5.5, 36 turns,

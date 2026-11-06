@@ -1,4 +1,4 @@
-//! `quipu init --claude`: create the ledger and merge the project-local Claude Code configuration
+//! `underpin init --claude`: create the ledger and merge the project-local Claude Code configuration
 //! (`.mcp.json`, `.claude/settings.json`). Shows a diff first; writes only with `--yes`.
 //! The global configuration (`~/.claude`, `$CLAUDE_CONFIG_DIR`) is never read or written.
 
@@ -15,7 +15,7 @@ pub struct Options {
     pub keep_outputs: bool,
 }
 
-/// Events and matchers for which `quipu hook` is registered.
+/// Events and matchers for which `underpin hook` is registered.
 const HOOKS: [(&str, Option<&str>); 4] = [
     ("SessionStart", None),
     ("PostToolUse", Some("Bash")),
@@ -67,13 +67,13 @@ fn not_global(root: &Path, targets: &[PathBuf]) -> Result<()> {
     Ok(())
 }
 
-/// Does the command already call `quipu hook`? (last word `hook`, before it a file named `quipu`)
-pub fn is_quipu_hook(command: &str) -> bool {
+/// Does the command already call `underpin hook`? (last word `hook`, before it a file named `underpin`)
+pub fn is_underpin_hook(command: &str) -> bool {
     let w: Vec<&str> = command
         .split_whitespace()
         .map(|t| t.trim_matches(|c| c == '"' || c == '\''))
         .collect();
-    matches!(w.as_slice(), [.., q, "hook"] if Path::new(q).file_name().is_some_and(|n| n == "quipu"))
+    matches!(w.as_slice(), [.., q, "hook"] if Path::new(q).file_name().is_some_and(|n| n == "underpin"))
 }
 
 fn object<'a>(
@@ -105,7 +105,7 @@ pub fn merge_settings(v: &mut Value, command: &str) -> Result<()> {
         let present = groups.iter().any(|g| {
             g["hooks"].as_array().is_some_and(|hs| {
                 hs.iter()
-                    .any(|h| h["command"].as_str().is_some_and(is_quipu_hook))
+                    .any(|h| h["command"].as_str().is_some_and(is_underpin_hook))
             })
         });
         if !present {
@@ -122,7 +122,7 @@ pub fn merge_settings(v: &mut Value, command: &str) -> Result<()> {
 
 pub fn merge_mcp(v: &mut Value, command: &str) -> Result<()> {
     let s = object(v, "mcpServers", ".mcp.json")?;
-    s.entry("quipu")
+    s.entry("underpin")
         .or_insert_with(|| json!({ "type": "stdio", "command": command, "args": ["mcp"] }));
     Ok(())
 }
@@ -221,7 +221,7 @@ pub fn init_claude(here: &Path, o: Options) -> Result<Reply> {
             s
         }
     } else {
-        "quipu".to_string()
+        "underpin".to_string()
     };
     let plans = vec![
         plan(mcp, |v| merge_mcp(v, &command))?,
@@ -245,8 +245,8 @@ pub fn init_claude(here: &Path, o: Options) -> Result<Reply> {
     }
     if keep_new {
         t.push(
-            "config.json: keep_outputs = true (the hook stores command outputs in .quipu/cache/; \
-they may contain secrets; delete them with quipu cache clear)"
+            "config.json: keep_outputs = true (the hook stores command outputs in .underpin/cache/; \
+they may contain secrets; delete them with underpin cache clear)"
                 .into(),
         );
     }

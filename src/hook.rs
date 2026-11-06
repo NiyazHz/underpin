@@ -1,4 +1,4 @@
-//! Claude Code hooks and observations: the harness reports executed Bash commands, quipu records them as
+//! Claude Code hooks and observations: the harness reports executed Bash commands, underpin records them as
 //! `observation`; `attach` turns one into command evidence. See docs/SPIKE-hooks.md.
 
 use crate::check::{self, Fetch};
@@ -53,7 +53,7 @@ pub fn hook(payload: &Value) -> Result<Option<Value>> {
         .as_str()
         .unwrap_or("")
         .to_string();
-    if command.trim().is_empty() || command.trim_start().starts_with("quipu ") {
+    if command.trim().is_empty() || command.trim_start().starts_with("underpin ") {
         return Ok(None);
     }
     let background = payload["tool_input"]["run_in_background"] == true;
@@ -97,7 +97,7 @@ pub fn hook(payload: &Value) -> Result<Option<Value>> {
     if store::config(&root).is_ok_and(|k| k.keep_outputs)
         && let Err(e) = check::keep_output(&root, &output, &text)
     {
-        eprintln!("quipu: output not stored: {e}");
+        eprintln!("underpin: output not stored: {e}");
     }
     let rel = cwd
         .strip_prefix(&root)
@@ -157,7 +157,7 @@ pub fn session_start(b: &Ledger, now: i64) -> Option<Start> {
         let seen = b.observations.len();
         return (z.is_empty() && seen > 0).then(|| Start {
             context: format!(
-                "quipu: {seen} commands observed, no claims recorded yet. Record facts you build on with the quipu MCP tools (claim, cite, attach, derive)."
+                "underpin: {seen} commands observed, no claims recorded yet. Record facts you build on with the underpin MCP tools (claim, cite, attach, derive)."
             ),
             notice: None,
         });
@@ -165,7 +165,7 @@ pub fn session_start(b: &Ledger, now: i64) -> Option<Start> {
     list.sort();
     let count = |r| list.iter().filter(|x| x.0 == r).count();
     let mut t = vec![format!(
-        "quipu: {} refuted, {} stale, {} at-risk (of {} claims). Do not build on them unchecked.",
+        "underpin: {} refuted, {} stale, {} at-risk (of {} claims). Do not build on them unchecked.",
         count(0),
         count(1),
         count(2),
@@ -194,9 +194,12 @@ pub fn session_start(b: &Ledger, now: i64) -> Option<Start> {
         ));
     }
     if show < list.len() {
-        t.push(format!("… and {} more (quipu status)", list.len() - show));
+        t.push(format!(
+            "… and {} more (underpin status)",
+            list.len() - show
+        ));
     }
-    t.push("Reasons: quipu why #n · re-check: quipu audit".into());
+    t.push("Reasons: underpin why #n · re-check: underpin audit".into());
     let counts: Vec<String> = [(0, "refuted"), (1, "stale"), (2, "at risk")]
         .iter()
         .filter(|(r, _)| count(*r) > 0)
@@ -204,7 +207,10 @@ pub fn session_start(b: &Ledger, now: i64) -> Option<Start> {
         .collect();
     Some(Start {
         context: t.join("\n"),
-        notice: Some(format!("quipu: {} – run `quipu status`", counts.join(", "))),
+        notice: Some(format!(
+            "underpin: {} – run `underpin status`",
+            counts.join(", ")
+        )),
     })
 }
 
@@ -238,7 +244,7 @@ fn stop_report(root: &Path, session: Option<&str>) -> Result<Option<Value>> {
     let list: Vec<String> = open.iter().map(|h| claim_line(&b, h, &z[*h])).collect();
     Ok(Some(json!({
         "systemMessage": format!(
-            "quipu: {} claim(s) recorded in this session are not green:\n{}\nReasons: quipu why #n",
+            "underpin: {} claim(s) recorded in this session are not green:\n{}\nReasons: underpin why #n",
             list.len(),
             list.join("\n")
         )
@@ -282,7 +288,7 @@ pub struct AttachArgs {
 }
 
 /// Attaches an observation as command evidence. The record counts as `channel=hook` no matter
-/// which channel attaches it: the harness ran the command, not quipu. File hashes are taken
+/// which channel attaches it: the harness ran the command, not underpin. File hashes are taken
 /// when attaching, not at the time of the observation.
 pub fn attach(ctx: &Ctx, a: AttachArgs) -> Result<Reply> {
     let expiry = parse_expiry(a.expiry.as_deref().unwrap_or(if a.files.is_empty() {
@@ -317,7 +323,7 @@ pub fn attach(ctx: &Ctx, a: AttachArgs) -> Result<Reply> {
         if exit != Some(0) && matches!(a.output, Some(OutputSpec::Same)) {
             return Ok(rejected(
                 format!(
-                    "@{n} did not end with exit 0; its output hash is not comparable (use quipu run)"
+                    "@{n} did not end with exit 0; its output hash is not comparable (use underpin run)"
                 ),
                 "output not comparable",
             ));
@@ -330,7 +336,7 @@ pub fn attach(ctx: &Ctx, a: AttachArgs) -> Result<Reply> {
                     return Ok(rejected(
                         format!(
                             "output of @{n} is not available (output cache off or evicted); attach checks only the exit code here. \
-To check the output, run: quipu run {} --output-contains TEXT -- <command>",
+To check the output, run: underpin run {} --output-contains TEXT -- <command>",
                             a.claim
                         ),
                         "output not available",

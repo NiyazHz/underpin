@@ -91,7 +91,7 @@ impl Server {
             if let Some(m) = trace.as_mut() {
                 let _ = writeln!(m, "-> {line}");
             }
-            if let Some(reply) = self.handle(&line) {
+            if let Some(reply) = guarded(&line, || self.handle(&line)) {
                 writeln!(out, "{reply}")?;
                 out.flush()?;
                 if let Some(m) = trace.as_mut() {
@@ -305,6 +305,31 @@ impl Server {
     }
 }
 
+/// Runs the handler for one message; a panic becomes a JSON-RPC error (-32603) for this request instead of
+/// ending the server. The panic message also goes to stderr (Rust's default hook).
+fn guarded(line: &str, handle: impl FnOnce() -> Option<Value>) -> Option<Value> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(handle)) {
+        Ok(reply) => reply,
+        Err(p) => {
+            let id = serde_json::from_str::<Value>(line)
+                .ok()
+                .and_then(|m| m.get("id").cloned())
+                .filter(|i| !i.is_null())?;
+            let what = p
+                .downcast_ref::<&str>()
+                .map(|s| s.to_string())
+                .or_else(|| p.downcast_ref::<String>().cloned())
+                .unwrap_or_default();
+            Some(error_reply(
+                id,
+                -32603,
+                &format!("Internal error (underpin panicked): {what}"),
+                None,
+            ))
+        }
+    }
+}
+
 fn server_info() -> Value {
     json!({ "name": "underpin", "version": env!("CARGO_PKG_VERSION") })
 }
@@ -355,4 +380,29 @@ fn tools() -> Value {
         { "name": "why", "description": "Explains a state down to its cause.",
           "inputSchema": { "type": "object", "required": ["claim"], "properties": { "claim": s("#n") } } }
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_panicking_request_becomes_an_error_reply() {
+        let r = guarded(r#"{"jsonrpc":"2.0","id":7,"method":"x"}"#, || {
+            panic!("boom")
+        })
+        .unwrap();
+        assert_eq!(r["id"], 7);
+        assert_eq!(r["error"]["code"], -32603);
+        assert!(
+            r["error"]["message"].as_str().unwrap().contains("boom"),
+            "{r}"
+        );
+        // a notification gets no reply, even if it panics
+        assert_eq!(
+            guarded(r#"{"jsonrpc":"2.0","method":"x"}"#, || panic!("boom")),
+            None
+        );
+        assert_eq!(guarded("{}", || Some(json!(1))), Some(json!(1)));
+    }
 }

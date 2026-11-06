@@ -89,6 +89,7 @@ First public release.
   checked against the addresses they resolve to. `audit` applies the same guard to sources recorded via MCP.
 - Expiry strings: a multibyte character (`--expiry 'ttl:5é'`) made underpin panic; a huge TTL overflowed; impossible dates such as
   `until:2026-02-31` and times such as `T24:00:00Z` were accepted. All are now rejected with "invalid expiry" (negative TTLs too).
+- The MCP server no longer ends when a request panics: the request gets a JSON-RPC error (-32603), later requests are answered.
 
 ## [0.1.0] – 2026-10-24
 

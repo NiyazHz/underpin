@@ -16,6 +16,8 @@ const PARAM = new URLSearchParams(location.search);
 const FPS = PARAM.has("fps");
 /** At most this many neighbors of the selection get a label in 3D. */
 const LABELS = 8;
+const WHOLE: [number, number] = [0, Number.MAX_SAFE_INTEGER];
+const ALL_COLORS = [true, true, true, true];
 
 export default function App() {
   const [group, setGroup] = useState<Grouping>("author");
@@ -29,9 +31,10 @@ export default function App() {
   const [rotate, setRotate] = useState(PARAM.has("rotate"));
   const [overview, setOverview] = useState(0);
   const [search, setSearch] = useState("");
-  const [colorFilter, setColorFilter] = useState([true, true, true, true]);
-  const [author, setAuthor] = useState(-1);
-  const [range, setRange] = useState<[number, number]>([0, Number.MAX_SAFE_INTEGER]);
+  const [colorFilter, setColorFilter] = useState(ALL_COLORS);
+  // The author filter by name: the server sorts the authors, so an index would shift when a new author appears
+  const [authorFilter, setAuthorFilter] = useState<string | null>(null);
+  const [range, setRange] = useState<[number, number]>(WHOLE);
   const [playback, setPlaybackRaw] = useState<Playback | null>(null);
   const [loadingTl, setLoadingTl] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -57,6 +60,7 @@ export default function App() {
   }, [load]);
 
   const n = graph?.nodes.nr.length ?? 0;
+  const author = authorFilter === null || !graph ? -1 : graph.authors.indexOf(authorFilter);
   const selectedHash = selected !== null && graph ? graph.nodes.hash[selected] : null;
 
   // Playback: colors from the changes of steps 0..step. When stepping forward by one, the color change
@@ -113,10 +117,19 @@ export default function App() {
     const k = graph.nodes;
     for (let i = 0; i < n; i++) {
       const f = colors[i];
-      s[i] = +(f !== 255 && colorFilter[f] && (author < 0 || k.author[i] === author) && k.line[i] >= range[0] && k.line[i] <= range[1] && k.line[i] < until);
+      s[i] = +(f !== 255 && colorFilter[f] && (authorFilter === null || k.author[i] === author) && k.line[i] >= range[0] && k.line[i] <= range[1] && k.line[i] < until);
     }
     return s;
-  }, [graph, n, colors, colorFilter, author, range, until]);
+  }, [graph, n, colors, colorFilter, authorFilter, author, range, until]);
+  // Filters hide nodes without a trace in the scene, so they are named in the bottom bar with a reset
+  const filtered = range[0] !== WHOLE[0] || range[1] !== WHOLE[1] || authorFilter !== null || colorFilter.some((x) => !x);
+  const resetFilters = useCallback(() => (setRange(WHOLE), setAuthorFilter(null), setColorFilter(ALL_COLORS)), []);
+  let shown = 0;
+  let recorded = 0;
+  for (let i = 0; i < n; i++) {
+    shown += visible[i];
+    if (colors[i] !== 255 && graph!.nodes.line[i] < until) recorded++;
+  }
 
   const hits = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -230,7 +243,12 @@ export default function App() {
             </ul>
           )}
         </div>
-        <select className="h-8 rounded-lg border bg-panel px-2 text-sm" value={author} onChange={(e) => setAuthor(Number(e.target.value))} title="Show only what this author recorded">
+        <select
+          className="h-8 rounded-lg border bg-panel px-2 text-sm"
+          value={author}
+          onChange={(e) => setAuthorFilter(Number(e.target.value) < 0 ? null : graph.authors[Number(e.target.value)])}
+          title="Show only what this author recorded"
+        >
           <option value={-1}>Author: all</option>
           {graph.authors.map((a, i) => (
             <option key={i} value={i}>
@@ -259,7 +277,8 @@ export default function App() {
       </header>
       {error && <div className="bg-[color-mix(in_srgb,var(--s-red)_15%,transparent)] px-4 py-1 text-sm">Error: {error}</div>}
       <main className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <div className="relative min-h-0 min-w-0 flex-1">
+        {/* data-*: counts for the e2e tests (web/e2e) */}
+        <div className="relative min-h-0 min-w-0 flex-1" data-testid="scene" data-nodes={n} data-recorded={recorded} data-shown={shown}>
           {view === "3d" ? (
             <Scene3D
               graph={graph}
@@ -277,6 +296,7 @@ export default function App() {
               rotate={rotate}
               fps={FPS}
               fitKey={group}
+              grown={n === 0 ? -1 : Math.floor(Math.log2(n))}
               onSelect={select}
               onFocus={focus}
               onHover={setHover}
@@ -285,6 +305,7 @@ export default function App() {
             <Scene2D graph={graph} colors={colors} visible={visible} selected={selected} flight={flight} onSelect={select} onFocus={focus} />
           )}
           {n === 0 && <EmptyHint observations={graph.snapshot.observations} />}
+          {recorded > 0 && shown === 0 && filtered && <FilteredOut reset={resetFilters} />}
           {view === "3d" && (
             <>
               <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col gap-1.5 rounded-lg border bg-panel/90 px-3 py-2 text-xs text-muted shadow-sm">
@@ -336,8 +357,9 @@ export default function App() {
         setRange={(z) => setRange([z[0], z[1] >= graph.snapshot.lines - 1 ? Number.MAX_SAFE_INTEGER : z[1]])}
         start={startPlayback}
         setPlayback={setPlayback}
-        stop={() => setPlaybackRaw(null)}
+        stop={() => (setPlaybackRaw(null), setRange(WHOLE))}
         loading={loadingTl}
+        filter={filtered ? { shown, of: recorded, reset: resetFilters } : null}
       />
     </div>
   );
@@ -357,6 +379,21 @@ function EmptyHint({ observations }: { observations: number }) {
         <pre className="mt-2 overflow-x-auto rounded-lg border bg-background px-3 py-2 text-xs">
           {"quipu claim \"The tests pass\"\nquipu run '#1' -- cargo test"}
         </pre>
+      </div>
+    </div>
+  );
+}
+
+/** Shown instead of an empty scene when the filters hide every node. */
+function FilteredOut({ reset }: { reset: () => void }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4">
+      <div className="pointer-events-auto max-w-md rounded-xl border bg-panel/95 px-5 py-4 text-sm shadow-sm" data-testid="filtered-out">
+        <div className="mb-1 font-semibold">No node matches the filters</div>
+        <p className="mb-3 text-muted">The state chips, the author or the time range ("Recorded in") hide everything.</p>
+        <Button size="sm" onClick={reset}>
+          Reset filters
+        </Button>
       </div>
     </div>
   );

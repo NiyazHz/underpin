@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "measure": "node measure/fps.mjs"
+    "measure": "node measure/fps.mjs",
+    "e2e": "node --test --test-concurrency=1 e2e/*.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slider": "1.5.0",

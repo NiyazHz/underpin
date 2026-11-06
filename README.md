@@ -199,7 +199,10 @@ Every command accepts `--json`. Exit codes: 0 ok, 1 error, 2 rejected, 3 `audit 
   triggered the state, with the full propagation path folded away; what the claim rests on (premises and evidence, one line
   each); how many claims depend on it; history and raw object (folded). Times are relative ("4 hours ago", exact time on hover),
   measured against the server's clock, which is the replay time with `--now`.
-- **Timeline:** plays the log from the start; color changes travel up as a wave, so you see a retraction cascade.
+- **Timeline:** plays the log from the start; color changes travel up as a wave, so you see a retraction cascade. "Live" returns to
+  the current state and resets the time range.
+- **Filters:** state chips, author and time range ("Recorded in"); while one is active the bottom bar says
+  "Filtered: N of M shown · Reset".
 - **Live:** updates by itself when an agent records something (server-sent events).
 - **Empty ledger:** instead of an empty scene it says that there are no claims yet, how many commands the hook observed (a count
   only, never their output) and how claims get in.
@@ -210,6 +213,8 @@ Every command accepts `--json`. Exit codes: 0 ok, 1 error, 2 rejected, 3 `audit 
 turned amber after a code change: the price tests and a discount check failed underneath it.*
 
 `?fps=1` shows the frame rate. Building the UI yourself needs Node ≥ 22: `web/build.sh`, then `cargo build --release`.
+The UI is tested end to end in Chromium (`web/e2e`, run in CI): timeline, filters, live updates during playback, 2D/3D switches.
+Locally: `cargo build --release`, then in `web/`: `npx playwright install chromium` and `npm run e2e`.
 To try it with many nodes: `cargo run --release --example synth_ledger -- /tmp/synth 10000`, then `cd /tmp/synth && quipu serve`.
 
 ## Security model

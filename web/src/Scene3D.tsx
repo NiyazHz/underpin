@@ -36,8 +36,10 @@ interface Props {
   overview: number;
   rotate: boolean;
   fps: boolean;
-  /** Camera and node size are only refitted when this key changes (grouping). */
+  /** Camera and node size are only refitted when the grouping changes … */
   fitKey: string;
+  /** … or this changes: a live ledger has grown (App: once per doubling of the node count). */
+  grown: number;
   onSelect: (i: number) => void;
   onFocus: (i: number) => void;
   onHover: (h: number | null) => void;
@@ -49,6 +51,8 @@ const LARGE = 4000;
 /** Viewing direction of the overview: from the front, 24° above the plane. */
 const ELEVATION = (24 * Math.PI) / 180;
 const FOV = 42;
+/** ?e2e: the canvas gets a `quipuView()` for the UI tests (web/e2e) */
+const E2E = new URLSearchParams(location.search).has("e2e");
 
 function palette() {
   return { state: COLOR_VARS.map((v) => cssColor(v)), scene: cssColor("--scene"), edge: cssColor("--edge"), fg: cssColor("--foreground") };
@@ -109,13 +113,16 @@ function sphere(p: Pose) {
   return { r, az: Math.atan2(v.y, v.x), el: Math.asin(THREE.MathUtils.clamp(v.z / r, -1, 1)) };
 }
 
-function Controls(p: { graph: Graph; flight: Props["flight"]; overview: number; rotate: boolean; fitKey: string }) {
+function Controls(p: { graph: Graph; flight: Props["flight"]; overview: number; rotate: boolean; fitKey: string; grown: number }) {
   const { camera, gl, invalidate, size } = useThree();
   const ref = useRef<OrbitControls | null>(null);
   const anim = useRef<{ from: Pose; to: Pose; t0: number; duration: number } | null>(null);
   const home = useRef<Pose | null>(null);
   const first = useRef(true);
-  const m = useMemo(() => measures(p.graph), [p.fitKey]); // only for a new grouping, not for every record
+  const lastKey = useRef(p.fitKey);
+  /** The user moved the camera (or flew to a node) since the last fit */
+  const moved = useRef(false);
+  const m = useMemo(() => measures(p.graph), [p.fitKey, p.grown]); // not for every record
 
   const fly = (to: Pose, duration: number) => {
     const c = ref.current;
@@ -137,7 +144,7 @@ function Controls(p: { graph: Graph; flight: Props["flight"]; overview: number; 
     c.zoomSpeed = 0.8;
     c.rotateSpeed = 0.7;
     c.addEventListener("change", () => invalidate());
-    c.addEventListener("start", () => (anim.current = null)); // the user takes over: cancel the flight
+    c.addEventListener("start", () => ((anim.current = null), (moved.current = true))); // the user takes over: cancel the flight
     ref.current = c;
     return () => c.dispose();
   }, [camera, gl, invalidate]);
@@ -164,11 +171,25 @@ function Controls(p: { graph: Graph; flight: Props["flight"]; overview: number; 
       ref.current?.target.copy(m.center);
       ref.current?.update();
       fly(goal, 2600);
-    } else fly(goal, 900);
+    } else if (lastKey.current !== p.fitKey || !moved.current) {
+      fly(goal, 900);
+      moved.current = false;
+    } // the graph grew while the user looks at something: only the overview (Home) changes
+    lastKey.current = p.fitKey;
   }, [m, camera, invalidate]);
 
+  // The overview fits the graph as it is now: in a live ledger it has grown since the measures were taken
   useEffect(() => {
-    if (p.overview > 0 && home.current) fly(home.current, 1000);
+    if (p.overview === 0 || !home.current) return;
+    const dir = new THREE.Vector3(0, -Math.cos(ELEVATION), Math.sin(ELEVATION));
+    const center = measures(p.graph).center;
+    const d = fittingDistance(p.graph, center, dir, size.width / Math.max(size.height, 1), 2 * m.radius);
+    const cam = camera as THREE.PerspectiveCamera;
+    cam.far = Math.max(cam.far, 30 * d);
+    cam.updateProjectionMatrix();
+    home.current = { target: center.clone(), pos: center.clone().addScaledVector(dir, d) };
+    fly(home.current, 1000);
+    moved.current = false;
   }, [p.overview]);
 
   useEffect(() => {
@@ -179,9 +200,33 @@ function Controls(p: { graph: Graph; flight: Props["flight"]; overview: number; 
     const look = camera.position.clone().sub(c.target);
     const r = Math.min(look.length(), 0.38 * home.current.pos.distanceTo(home.current.target));
     fly({ target, pos: target.clone().addScaledVector(look.normalize(), r) }, 1000);
+    moved.current = true;
   }, [p.flight]);
 
   useEffect(invalidate, [p.rotate, invalidate]);
+
+  // For the UI tests: share of the nodes inside the picture and how much of the picture they span (0..1), once the flight is over
+  useEffect(() => {
+    if (!E2E) return;
+    (gl.domElement as HTMLCanvasElement & { quipuView?: () => unknown }).quipuView = () => {
+      if (anim.current) return null;
+      const q = p.graph.pos;
+      const v = new THREE.Vector3();
+      let inside = 0;
+      const lo = [Infinity, Infinity];
+      const hi = [-Infinity, -Infinity];
+      for (let i = 0; 3 * i < q.length; i++) {
+        v.set(q[3 * i], q[3 * i + 1], q[3 * i + 2]).project(camera);
+        if (Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z < 1) inside++;
+        lo[0] = Math.min(lo[0], v.x);
+        lo[1] = Math.min(lo[1], v.y);
+        hi[0] = Math.max(hi[0], v.x);
+        hi[1] = Math.max(hi[1], v.y);
+      }
+      const n = q.length / 3;
+      return { inside: n ? inside / n : 1, spread: Math.max(hi[0] - lo[0], hi[1] - lo[1]) / 2 };
+    };
+  }, [p.graph, camera, gl]);
 
   useFrame((_, delta) => {
     const c = ref.current;
@@ -796,7 +841,7 @@ function short(t: string, n: number) {
 }
 
 export default function Scene3D(p: Props) {
-  const m = useMemo(() => measures(p.graph), [p.fitKey]);
+  const m = useMemo(() => measures(p.graph), [p.fitKey, p.grown]);
   const sizes = useRef<Float32Array | null>(null);
   const emphasis = useRef<Float32Array | null>(null);
   const x = { m, sizes, emphasis };
@@ -805,7 +850,7 @@ export default function Scene3D(p: Props) {
   return (
     <div className="scene-bg relative h-full w-full overflow-hidden">
       <Canvas frameloop={p.fps ? "always" : "demand"} camera={{ fov: FOV }} dpr={[1, 2]} gl={{ antialias: !location.search.includes("aa0"), alpha: true }}>
-        <Controls graph={p.graph} flight={p.flight} overview={p.overview} rotate={p.rotate} fitKey={p.fitKey} />
+        <Controls graph={p.graph} flight={p.flight} overview={p.overview} rotate={p.rotate} fitKey={p.fitKey} grown={p.grown} />
         {!location.search.includes("e0") && <Edges {...p} {...x} />}
         {!location.search.includes("n0") && <Nodes {...p} {...x} />}
         <Pointer {...p} {...x} />

@@ -51,11 +51,23 @@ First public release.
   outputs stay as recorded (`demo1/conclusions.json`, `demo1/predicates.py`, the demo 2 claims in `demo2b/output.txt`), with
   explanations and translations in `demo1/README.md` and `demo2/claims.json`.
 - README GIF of a timeline replay with a retraction cascade (`web/measure/readme-gif.mjs`, `web/measure/make-gif.py`).
+- `quipu serve` names active filters in the bottom bar ("Filtered: 3 of 10 shown · Reset", state chips, author, time range)
+  and shows a hint with a reset instead of an empty scene when the filters hide every node.
+- UI tests in Chromium (`web/e2e`, `npm run e2e`, own CI job): timeline play/scrub/pause/step/live, filters and reset, a log
+  entry arriving during playback, 2D/3D switches while playing, no console errors.
 - `THIRD-PARTY-NOTICES.md` for the JavaScript packages bundled into the web UI; `rust-version = "1.89"` in Cargo.toml.
 
 ### Fixed
 - `audit` now also re-checks failed file evidence whose files changed since the failure (a repair went unnoticed before).
 - In the 3D view the sidebar was pushed off-screen after a selection.
+- `quipu serve`: a narrowed time range ("Recorded in") stayed active, unseen, through the timeline and back to live and hid
+  every node recorded after it; "Live" now resets it.
+- `quipu serve`: the author filter switched to another author when a new author appeared (it kept a position in the sorted list,
+  not the name).
+- `quipu serve`: the 3D camera and node size were fitted to the graph as it was at page load. A live ledger that grew from empty or
+  from a few nodes ended up outside the picture, and the overview (Home) did not bring it back. They are now fitted again each time
+  the node count doubles (the camera only flies if the user has not moved it since), and the overview fits the current graph.
+- `web/dist` no longer depends on the previous build: Tailwind also scanned `dist/` and the test scripts for class names.
 
 ## [0.1.0] – 2026-10-24
 

@@ -1,4 +1,5 @@
-@import "tailwindcss";
+/* Tailwind scans only src/ (not dist/, e2e/ or measure/), so a build does not depend on the previous one */
+@import "tailwindcss" source(".");
 
 /* One palette for 3D, 2D, legend and sidebar. States: green, amber, grey, red (muted, not garish). */
 :root {

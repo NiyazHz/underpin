@@ -44,3 +44,27 @@ jobs:
         run: |
           git status --porcelain web/dist
           test -z "$(git status --porcelain web/dist)"
+
+  e2e:
+    # UI tests in Chromium against `quipu serve` with a small ledger (web/e2e).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust (stable)
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - run: cargo build --release --locked
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.1
+      - name: Install Playwright Chromium (version from package-lock.json)
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+      - name: UI tests
+        working-directory: web
+        run: npm run e2e

@@ -1,5 +1,5 @@
 // Bottom bar: in live mode a filter by time range, in playback mode the timeline controls.
-import { Pause, Play, Radio, SkipBack, SkipForward } from "lucide-react";
+import { Funnel, Pause, Play, Radio, SkipBack, SkipForward } from "lucide-react";
 import type { Graph, Timeline as TL } from "./api";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -20,6 +20,8 @@ interface Props {
   setPlayback: (f: (a: Playback) => Playback) => void;
   stop: () => void;
   loading: boolean;
+  /** Set while a filter (state chips, author, time range) hides nodes */
+  filter: { shown: number; of: number; reset: () => void } | null;
 }
 
 const KINDS: Record<string, string> = {
@@ -46,7 +48,23 @@ function timeAt(graph: Graph, line: number) {
   return "end";
 }
 
-export default function Timeline({ graph, playback, range, setRange, start, setPlayback, stop, loading }: Props) {
+/** "Filtered: 3 of 17 shown · Reset", clearly visible whenever a filter is active. */
+function Filtered({ filter }: { filter: NonNullable<Props["filter"]> }) {
+  return (
+    <span
+      className="flex items-center gap-1.5 rounded-full border border-[var(--s-amber)] bg-[color-mix(in_srgb,var(--s-amber)_14%,transparent)] py-0.5 pr-1 pl-2.5 font-medium"
+      data-testid="filtered"
+    >
+      <Funnel className="size-3.5" />
+      Filtered: {filter.shown} of {filter.of} shown ·
+      <button className="rounded-full px-1.5 py-0.5 underline underline-offset-2 hover:bg-accent" onClick={filter.reset}>
+        Reset
+      </button>
+    </span>
+  );
+}
+
+export default function Timeline({ graph, playback, range, setRange, start, setPlayback, stop, loading, filter }: Props) {
   const max = Math.max(graph.snapshot.lines - 1, 0);
   if (!playback)
     return (
@@ -59,6 +77,7 @@ export default function Timeline({ graph, playback, range, setRange, start, setP
         <span className="text-muted tabular-nums">
           {range[0] === 0 && range[1] >= max ? "whole log" : `${timeAt(graph, range[0])} to ${timeAt(graph, range[1])}`}
         </span>
+        {filter && <Filtered filter={filter} />}
       </div>
     );
 
@@ -95,9 +114,10 @@ export default function Timeline({ graph, playback, range, setRange, start, setP
       <span className="min-w-56 text-muted tabular-nums">
         Step {playback.step + 1}/{s.length} · {cur.time} · {cur.author} · {summary(cur.kinds)}
       </span>
-      <Button size="sm" variant="outline" onClick={stop} title="Back to the current state">
+      <Button size="sm" variant="outline" onClick={stop} title="Back to the current state (resets the time range)">
         <Radio /> Live
       </Button>
+      {filter && <Filtered filter={filter} />}
       <span className="basis-full text-muted">{playback.tl.note}</span>
     </div>
   );

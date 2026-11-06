@@ -1,7 +1,6 @@
 # Phase 1c – Preregistration (2026-10-23)
 
-> Translated from German for v0.2.0; content unchanged. File references are the current English names
-> (`experiments/phase1b-swebench/exploratory_quality.md` was `explorativ_guete.md`). The German original is in the git history.
+> Written under the old name quipu and translated from German; see [names, paths and translations](../README.md#names-paths-and-translations).
 
 Question: does the **independence** of the last evidence before the submission predict whether the submission is right –
 beyond the model's strength (solve rate) and the difficulty of the task?

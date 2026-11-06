@@ -1,10 +1,9 @@
 # Phase 1c – Results: independence of the evidence
 
+> Written under the old name quipu and translated from German; see [names, paths and translations](../README.md#names-paths-and-translations).
+
 As of 2026-10-23. Preregistration: `PREREGISTRATION.md` (committed before the analysis). Tables: `results_tables.md`.
 Data: 4,951 submissions, 10 models, SWE-bench Verified, mini-SWE-agent v2.0.0.
-
-> Translated from German for v0.2.0; numbers unchanged. `results_tables.md` was re-generated from the raw data with the
-> translated script and is number-for-number identical to the original.
 
 ## In short
 

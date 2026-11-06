@@ -1,8 +1,8 @@
-This project was called quipu until 2026-11-06; commands here use the old name.
-
 # Spike: Claude Code hooks for command observations (M0)
 
-As of 2026-10-23, Claude Code 2.1.309. Translated from German for v0.2.0; names of quipu tools and fields are the current ones.
+> Written under the old name quipu and translated from German; see [names, paths and translations](../../experiments/README.md#names-paths-and-translations).
+
+As of 2026-10-23, Claude Code 2.1.309.
 
 ## Questions
 

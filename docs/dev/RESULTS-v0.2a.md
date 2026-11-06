@@ -1,12 +1,9 @@
-This project was called quipu until 2026-11-06; commands here use the old name.
-
 # quipu v0.2a – Results: `quipu serve`
+
+> Written under the old name quipu and translated from German; see [names, paths and translations](../../experiments/README.md#names-paths-and-translations).
 
 As of 2026-10-25. Spec: `docs/dev/SPEC-v0.2a.md`. Measured on the development server (Intel Pentium Silver J5040, 4 cores,
 Debian 12, no GPU access for the user).
-
-> Translated from German for v0.2.0; numbers unchanged. Script names are the current ones
-> (`examples/synth_ledger.rs`, `examples/layout_bench.rs`, `web/measure/views.mjs`).
 
 ## Pilot: 10,000 nodes
 

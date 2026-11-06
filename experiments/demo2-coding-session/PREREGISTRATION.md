@@ -1,15 +1,9 @@
-This project was called quipu until 2026-11-06; commands here use the old name.
-
 # Demo 2 – Specification (preregistered)
+
+> Written under the old name quipu and translated from German; see [names, paths and translations](../README.md#names-paths-and-translations).
 
 As of 2026-10-24. Makes `docs/dev/SPEC-v0.1.md` §5 "Demo 2" concrete. This file, `projekt/`, `prompt.md`, `run.sh`,
 `apply_change.py` and `evaluate.py` are committed before the agent session; `truth.json` after the session and before the changes.
-
-> Translated from German for v0.2.0. Script names are the current English ones (`run.sh` was `lauf.sh`, `apply_change.py` was
-> `aendern.py`, `evaluate.py` was `auswerten.py`, `truth.json` was `wahrheit.json`). The German original of this file is in the
-> git history. The recorded session used the German example project and prompt as preregistered (commit `a8c002e`); this text
-> names them as they were. They are now translated: `projekt/` → `project/`, package `kasse` → `checkout`, `preise.py` →
-> `prices.py`, `gutschein.py` → `voucher.py`, `warenkorb.py` → `cart.py`, `MAX_RABATT` → `MAX_DISCOUNT`, tests likewise.
 
 ## Question
 

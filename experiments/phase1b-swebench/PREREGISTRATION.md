@@ -3,14 +3,11 @@ tags: [quipu, phase-1b, preregistration]
 date: 2026-10-23
 ---
 
-This project was called quipu until 2026-11-06; commands here use the old name.
-
 # Phase 1b – Preregistration (fixed before the analysis)
 
-Written **before** any data was analyzed. Beforehand I only looked at two trajectories to check the format: `astropy__astropy-12907` by Gemini 2.5 Pro (v1 format) and by Claude Opus 4.6 (v2 format). A copy is in the repo as `experiments/phase1b-swebench/PREREGISTRATION.md`; the commit timestamp serves as evidence.
+> Written under the old name quipu and translated from German; see [names, paths and translations](../README.md#names-paths-and-translations).
 
-> Translated from German for v0.2.0; content unchanged. The evidence status labels were *frisch/veraltet/widersprochen/unbelegt*
-> in the original and are *fresh/stale/contradicted/unsupported* here and in the scripts. The German original is in the git history.
+Written **before** any data was analyzed. Beforehand I only looked at two trajectories to check the format: `astropy__astropy-12907` by Gemini 2.5 Pro (v1 format) and by Claude Opus 4.6 (v2 format). A copy is in the repo as `experiments/phase1b-swebench/PREREGISTRATION.md`; the commit timestamp serves as evidence.
 
 ## Question
 How often do coding agents claim success during a run ("fixed", "tests pass") although the independent check shows the opposite? And would a ledger that requires fresh evidence for every claim have flagged the false claims?

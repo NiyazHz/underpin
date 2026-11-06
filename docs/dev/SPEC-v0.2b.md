@@ -1,13 +1,9 @@
-This project was called quipu until 2026-11-06; commands here use the old name.
-
 # quipu v0.2b – Specification: quipu speaks up by itself
+
+> Written under the old name quipu and translated from German; see [names, paths and translations](../../experiments/README.md#names-paths-and-translations).
 
 As of 2026-10-25. Commissioned by the author. Deviations during the build are documented at the end under
 "Deviations" and in the commit.
-
-> Translated from German for v0.2.0. Command, flag and field names are given in their current English form
-> (e.g. `--allowed-only` instead of `--nur-erlaubt`, `.quipu/allow` instead of `.quipu/erlaubt`); the content is unchanged.
-> The German original is in the git history.
 
 ## Goal
 

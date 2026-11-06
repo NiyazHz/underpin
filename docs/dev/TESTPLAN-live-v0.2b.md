@@ -1,14 +1,11 @@
-This project was called quipu until 2026-11-06; commands here use the old name.
-
 # Test plan: SessionStart and Stop hook live with Claude Code (v0.2b)
+
+> Written under the old name quipu and translated from German; see [names, paths and translations](../../experiments/README.md#names-paths-and-translations).
 
 As of 2026-10-25. **Not run.** The test uses tokens. The isolated login in `~/.quipu-spike-claude` has been deleted.
 The author decides:
 - (a) re-login the isolated configuration and the run is started on the development machine, or
 - (b) run the test on the notebook.
-
-> Translated from German for v0.2.0. Since the test has not been run yet, the prompt in `experiments/demo2b-scripted/live.sh` was translated
-> to English as well; the success criteria are unchanged.
 
 ## What is open
 

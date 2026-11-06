@@ -1,14 +1,10 @@
-This project was called quipu until 2026-11-06; commands here use the old name.
-
 # Demo 1 – Replay specification (preregistered)
+
+> Written under the old name quipu and translated from German; see [names, paths and translations](../README.md#names-paths-and-translations).
 
 As of 2026-10-23. Makes `docs/dev/SPEC-v0.1.md` §5 concrete. This file, `config.json`, `repos.json`, all scripts
 in `experiments/demo1-research-aging/`, `conclusions.json` (agent A) and `predicates.py` (agent B) are committed **before** conclusions are recorded
 and inventories are computed. Raw data (API responses) stays local in `data/demo1/`.
-
-> Translated from German for v0.2.0. Script and file names are the current English ones (e.g. `facts.py` was `fakten.py`,
-> `conclusions.json` was `folgerungen.json`). The recorded agent inputs and outputs (`prompt_a.md`, `prompt_b.md`,
-> `conclusions.json`, `predicates.py`, `*.raw.json`) are kept verbatim in German. The German original of this file is in the git history.
 
 ## Settings
 

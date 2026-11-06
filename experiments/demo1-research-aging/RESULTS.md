@@ -1,14 +1,11 @@
-This project was called quipu until 2026-11-06; commands here use the old name.
-
 # Demo 1 replay: results
+
+> Written under the old name quipu and translated from German; see [names, paths and translations](../README.md#names-paths-and-translations).
 
 As of 2026-10-24. Preregistered in `docs/dev/SPEC-v0.1.md` §5 and `experiments/demo1-research-aging/PREREGISTRATION.md`. Tables: `replay_results.md`.
 80 repos, 381 base facts, 120 conclusions (agent A: Sonnet 5.5), truth via predicates (agent B: Opus 5.5).
 All 120 conclusions are true at t0 according to their predicate. **Scored: 82.** 38 read a fact that cannot be reconstructed in the replay
 (stars, archived, 5 licenses, 2 releases) and are not scored.
-
-> Translated from German for v0.2.0; numbers unchanged. The tables were regenerated with the v0.2.0 binary and are identical
-> (see the note at the end of `PREREGISTRATION.md`).
 
 ## Scoring at the main timepoint (t0 + 56 days = 2026-09-25): **partial success**
 

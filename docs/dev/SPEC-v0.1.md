@@ -1,14 +1,9 @@
-This project was called quipu until 2026-11-06; commands here use the old name.
-
 # quipu v0.1 – Specification (preregistered)
+
+> Written under the old name quipu and translated from German; see [names, paths and translations](../../experiments/README.md#names-paths-and-translations).
 
 As of 2026-10-23. Approved by the author, revised after an independent review. The list of changes against the draft
 is at the end. Deviations during the build are documented in the commit and in the results.
-
-> Translated from German for v0.2.0. Command, flag and field names are given in their current English form
-> (e.g. `--on` instead of `--auf`, `stale` instead of `fällig`); the content and all numbers are unchanged.
-> Preregistered; the content is unchanged by the translation. The German original is `docs/VORGABEN-v0.1.md` at commit
-> `f3f78c7`.
 
 ## 1 Motivation
 

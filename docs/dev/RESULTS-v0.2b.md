@@ -1,10 +1,8 @@
-This project was called quipu until 2026-11-06; commands here use the old name.
-
 # quipu v0.2b – Results: quipu speaks up by itself
 
-As of 2026-10-25. Spec and deviations: `docs/dev/SPEC-v0.2b.md`. Demo: `experiments/demo2b-scripted/RESULTS.md`.
+> Written under the old name quipu and translated from German; see [names, paths and translations](../../experiments/README.md#names-paths-and-translations).
 
-> Translated from German for v0.2.0. Flags are given in their current English form; the test file names are the current ones.
+As of 2026-10-25. Spec and deviations: `docs/dev/SPEC-v0.2b.md`. Demo: `experiments/demo2b-scripted/RESULTS.md`.
 
 ## What works now
 

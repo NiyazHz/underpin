@@ -1,14 +1,9 @@
-This project was called quipu until 2026-11-06; commands here use the old name.
-
 # Demo 2: results (case study, one session)
+
+> Written under the old name quipu and translated from German; see [names, paths and translations](../README.md#names-paths-and-translations).
 
 As of 2026-10-24. Specification: `PREREGISTRATION.md`, tables: `results_tables.md`. Session: Claude Code 2.1.310, Sonnet 5.5, 36 turns,
 0.14 USD (21k cache-write, 111k cache-read, 3.9k output tokens).
-
-> Translated from German for v0.2.0; numbers unchanged. The session ledger was converted to the v0.2.0 format and the evaluation
-> re-run; the tables are identical. The agent worked on the German original of the example project (package `kasse`, commit
-> `a8c002e`; now translated to `project/`, package `checkout`) and wrote its claims in German. The originals and translations are
-> in `claims.json`; `results_tables.md` shows the translations, and quotes below give English glosses in brackets.
 
 The agent recorded 10 claims, 8 with command evidence (2 negative) and 2 derivations. All 10 were green.
 All 8 pieces of command evidence name files, including the indirect dependency (the cart tests depend on `preise.py`).

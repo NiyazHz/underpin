@@ -1,12 +1,9 @@
-This project was called quipu until 2026-11-06; commands here use the old name.
-
 # quipu v0.2c – Visualization reworked (round 1)
+
+> Written under the old name quipu and translated from German; see [names, paths and translations](../../experiments/README.md#names-paths-and-translations).
 
 As of 2026-10-26. Commissioned by the author: no permanent rotation, a calm camera, more modern and nicer in 3D and 2D,
 keep the performance with 10,000 nodes, CSP as before. The screenshots of rounds 1 and 2 (demo 1, 1,002 nodes, German UI of the time) were removed for v0.2.0; they are in the git history.
-
-> Translated from German for v0.2.0; numbers unchanged. Script names and URL parameters are the current ones
-> (`web/measure/motion.mjs`, `?style=matte|satin|flat`).
 
 ## What changed
 

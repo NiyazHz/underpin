@@ -10,8 +10,8 @@ First public release.
 ### Changed (breaking)
 - **Renamed from quipu to underpin** (2026-11-06): crate and binary `underpin`, ledger folder `.underpin/`, environment variables
   `UNDERPIN_*`, MCP server `underpin`, hook command `underpin hook`. There is no compatibility layer for the old name. Recorded
-  data and preregistered documents from before keep it (each says so in its first line); the demo scripts call the new binary
-  and translate the old ledger folder `.quipu/` where recorded data has it.
+  data and preregistered documents from before keep it (explained in `experiments/README.md`, with a one-line pointer in each); the
+  demo scripts call the new binary and translate the old ledger folder `.quipu/` where recorded data has it.
 - **Everything is in English:** CLI commands and flags, messages, hook and MCP texts, the web UI, docs and code.
   - Flags: `--auf` → `--on`, `--dateien` → `--files`, `--verfall` → `--expiry`, `--pruefmittel` → `--checker`,
     `--grund` → `--reason`, `--regel` → `--rule`, `--zitat` → `--quote`, `--json-pfad` → `--json-path`, `--stufen` → `--buckets`,
@@ -66,6 +66,13 @@ First public release.
   old name. Variants in `docs/images/logo/` (light, dark, auto, mono, tile, a 16-px drawing, lockups); header of the web
   UI and README, SVG favicon with a 32-px PNG fallback, social preview `docs/images/social-preview.png`.
 - `THIRD-PARTY-NOTICES.md` for the JavaScript packages bundled into the web UI; `rust-version = "1.89"` in Cargo.toml.
+- Repository layout for the release: the studies and demos are in `experiments/` (`phase1b-swebench`, `phase1c-swebench`,
+  `demo1-research-aging`, `demo2-coding-session`, `demo2b-scripted`) with a one-page overview, `experiments/README.md`, that also
+  explains the old name, the moved paths and the translations once; specifications, v0.2 results, the hook spike and the live test
+  plan are in `docs/dev/`.
+- A shorter README (the problem, quickstart, results in three bullets, limitations); the reference material moved to
+  `docs/how-it-works.md` (model, Claude Code, web UI, FAQ, roadmap) and `docs/reference.md` (commands, evidence, expiry, exit
+  codes, files, environment variables). The security model is in `SECURITY.md`.
 
 ### Fixed
 - `audit` now also re-checks failed file evidence whose files changed since the failure (a repair went unnoticed before).
@@ -98,7 +105,7 @@ First public release.
   listed file that cannot be read counts as changed (and is rejected when recording).
 - `hooks install-git --block` fails closed: it also stops the commit when the audit could not run (exit 1) or underpin is not
   found, and says that `git commit --no-verify` skips the check. Before, exit 1 let the commit through. The exit codes of `audit`
-  (0 ran, 1 could not run, 3 a check failed with `--strict`) are documented in the hook and the README.
+  (0 ran, 1 could not run, 3 a check failed with `--strict`) are documented in the hook and in `docs/reference.md`.
 - An incomplete last line in `log.jsonl` (a crash during a write) made the whole ledger unreadable. It is now ignored with a
   warning, `fsck` reports it, and the next write moves it to `.underpin/log.incomplete` and starts on a clean line. A complete last
   line without its newline is kept and the newline added.

@@ -90,7 +90,8 @@ quipu init --claude --yes    # creates the ledger and merges both files
 ```
 
 Then:
-- **Session start:** the agent gets a short summary of refuted, stale and at-risk claims (at most 15 lines). If everything is green, nothing.
+- **Session start:** the agent gets a short summary of refuted, stale and at-risk claims (at most 15 lines), and you see one line
+  such as `quipu: 1 refuted, 2 at risk – run quipu status`. If everything is green, nothing.
   If commands were observed but no claim was recorded yet, one line says so.
 - **Agent guidance:** the MCP server sends short instructions that Claude Code puts into the agent's system prompt: what to record
   without being asked, to cite dated sources for time-bound values, that `attach` checks only the exit code (use `quipu run
@@ -99,7 +100,8 @@ Then:
 - **MCP:** the agent records claims (`claim`, `cite`, `derive`) and attaches observations as evidence (`observations`, `attach`).
 - **Warning:** if `claim --on` or `derive` builds on a premise that is not green, the reply starts with `WARNING`, the reason and the
   suggestion to re-check first. It is still recorded; with `--strict` (MCP: `strict`) it is rejected.
-- **Stop:** at the end of the session the `Stop` hook lists this session's claims that are not green.
+- **Stop:** after each of the agent's turns (not on `/exit`) the `Stop` hook lists the claims this session recorded that are not
+  green, again after every turn while they stay so. Nothing if the session recorded none or all of them are green.
 
 Existing entries are kept and a second run changes nothing. quipu only writes the project-local files and refuses to touch the
 global configuration (`~/.claude`, `$CLAUDE_CONFIG_DIR`). Templates for manual setup are in `docs/templates/`.
@@ -124,8 +126,9 @@ Every piece of evidence has an **expiry**: `ttl:14d`, `until:2026-12-31`, `files
 States follow fixed Datalog-style rules (risk propagates along chains of premises), evaluated by hand in one pass and checked
 against the `ascent` Datalog engine in a property test with 1,000 random ledgers.
 
-Storage is plain text and git-friendly: `.quipu/objects/<blake3>.json` (immutable, content-addressed, canonical JSON) and
+Storage is plain files you can commit and diff: `.quipu/objects/<blake3>.json` (immutable, content-addressed, canonical JSON) and
 `.quipu/log.jsonl` (append-only, each line carries the hash of the previous one, plus time, author and channel cli/mcp/hook).
+Because of that hash chain, two branches that both append to the log cannot be merged yet (see the roadmap).
 
 ## Why: green does not mean true
 
@@ -258,10 +261,12 @@ See also `SECURITY.md`.
 - A claim that asserts more than its evidence checks stays green. A re-run test is only as good as its run (in demo 2b a stale
   Python bytecode cache first made a break look green).
 - An agent records claims only if it decides to. In a first live test (2026-11-03) an agent without any hint recorded none;
-  with a hint it recorded eight. The MCP instructions added after that test are not yet checked live.
-- Checked live with Claude Code (2026-11-03): the PostToolUse hook and the MCP server. Not yet checked: the live SessionStart and
-  Stop hooks (only with reconstructed inputs), frame rates on a real GPU (only software rendering), the `graph --html` file in a
-  browser.
+  with a hint it recorded eight. With the MCP instructions added after that test, an agent recorded claims without any hint
+  (2026-11-05). That is one session, n = 1.
+- Checked live with Claude Code: the PostToolUse hook and the MCP server (2026-11-03); the MCP instructions (2026-11-05, one
+  session); the SessionStart summary reaches the agent (2026-11-06, one session; it named the refuted and at-risk claims when
+  asked). Not yet checked live: the one-line SessionStart notice for the human and the Stop hook's message (only with
+  reconstructed inputs), frame rates on a real GPU (only software rendering), the `graph --html` file in a browser.
 
 ## FAQ
 
@@ -292,6 +297,7 @@ is only used in tests as an oracle.
 ## Roadmap
 
 - **Replace / supersede:** record that a claim replaces an older one, instead of retracting and re-recording.
+- **Ledger merge across branches:** combine two logs that both grew since a common entry.
 - **Better measurements for derivations:** an executable check for derivations, and alarms only when a fact changes in a way that
   matters to the conclusion (both preregistered as v0.3).
 - **A live run of demo 1** after v0.3, preregistered again.

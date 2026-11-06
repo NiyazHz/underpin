@@ -160,6 +160,12 @@ fn stop_hook_reports_non_green_claims_of_the_session() {
         m.contains("unsupported from this session") && !m.contains("someone else"),
         "{m}"
     );
+    // once the session's claim is green, the Stop hook says nothing
+    j(
+        d.path(),
+        &["--author", "claude:session-", "run", "#1", "--", "true"],
+    );
+    assert_eq!(quipu(d.path(), &["hook"], &stop).1.trim(), "");
 }
 
 fn mcp(dir: &Path, messages: &[Value]) -> Vec<Value> {
@@ -327,6 +333,10 @@ fn session_start_hints_when_commands_but_no_claims() {
     assert!(
         t.contains("2 commands observed, no claims recorded yet"),
         "{t}"
+    );
+    assert!(
+        v.get("systemMessage").is_none(),
+        "a hint for the agent, nothing for the human"
     );
     j(d.path(), &["claim", "x"]);
     assert_eq!(

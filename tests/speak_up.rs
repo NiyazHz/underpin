@@ -131,6 +131,14 @@ fn session_start(u: &Env, d: &Path) -> String {
         .into()
 }
 
+/// The one line for the human (systemMessage) at session start, if any.
+fn session_notice(u: &Env, d: &Path) -> Option<String> {
+    let p = json!({ "session_id": "s-1234567890", "cwd": d, "hook_event_name": "SessionStart", "source": "startup" });
+    let (_, out, _) = u.raw(d, &["hook"], &p.to_string());
+    let v: Value = serde_json::from_str(out.trim()).ok()?;
+    v["systemMessage"].as_str().map(String::from)
+}
+
 /// Ledger with green (#1), red/refuted (#3), grey (#5), retracted (#6), stale (#7), at-risk (#9).
 fn mixed_ledger(u: &Env) -> PathBuf {
     let d = u.ledger("mixed");
@@ -178,6 +186,10 @@ fn session_start_shows_red_stale_at_risk() {
         "{t}"
     );
     assert!(!t.contains("grey without") && !t.contains("withdrawn") && !t.contains("always true"));
+    assert_eq!(
+        session_notice(&u, &d).as_deref(),
+        Some("quipu: 1 refuted, 1 stale, 1 at risk – run `quipu status`")
+    );
 }
 
 #[test]
@@ -198,6 +210,7 @@ fn session_start_limited_and_empty_when_green() {
         );
     }
     assert_eq!(session_start(&u, &d), "", "all grey/green: empty");
+    assert_eq!(session_notice(&u, &d), None);
     std::fs::write(d.join("a.txt"), "two").unwrap();
     let t = session_start(&u, &d);
     assert!(t.lines().count() <= 15, "{t}");
@@ -209,6 +222,11 @@ fn session_start_limited_and_empty_when_green() {
     assert!(
         t.contains("1 stale, 100 at-risk") && t.contains("… and 89 more"),
         "{t}"
+    );
+    assert_eq!(
+        session_notice(&u, &d).as_deref(),
+        Some("quipu: 1 stale, 100 at risk – run `quipu status`"),
+        "zero counts are left out"
     );
 
     let g = u.ledger("green");

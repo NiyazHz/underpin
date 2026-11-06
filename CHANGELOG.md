@@ -55,6 +55,9 @@ First public release.
   and shows a hint with a reset instead of an empty scene when the filters hide every node.
 - UI tests in Chromium (`web/e2e`, `npm run e2e`, own CI job): timeline play/scrub/pause/step/live, filters and reset, a log
   entry arriving during playback, 2D/3D switches while playing, no console errors.
+- SessionStart also shows the human one line (`systemMessage`), e.g. "quipu: 1 refuted, 2 at risk – run `quipu status`";
+  the summary for the agent (`additionalContext`) reached the agent in a live test, but Claude Code does not show it.
+- The Stop hook's message ends with "Reasons: quipu why #n"; README says when it appears (after each turn, not on `/exit`).
 - `THIRD-PARTY-NOTICES.md` for the JavaScript packages bundled into the web UI; `rust-version = "1.89"` in Cargo.toml.
 
 ### Fixed
@@ -67,6 +70,9 @@ First public release.
 - `quipu serve`: the 3D camera and node size were fitted to the graph as it was at page load. A live ledger that grew from empty or
   from a few nodes ended up outside the picture, and the overview (Home) did not bring it back. They are now fitted again each time
   the node count doubles (the camera only flies if the user has not moved it since), and the overview fits the current graph.
+- `audit` (and with it `watch` and the git hook), `run` and `cite` no longer hold the write lock while commands and fetches run,
+  so the agent's PostToolUse hook no longer waits for a long test run. They read and plan under the lock and append the results
+  under a short one; entries outside a replay ledger carry the time of writing, so the log stays in time order.
 - `web/dist` no longer depends on the previous build: Tailwind also scanned `dist/` and the test scripts for class names.
 
 ## [0.1.0] – 2026-10-24

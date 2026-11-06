@@ -37,8 +37,13 @@ pub fn hook(payload: &Value) -> Result<Option<Value>> {
     }
     if event == "SessionStart" {
         let b = Ledger::open(&root)?;
-        return Ok(session_start(&b, time::now_secs()).map(|t| {
-            json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": t } })
+        return Ok(session_start(&b, time::now_secs()).map(|s| {
+            let mut v = json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": s.context } });
+            // additionalContext reaches only the agent; the human sees systemMessage
+            if let Some(n) = s.notice {
+                v["systemMessage"] = json!(n);
+            }
+            v
         }));
     }
     if payload["tool_name"] != "Bash" || !matches!(event, "PostToolUse" | "PostToolUseFailure") {
@@ -123,9 +128,17 @@ pub fn hook(payload: &Value) -> Result<Option<Value>> {
 
 pub const SUMMARY_LINES: usize = 15;
 
+/// What the SessionStart hook reports.
+pub struct Start {
+    /// for the agent (additionalContext)
+    pub context: String,
+    /// one line for the human (systemMessage), only if there are refuted, stale or at-risk claims
+    pub notice: Option<String>,
+}
+
 /// Summary at session start: red (refuted), stale and at-risk claims, at most 15 lines.
 /// Retracted and grey claims are left out (retracting is a decision, not an alarm). `None` if there is nothing to report.
-pub fn session_start(b: &Ledger, now: i64) -> Option<String> {
+pub fn session_start(b: &Ledger, now: i64) -> Option<Start> {
     use crate::eval::Red;
     let z = states(b, now);
     let rank = |s: &crate::eval::State| match () {
@@ -142,10 +155,11 @@ pub fn session_start(b: &Ledger, now: i64) -> Option<String> {
     if list.is_empty() {
         // Commands were observed but nothing was recorded: one line, gone with the first claim
         let seen = b.observations.len();
-        return (z.is_empty() && seen > 0).then(|| {
-            format!(
+        return (z.is_empty() && seen > 0).then(|| Start {
+            context: format!(
                 "quipu: {seen} commands observed, no claims recorded yet. Record facts you build on with the quipu MCP tools (claim, cite, attach, derive)."
-            )
+            ),
+            notice: None,
         });
     }
     list.sort();
@@ -183,10 +197,19 @@ pub fn session_start(b: &Ledger, now: i64) -> Option<String> {
         t.push(format!("… and {} more (quipu status)", list.len() - show));
     }
     t.push("Reasons: quipu why #n · re-check: quipu audit".into());
-    Some(t.join("\n"))
+    let counts: Vec<String> = [(0, "refuted"), (1, "stale"), (2, "at risk")]
+        .iter()
+        .filter(|(r, _)| count(*r) > 0)
+        .map(|(r, name)| format!("{} {name}", count(*r)))
+        .collect();
+    Some(Start {
+        context: t.join("\n"),
+        notice: Some(format!("quipu: {} – run `quipu status`", counts.join(", "))),
+    })
 }
 
-/// Stop hook: claims of this session that are not green, as a notice (does not block).
+/// Stop hook (end of each agent turn; not on /exit): the claims this session recorded that are not green,
+/// as a notice for the human (does not block). Nothing if there are none.
 fn stop_report(root: &Path, session: Option<&str>) -> Result<Option<Value>> {
     if session.is_none() {
         return Ok(None);
@@ -215,7 +238,7 @@ fn stop_report(root: &Path, session: Option<&str>) -> Result<Option<Value>> {
     let list: Vec<String> = open.iter().map(|h| claim_line(&b, h, &z[*h])).collect();
     Ok(Some(json!({
         "systemMessage": format!(
-            "quipu: {} claim(s) from this session not green:\n{}",
+            "quipu: {} claim(s) recorded in this session are not green:\n{}\nReasons: quipu why #n",
             list.len(),
             list.join("\n")
         )

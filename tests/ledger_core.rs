@@ -177,6 +177,37 @@ fn cite_quote_and_json_extractor() {
     assert_eq!(code, 1);
 }
 
+/// Matchers that hold for any content are rejected: an empty quote, empty output text, a regex that matches
+/// the empty string. Nothing is recorded, nothing is fetched or run.
+#[test]
+fn matchers_that_match_anything_are_rejected() {
+    let b = Ledger::new();
+    let url = server(vec!["any page at all"; 3]);
+    let a = b.claim("A", &[]);
+    let before = b.log_lines();
+    for q in ["", " ", " \n\t "] {
+        let (code, _, err) = b.raw(&["cite", &a, &url, "--quote", q]);
+        assert_eq!(code, 1, "{q:?}: {err}");
+        assert!(err.contains("empty"), "{q:?}: {err}");
+    }
+    for (flag, v) in [
+        ("--output-contains", " "),
+        ("--output-contains", ""),
+        ("--output-regex", ""),
+        ("--output-regex", ".*"),
+        ("--output-regex", "^"),
+        ("--output-regex", "x?"),
+    ] {
+        let (code, _, err) = b.raw(&["run", &a, flag, v, "--", "true"]);
+        assert_eq!(code, 1, "{flag} {v:?}: {err}");
+    }
+    assert_eq!(b.log_lines(), before, "nothing recorded");
+    assert_eq!(b.color(&a), "grey");
+    // what still works
+    b.j(&["run", &a, "--output-regex", "^ok$", "--", "echo", "ok"]);
+    assert_eq!(b.color(&a), "green");
+}
+
 #[test]
 fn derive_needs_premises() {
     let b = Ledger::new();

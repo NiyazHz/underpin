@@ -39,26 +39,49 @@ fn regex(pattern: &str) -> Result<regex_automata::meta::Regex> {
         .map_err(|e| Error(format!("--output-regex {pattern}: {e}")))
 }
 
-/// Validates the expectation up front (regex compiles), so no uncheckable evidence is recorded.
+/// A regex that matches the empty string (``, `.*`, `^`, `x?`) holds for any output.
+fn regex_for_check(pattern: &str) -> Result<regex_automata::meta::Regex> {
+    let r = regex(pattern)?;
+    if r.is_match("") {
+        return err(format!(
+            "--output-regex {pattern}: matches the empty string, so it holds for any output"
+        ));
+    }
+    Ok(r)
+}
+
+/// Validates the expectation up front (regex compiles, does not hold for everything), so no uncheckable
+/// or vacuous evidence is recorded.
 pub fn validate_expectation(e: &OutputExpectation) -> Result<()> {
     match e {
-        OutputExpectation::Regex { pattern } => regex(pattern).map(|_| ()),
+        OutputExpectation::Regex { pattern } => regex_for_check(pattern).map(|_| ()),
         OutputExpectation::Contains { text } if text.trim().is_empty() => {
-            err("--output-contains: empty text")
+            err("--output-contains: empty text holds for any output")
         }
         _ => Ok(()),
     }
 }
 
-/// `text`: output as text (for contains/regex), `hash`: output hash (for same).
+/// The same for an extractor: an empty quote is contained in every page.
+pub fn validate_extractor(x: &Extractor) -> Result<()> {
+    match x {
+        Extractor::Quote { text } if text.trim().is_empty() => {
+            err("--quote: empty text is contained in every page")
+        }
+        _ => Ok(()),
+    }
+}
+
+/// `text`: output as text (for contains/regex), `hash`: output hash (for same). Vacuous expectations
+/// (recorded before they were rejected) do not hold.
 pub fn output_matches(e: &OutputExpectation, text: Option<&str>, hash: &str) -> bool {
     match e {
         OutputExpectation::Same { hash: h } => h == hash,
         OutputExpectation::Contains { text: t } => {
-            text.is_some_and(|x| squash(x).contains(&squash(t)))
+            !t.trim().is_empty() && text.is_some_and(|x| squash(x).contains(&squash(t)))
         }
         OutputExpectation::Regex { pattern } => {
-            text.is_some_and(|x| regex(pattern).is_ok_and(|r| r.is_match(x)))
+            text.is_some_and(|x| regex_for_check(pattern).is_ok_and(|r| r.is_match(x)))
         }
     }
 }
@@ -478,7 +501,7 @@ pub fn extract(x: &Extractor, content: &[u8]) -> Result<Option<String>> {
     match x {
         Extractor::Quote { text: quote } => {
             let q = squash(quote);
-            Ok(squash(&text).contains(&q).then_some(q))
+            Ok((!q.is_empty() && squash(&text).contains(&q)).then_some(q))
         }
         Extractor::Json {
             path,

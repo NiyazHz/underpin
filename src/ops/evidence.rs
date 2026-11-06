@@ -128,6 +128,7 @@ pub fn cite(
     if expiry == "files" {
         return err("expiry `files` only applies to command evidence");
     }
+    check::validate_extractor(&x)?;
     // Fetched without the lock, as in run
     let a = claim_ref(&store::read(&ctx.root)?, claim)?;
     let content = ctx.fetch.get(&url, check::reach(ctx.channel))?;

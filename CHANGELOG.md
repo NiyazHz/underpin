@@ -62,6 +62,9 @@ First public release.
 - SessionStart also shows the human one line (`systemMessage`), e.g. "underpin: 1 refuted, 2 at risk – run `underpin status`";
   the summary for the agent (`additionalContext`) reached the agent in a live test, but Claude Code does not show it.
 - The Stop hook's message ends with "Reasons: underpin why #n"; README says when it appears (after each turn, not on `/exit`).
+- New logo: a claim (green circle) resting on its evidence (a flat, split rhombus), replacing the knotted cords of the
+  old name. Variants in `docs/images/logo/` (light, dark, auto, mono, tile, a 16-px drawing, lockups); header of the web
+  UI and README, SVG favicon with a 32-px PNG fallback, social preview `docs/images/social-preview.png`.
 - `THIRD-PARTY-NOTICES.md` for the JavaScript packages bundled into the web UI; `rust-version = "1.89"` in Cargo.toml.
 
 ### Fixed

@@ -1,4 +1,10 @@
-# underpin
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo/mark-dark.svg">
+    <img src="docs/images/logo/mark-light.svg" alt="" width="36" height="36">
+  </picture>
+  underpin
+</h1>
 
 [![CI](https://github.com/NiyazHz/underpin/actions/workflows/ci.yml/badge.svg)](https://github.com/NiyazHz/underpin/actions/workflows/ci.yml)
 **Status: experimental, v0.2.** Data format and CLI may still change.
@@ -292,8 +298,9 @@ the CLI. The flip side: protocol changes have to be followed by hand.
 
 **Why the name?**
 A claim is only as good as what underpins it. Until 2026-11-06 the project was called quipu, after the knotted cords the Inca kept
-records with; the idea was bookkeeping for claims, in the spirit of double-entry bookkeeping. The logo with three knotted cords is
-from that time. Recorded data and preregistered documents from before the rename keep the old name.
+records with; the idea was bookkeeping for claims, in the spirit of double-entry bookkeeping. The first logo, three knotted cords,
+was from that time; the current one shows a claim (the green circle) resting on its evidence (the split rhombus). Recorded data and
+preregistered documents from before the rename keep the old name.
 
 **Why Datalog?**
 The rules are recursive with stratified negation. The production code evaluates them by hand in one pass; the Datalog engine `ascent`

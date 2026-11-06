@@ -1,5 +1,5 @@
 // UI of `underpin serve`: header (counters/filters, search, grouping, view), scene, sidebar, timeline.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Box, Network, Rotate3d, Scan } from "lucide-react";
 import { api, COLORS, COLOR_NAMES, type Graph, type Grouping } from "./api";
 import Scene3D, { type Pulse } from "./Scene3D";
@@ -399,15 +399,19 @@ function FilteredOut({ reset }: { reset: () => void }) {
   );
 }
 
-/** Logo: three knotted cords (from the former name quipu; a new logo follows). */
+/** Logo: a claim (green circle) resting on its evidence (a flat rhombus, split in the middle), apart by negative space.
+ * The 16-px drawing of docs/images/logo/mark16-*.svg (wider gaps), which stays crisp at 20 px. */
 function Logo() {
+  const mask = useId();
   return (
-    <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
-      <path d="M2 4 H18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M5 4 V15 M10 4 V17 M15 4 V13" stroke="var(--muted)" strokeWidth="1.2" strokeLinecap="round" />
-      <circle cx="5" cy="9" r="1.8" fill="var(--s-green)" />
-      <circle cx="10" cy="12" r="1.8" fill="var(--s-amber)" />
-      <circle cx="15" cy="8" r="1.8" fill="var(--s-red)" />
+    <svg viewBox="0 0 32 32" className="size-5" aria-hidden="true">
+      <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+        <rect width="32" height="32" fill="#fff" />
+        <circle cx="16" cy="11.5" r="7.9" />
+        <rect x="14.4" y="11.5" width="3.2" height="20.5" />
+      </mask>
+      <path d="M16 8 1.5 18 16 28 30.5 18Z" mask={`url(#${mask})`} fill="var(--foreground)" />
+      <circle cx="16" cy="11.5" r="5.3" fill="var(--s-green)" />
     </svg>
   );
 }

@@ -335,3 +335,70 @@ fn session_start_hints_when_commands_but_no_claims() {
         "gone with the first claim"
     );
 }
+
+#[test]
+fn hook_does_not_wait_for_a_slow_audit() {
+    let d = ledger();
+    // fast when recorded, slow (3 s) once the file `slow` exists
+    std::fs::write(
+        d.path().join("check.sh"),
+        "if [ -f slow ]; then touch started; sleep 3; fi\n",
+    )
+    .unwrap();
+    j(d.path(), &["claim", "The check passes"]);
+    j(d.path(), &["run", "#1", "--", "sh", "check.sh"]);
+    std::fs::write(d.path().join("slow"), "").unwrap();
+    let audit = Command::new(env!("CARGO_BIN_EXE_quipu"))
+        .args(["audit", "--all", "--yes"])
+        .current_dir(d.path())
+        .env("QUIPU_AUTHOR", "test")
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let t = std::time::Instant::now();
+    while !d.path().join("started").exists() {
+        assert!(
+            t.elapsed().as_secs() < 10,
+            "the audit did not start the check"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let t = std::time::Instant::now();
+    let input = hook_input(
+        d.path(),
+        "PostToolUse",
+        "cargo build",
+        json!({ "tool_response": { "stdout": "", "stderr": "", "interrupted": false, "isImage": false } }),
+    );
+    assert_eq!(quipu(d.path(), &["hook"], &input).0, 0);
+    let waited = t.elapsed();
+    assert!(
+        waited.as_millis() < 1500,
+        "the hook waited {waited:?} for the audit"
+    );
+    let o = audit.wait_with_output().unwrap();
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(o.status.success(), "{out}");
+    assert!(out.contains("1 checked, 0 failed"), "{out}");
+    // the check comes after the observation that was appended while it ran; the log stays consistent
+    let log = j(d.path(), &["log"]);
+    let kinds: Vec<&str> = log
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|z| z["event"]["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        ["record", "record", "check", "observation", "check"],
+        "{log}"
+    );
+    let times: Vec<&str> = log
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|z| z["time"].as_str().unwrap())
+        .collect();
+    assert!(times.is_sorted(), "times in log order: {times:?}");
+    assert_eq!(quipu(d.path(), &["fsck"], "").0, 0);
+}

@@ -1,6 +1,7 @@
 //! audit: re-checks due evidence; the allowlist for commands.
 
 use super::*;
+use crate::model::Extractor;
 
 /// `.quipu/allow`: one rule per line, tokens separated by whitespace. If a rule ends with `*`,
 /// a matching prefix of argv suffices. `#` starts a comment. Arguments containing whitespace cannot be allowed.
@@ -46,10 +47,82 @@ pub struct AuditArgs {
     pub strict: bool,
 }
 
+/// A piece of evidence that is due, as planned under the lock.
+struct Due {
+    hash: Hash,
+    nr: usize,
+    channel: Channel,
+    payload: Payload,
+    /// why it is due (`None` with `--all` for evidence that is not)
+    reason: Option<String>,
+}
+
 /// `confirm(command)`: asks per command (only for evidence recorded via the CLI); returns false without a terminal.
+///
+/// The lock is held only to read and plan, and again to append the results. Commands and fetches run without
+/// it, so the hooks of a working agent do not wait for a long test run. Entries appended in between are no
+/// problem: the log is append-only and each check names the evidence it checked.
 pub fn audit(ctx: &Ctx, a: AuditArgs, confirm: &mut dyn FnMut(&str) -> bool) -> Result<Reply> {
+    let plan = due(&store::read(&ctx.root)?, ctx.now, a.all);
+    let (mut ev, mut reports, mut lines) = (vec![], vec![], vec![]);
+    for d in plan {
+        let (result, check) = match &d.payload {
+            Payload::Source { .. } if a.dry_run => ("dry run: would fetch".to_string(), None),
+            Payload::Source { .. } if a.offline => ("not fetched (--offline)".to_string(), None),
+            Payload::Source {
+                url,
+                extractor,
+                expected,
+            } => check_source(ctx, &d.hash, url, extractor, expected),
+            Payload::Command { .. } => check_command(ctx, &a, &d, confirm)?,
+            Payload::Derivation { .. } => unreachable!(),
+        };
+        let checked = check.is_some();
+        lines.push(format!(
+            "evidence #{} {}: {result}{}",
+            d.nr,
+            &d.hash[..8],
+            d.reason
+                .as_ref()
+                .map(|g| format!("  ({g})"))
+                .unwrap_or_default()
+        ));
+        reports.push(json!({ "nr": d.nr, "hash": d.hash, "result": result, "checked": checked, "expiry": d.reason }));
+        ev.extend(check);
+    }
+    let n_checked = ev.len();
+    let n_failed = ev
+        .iter()
+        .filter(|e| matches!(e, Event::Check { ok: false, .. }))
+        .count();
+    // Lock again and reopen: the state changes are those of this audit's checks on the current log
     let (_l, mut b) = store::lock(&ctx.root)?;
     let before = states(&b, ctx.now);
+    if !ev.is_empty() {
+        ctx.append(&mut b, ev)?;
+    }
+    let after = states(&b, ctx.now);
+    let (t, j) = changes(&b, &before, &after);
+    Ok(Reply {
+        code: if a.strict && n_failed > 0 {
+            crate::watch::CODE_FAILED
+        } else {
+            0
+        },
+        text: format!(
+            "{} evidence considered, {n_checked} checked, {n_failed} failed.\n{}\nState changes ({}):\n{}",
+            lines.len(),
+            lines.join("\n"),
+            t.len(),
+            t.join("\n")
+        ),
+        json: json!({ "evidence": reports, "checked": n_checked, "failed": n_failed, "changed": j }),
+    })
+}
+
+/// The evidence to check, in log order: stale evidence (all active evidence with `all`), without
+/// derivations and without anything retracted or backing a retracted claim.
+fn due(b: &Ledger, now: i64, all: bool) -> Vec<Due> {
     let retracted: HashSet<&Hash> = b
         .entries
         .iter()
@@ -58,10 +131,10 @@ pub fn audit(ctx: &Ctx, a: AuditArgs, confirm: &mut dyn FnMut(&str) -> bool) -> 
             _ => None,
         })
         .collect();
-    let vf = Expiry::new(&b, ctx.now);
-    let last = eval::last_checks(&b);
+    let vf = Expiry::new(b, now);
+    let last = eval::last_checks(b);
     let mut seen = HashSet::new();
-    let mut candidates = vec![];
+    let mut plan = vec![];
     for z in &b.entries {
         let Event::Record { object, .. } = &z.event else {
             continue;
@@ -93,160 +166,134 @@ pub fn audit(ctx: &Ctx, a: AuditArgs, confirm: &mut dyn FnMut(&str) -> bool) -> 
                 }
                 _ => None,
             });
-        if a.all || reason.is_some() {
-            candidates.push((object.clone(), z.channel, reason));
+        if all || reason.is_some() {
+            plan.push(Due {
+                hash: object.clone(),
+                nr: b.number(object).unwrap_or(0),
+                channel: z.channel,
+                payload: payload.clone(),
+                reason,
+            });
         }
     }
-    drop(vf);
-    let (mut ev, mut reports, mut lines) = (vec![], vec![], vec![]);
-    for (h, channel, reason) in candidates {
-        let Object::Evidence { payload, .. } = b.objects[&h].clone() else {
-            unreachable!()
-        };
-        let nr = b.number(&h).unwrap_or(0);
-        let (result, check) = match payload {
-            Payload::Source { .. } if a.dry_run => ("dry run: would fetch".to_string(), None),
-            Payload::Source { .. } if a.offline => ("not fetched (--offline)".to_string(), None),
-            Payload::Source {
-                url,
-                extractor,
-                expected,
-            } => match ctx.fetch.get(&url) {
-                Err(Error(m)) => (format!("fetch failed, not counted: {m}"), None),
-                Ok(content) => {
-                    let value = check::extract(&extractor, &content).unwrap_or(None);
-                    let good = value.as_deref() == Some(expected.as_str());
-                    let t = if good {
-                        "ok".into()
-                    } else {
-                        format!(
-                            "FAIL: expected {expected}, found {}",
-                            value.as_deref().unwrap_or("nothing")
-                        )
-                    };
-                    (
-                        t,
-                        Some(Event::Check {
-                            evidence: h.clone(),
-                            ok: good,
-                            value,
-                            files: Default::default(),
-                            content: Some(hash_bytes(&content)),
-                        }),
-                    )
-                }
-            },
-            Payload::Command {
-                argv,
-                cwd,
-                expected_exit,
-                files,
-                output,
-            } => {
-                let command = argv.join(" ");
-                let listed = allowed(&ctx.root, &argv);
-                let may_ask = channel == Channel::Cli && !a.allowed_only;
-                if a.dry_run {
-                    let how = if listed {
-                        "allowlist"
-                    } else if may_ask {
-                        "after confirmation"
-                    } else {
-                        "only with allowlist (evidence from mcp/hook)"
-                    };
-                    (format!("dry run: would run ({how}): {command}"), None)
-                } else if !(listed || may_ask && (a.yes || confirm(&command))) {
-                    let why = if may_ask {
-                        "not confirmed"
-                    } else if a.allowed_only {
-                        "not in .quipu/allow (--allowed-only)"
-                    } else {
-                        "evidence from mcp/hook, not in .quipu/allow"
-                    };
-                    (format!("not run ({why}): {command}"), None)
-                } else {
-                    match check::command(&ctx.root, &cwd, &argv) {
-                        Err(Error(m)) => (
-                            format!("FAIL: could not start: {m}"),
-                            Some(Event::Check {
-                                evidence: h.clone(),
-                                ok: false,
-                                value: None,
-                                files: Default::default(),
-                                content: None,
-                            }),
-                        ),
-                        Ok(run) => {
-                            let exit_ok = expected_exit.matches(run.exit);
-                            let output_ok = output.as_ref().is_none_or(|e| {
-                                check::output_matches(e, Some(&run.text()), &run.output)
-                            });
-                            let good = exit_ok && output_ok;
-                            let value = run.exit.map(|c| c.to_string());
-                            let t = if good {
-                                "ok".into()
-                            } else if !exit_ok {
-                                format!("FAIL: exit {}", value.as_deref().unwrap_or("?"))
-                            } else {
-                                format!(
-                                    "FAIL: output does not match (expected: {})",
-                                    output.as_ref().map(|e| e.to_string()).unwrap_or_default()
-                                )
-                            };
-                            let hashes = check::file_hashes(&ctx.root, &files)?;
-                            (
-                                t,
-                                Some(Event::Check {
-                                    evidence: h.clone(),
-                                    ok: good,
-                                    value,
-                                    files: hashes,
-                                    content: Some(run.output),
-                                }),
-                            )
-                        }
-                    }
-                }
-            }
-            Payload::Derivation { .. } => unreachable!(),
-        };
-        let checked = check.is_some();
-        lines.push(format!(
-            "evidence #{nr} {}: {result}{}",
-            &h[..8],
-            reason
-                .as_ref()
-                .map(|g| format!("  ({g})"))
-                .unwrap_or_default()
-        ));
-        reports.push(
-            json!({ "nr": nr, "hash": h, "result": result, "checked": checked, "expiry": reason }),
-        );
-        ev.extend(check);
+    plan
+}
+
+/// Fetches the source; a failed fetch does not count as a check.
+fn check_source(
+    ctx: &Ctx,
+    h: &Hash,
+    url: &str,
+    extractor: &Extractor,
+    expected: &str,
+) -> (String, Option<Event>) {
+    match ctx.fetch.get(url) {
+        Err(Error(m)) => (format!("fetch failed, not counted: {m}"), None),
+        Ok(content) => {
+            let value = check::extract(extractor, &content).unwrap_or(None);
+            let good = value.as_deref() == Some(expected);
+            let t = if good {
+                "ok".into()
+            } else {
+                format!(
+                    "FAIL: expected {expected}, found {}",
+                    value.as_deref().unwrap_or("nothing")
+                )
+            };
+            (
+                t,
+                Some(Event::Check {
+                    evidence: h.clone(),
+                    ok: good,
+                    value,
+                    files: Default::default(),
+                    content: Some(hash_bytes(&content)),
+                }),
+            )
+        }
     }
-    let n_checked = ev.len();
-    let n_failed = ev
-        .iter()
-        .filter(|e| matches!(e, Event::Check { ok: false, .. }))
-        .count();
-    if !ev.is_empty() {
-        ctx.append(&mut b, ev)?;
-    }
-    let after = states(&b, ctx.now);
-    let (t, j) = changes(&b, &before, &after);
-    Ok(Reply {
-        code: if a.strict && n_failed > 0 {
-            crate::watch::CODE_FAILED
+}
+
+/// Runs the command if the allowlist or a confirmation permits it (never with `--dry-run`).
+fn check_command(
+    ctx: &Ctx,
+    a: &AuditArgs,
+    d: &Due,
+    confirm: &mut dyn FnMut(&str) -> bool,
+) -> Result<(String, Option<Event>)> {
+    let Payload::Command {
+        argv,
+        cwd,
+        expected_exit,
+        files,
+        output,
+    } = &d.payload
+    else {
+        unreachable!()
+    };
+    let command = argv.join(" ");
+    let listed = allowed(&ctx.root, argv);
+    let may_ask = d.channel == Channel::Cli && !a.allowed_only;
+    if a.dry_run {
+        let how = if listed {
+            "allowlist"
+        } else if may_ask {
+            "after confirmation"
         } else {
-            0
-        },
-        text: format!(
-            "{} evidence considered, {n_checked} checked, {n_failed} failed.\n{}\nState changes ({}):\n{}",
-            lines.len(),
-            lines.join("\n"),
-            t.len(),
-            t.join("\n")
-        ),
-        json: json!({ "evidence": reports, "checked": n_checked, "failed": n_failed, "changed": j }),
-    })
+            "only with allowlist (evidence from mcp/hook)"
+        };
+        return Ok((format!("dry run: would run ({how}): {command}"), None));
+    }
+    if !(listed || may_ask && (a.yes || confirm(&command))) {
+        let why = if may_ask {
+            "not confirmed"
+        } else if a.allowed_only {
+            "not in .quipu/allow (--allowed-only)"
+        } else {
+            "evidence from mcp/hook, not in .quipu/allow"
+        };
+        return Ok((format!("not run ({why}): {command}"), None));
+    }
+    let run = match check::command(&ctx.root, cwd, argv) {
+        Err(Error(m)) => {
+            return Ok((
+                format!("FAIL: could not start: {m}"),
+                Some(Event::Check {
+                    evidence: d.hash.clone(),
+                    ok: false,
+                    value: None,
+                    files: Default::default(),
+                    content: None,
+                }),
+            ));
+        }
+        Ok(run) => run,
+    };
+    let exit_ok = expected_exit.matches(run.exit);
+    let output_ok = output
+        .as_ref()
+        .is_none_or(|e| check::output_matches(e, Some(&run.text()), &run.output));
+    let good = exit_ok && output_ok;
+    let value = run.exit.map(|c| c.to_string());
+    let t = if good {
+        "ok".into()
+    } else if !exit_ok {
+        format!("FAIL: exit {}", value.as_deref().unwrap_or("?"))
+    } else {
+        format!(
+            "FAIL: output does not match (expected: {})",
+            output.as_ref().map(|e| e.to_string()).unwrap_or_default()
+        )
+    };
+    let hashes = check::file_hashes(&ctx.root, files)?;
+    Ok((
+        t,
+        Some(Event::Check {
+            evidence: d.hash.clone(),
+            ok: good,
+            value,
+            files: hashes,
+            content: Some(run.output),
+        }),
+    ))
 }

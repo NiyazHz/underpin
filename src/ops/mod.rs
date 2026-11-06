@@ -87,8 +87,13 @@ impl Ctx {
         })
     }
 
+    /// Time of a new entry: the set clock, otherwise the time of writing (an audit appends after its checks ran).
     fn time(&self) -> String {
-        time::format(self.now)
+        time::format(if self.time_set {
+            self.now
+        } else {
+            self.now.max(time::now_secs())
+        })
     }
 
     pub(crate) fn append(&self, b: &mut Ledger, ev: Vec<Event>) -> Result<()> {

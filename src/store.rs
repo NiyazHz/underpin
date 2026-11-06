@@ -112,6 +112,12 @@ pub fn lock(root: &Path) -> Result<(Lock, Ledger)> {
     Ok((Lock(f), Ledger::open(root)?))
 }
 
+/// Opens the ledger under the lock and releases it again: a consistent read for planning slow work
+/// (commands, fetches) that must not hold the lock. Whoever appends afterwards locks and reopens.
+pub fn read(root: &Path) -> Result<Ledger> {
+    Ok(lock(root)?.1)
+}
+
 impl Ledger {
     pub fn open(root: &Path) -> Result<Ledger> {
         let q = root.join(DIR);

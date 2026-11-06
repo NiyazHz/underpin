@@ -74,8 +74,8 @@ pub fn run(ctx: &Ctx, a: RunArgs) -> Result<(Reply, Vec<u8>)> {
     if expiry == "files" && a.files.is_empty() {
         return err("expiry `files` needs --files");
     }
-    let (_l, b) = store::lock(&ctx.root)?;
-    let claim = claim_ref(&b, &a.claim)?;
+    // The command runs without the lock (see audit); the claim exists for good once it is recorded
+    let claim = claim_ref(&store::read(&ctx.root)?, &a.claim)?;
     let run = check::command(&ctx.root, &a.cwd, &a.argv)?;
     let hashes = check::file_hashes_for_record(&ctx.root, &a.files)?;
     let ok = a.exit.matches(run.exit);
@@ -112,6 +112,7 @@ pub fn run(ctx: &Ctx, a: RunArgs) -> Result<(Reply, Vec<u8>)> {
         files: hashes,
         content: Some(run.output),
     };
+    let (_l, b) = store::lock(&ctx.root)?;
     Ok((record_evidence(ctx, b, evidence, Some(p))?, output))
 }
 
@@ -132,8 +133,8 @@ pub fn cite(
             "cite via MCP does not fetch local or link-local addresses: {url} (use the CLI)"
         ));
     }
-    let (_l, b) = store::lock(&ctx.root)?;
-    let a = claim_ref(&b, claim)?;
+    // Fetched without the lock, as in run
+    let a = claim_ref(&store::read(&ctx.root)?, claim)?;
     let content = ctx.fetch.get(&url)?;
     let Some(value) = check::extract(&x, &content)? else {
         return Ok(Reply {
@@ -160,5 +161,6 @@ pub fn cite(
         files: Default::default(),
         content,
     };
+    let (_l, b) = store::lock(&ctx.root)?;
     record_evidence(ctx, b, evidence, Some(p))
 }

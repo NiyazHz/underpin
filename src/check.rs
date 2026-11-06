@@ -255,9 +255,10 @@ pub enum Fetch {
 }
 
 impl Fetch {
-    pub fn get(&self, url: &str) -> Result<Vec<u8>> {
+    /// `reach` applies to the network; an archive is read as it is.
+    pub fn get(&self, url: &str, reach: Reach) -> Result<Vec<u8>> {
         match self {
-            Fetch::Net => fetch(url),
+            Fetch::Net => fetch(url, reach),
             Fetch::Archive { dir, now } => {
                 let index = std::fs::read_to_string(dir.join("index.jsonl"))
                     .map_err(|e| Error(format!("archive: {e}")))?;
@@ -295,11 +296,20 @@ impl Fetch {
     }
 }
 
+/// Which hosts a fetch may reach.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    /// any host: the human chose the URL (CLI)
+    Any,
+    /// no loopback, link-local or unspecified address: an agent chose the URL (MCP, and audits of what it recorded)
+    Public,
+}
+
 /// Whether the URL's host is a loopback, link-local or unspecified address, `localhost`, or an unusual numeric form
-/// (such as `127.1` or `2130706433`) that resolvers may map to one. Literal hosts only: a DNS name that resolves to a
-/// local address is not detected.
+/// (such as `127.1` or `2130706433`) that resolvers may map to one. Literal hosts only; `fetch` also checks
+/// every address a name resolves to.
 pub fn local_host(url: &str) -> bool {
-    use std::net::{IpAddr, Ipv4Addr};
+    use std::net::IpAddr;
     let rest = url.split_once("://").map_or(url, |(_, r)| r);
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
     let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
@@ -309,15 +319,8 @@ pub fn local_host(url: &str) -> bool {
     }
     .trim_end_matches('.')
     .to_ascii_lowercase();
-    let v4 = |a: Ipv4Addr| a.is_loopback() || a.is_link_local() || a.is_unspecified();
     match host.parse::<IpAddr>() {
-        Ok(IpAddr::V4(a)) => v4(a),
-        Ok(IpAddr::V6(a)) => {
-            a.is_loopback()
-                || a.is_unspecified()
-                || (a.segments()[0] & 0xffc0) == 0xfe80
-                || a.to_ipv4_mapped().is_some_and(v4)
-        }
+        Ok(ip) => local_ip(ip),
         Err(_) => {
             host == "localhost"
                 || host.ends_with(".localhost")
@@ -329,24 +332,138 @@ pub fn local_host(url: &str) -> bool {
     }
 }
 
-pub fn fetch(url: &str) -> Result<Vec<u8>> {
+/// Loopback, link-local or unspecified (also as an IPv4-mapped IPv6 address).
+pub fn local_ip(ip: std::net::IpAddr) -> bool {
+    use std::net::{IpAddr, Ipv4Addr};
+    let v4 = |a: Ipv4Addr| a.is_loopback() || a.is_link_local() || a.is_unspecified();
+    match ip {
+        IpAddr::V4(a) => v4(a),
+        IpAddr::V6(a) => {
+            a.is_loopback()
+                || a.is_unspecified()
+                || (a.segments()[0] & 0xffc0) == 0xfe80
+                || a.to_ipv4_mapped().is_some_and(v4)
+        }
+    }
+}
+
+/// Reach for a fetch on behalf of a channel: only the human (CLI) may fetch local addresses.
+pub fn reach(channel: crate::model::Channel) -> Reach {
+    match channel {
+        crate::model::Channel::Cli => Reach::Any,
+        _ => Reach::Public,
+    }
+}
+
+/// At most this many redirects are followed; each one is checked like the first URL.
+pub const MAX_REDIRECTS: usize = 5;
+
+/// Resolves names like ureq does, but with `Reach::Public` refuses names that resolve to a local address.
+/// The connection uses exactly the addresses checked here, so a second lookup cannot swap them.
+#[derive(Debug)]
+struct Resolver(Reach);
+
+impl ureq::unversioned::resolver::Resolver for Resolver {
+    fn resolve(
+        &self,
+        uri: &ureq::http::Uri,
+        config: &ureq::config::Config,
+        timeout: ureq::unversioned::transport::NextTimeout,
+    ) -> std::result::Result<ureq::unversioned::resolver::ResolvedSocketAddrs, ureq::Error> {
+        let addrs = ureq::unversioned::resolver::DefaultResolver::default()
+            .resolve(uri, config, timeout)?;
+        if self.0 == Reach::Public && addrs.iter().any(|a| local_ip(a.ip())) {
+            return Err(ureq::Error::Io(std::io::Error::other(format!(
+                "cite via MCP does not fetch local or link-local addresses: {} resolves to one (use the CLI)",
+                uri.host().unwrap_or("")
+            ))));
+        }
+        Ok(addrs)
+    }
+}
+
+/// Scheme and literal host of one hop.
+fn hop_allowed(url: &str, reach: Reach) -> Result<()> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return err(format!("only http/https allowed: {url}"));
     }
-    let agent: ureq::Agent = ureq::Agent::config_builder()
+    if reach == Reach::Public && local_host(url) {
+        return err(format!(
+            "cite via MCP does not fetch local or link-local addresses: {url} (use the CLI)"
+        ));
+    }
+    Ok(())
+}
+
+/// Fetches without automatic redirects: every hop is checked by `hop_allowed` and, for `Reach::Public`,
+/// every resolved address by the resolver.
+pub fn fetch(url: &str, reach: Reach) -> Result<Vec<u8>> {
+    let config = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(30)))
         .user_agent(concat!("underpin/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .into();
-    let mut r = agent
-        .get(url)
-        .call()
-        .map_err(|e| Error(format!("{url}: {e}")))?;
-    r.body_mut()
-        .with_config()
-        .limit(MAX_BYTES)
-        .read_to_vec()
-        .map_err(|e| Error(format!("{url}: {e}")))
+        .max_redirects(0)
+        .build();
+    let agent = ureq::Agent::with_parts(
+        config,
+        ureq::unversioned::transport::DefaultConnector::new(),
+        Resolver(reach),
+    );
+    fetch_hops(&agent, url, &|u| hop_allowed(u, reach))
+}
+
+fn fetch_hops(
+    agent: &ureq::Agent,
+    url: &str,
+    allowed: &dyn Fn(&str) -> Result<()>,
+) -> Result<Vec<u8>> {
+    let mut url = url.to_string();
+    for _ in 0..=MAX_REDIRECTS {
+        allowed(&url)?;
+        let mut r = agent
+            .get(&url)
+            .call()
+            .map_err(|e| Error(format!("{url}: {e}")))?;
+        if r.status().is_redirection() {
+            let to = r
+                .headers()
+                .get("location")
+                .and_then(|v| v.to_str().ok())
+                .ok_or_else(|| Error(format!("{url}: redirect without a Location header")))?;
+            url = join_url(&url, to);
+            continue;
+        }
+        return r
+            .body_mut()
+            .with_config()
+            .limit(MAX_BYTES)
+            .read_to_vec()
+            .map_err(|e| Error(format!("{url}: {e}")));
+    }
+    err(format!("{url}: more than {MAX_REDIRECTS} redirects"))
+}
+
+/// Resolves a Location header against the URL that sent it (absolute, `//host…`, `/path` or a relative path).
+fn join_url(base: &str, to: &str) -> String {
+    let absolute = to.split_once("://").is_some_and(|(s, _)| {
+        !s.is_empty()
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+    });
+    if absolute {
+        return to.to_string();
+    }
+    let (scheme, rest) = base.split_once("://").unwrap_or(("http", base));
+    if let Some(r) = to.strip_prefix("//") {
+        return format!("{scheme}://{r}");
+    }
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (authority, path) = rest.split_at(end);
+    if to.starts_with('/') {
+        return format!("{scheme}://{authority}{to}");
+    }
+    let path = path.split(['?', '#']).next().unwrap_or("");
+    let dir = path.rfind('/').map_or("/", |i| &path[..=i]);
+    format!("{scheme}://{authority}{dir}{to}")
 }
 
 /// Collapses whitespace.
@@ -499,6 +616,101 @@ mod tests {
             Some("Hello world")
         );
         assert_eq!(extract(&z, b"Hello earth").unwrap(), None);
+    }
+
+    /// Serves `responses` in order, one per connection; returns the base URL.
+    fn server(responses: Vec<String>) -> String {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for r in responses {
+                let (mut s, _) = l.accept().unwrap();
+                let _ = s.read(&mut [0u8; 4096]);
+                let _ = s.write_all(r.as_bytes());
+            }
+        });
+        url
+    }
+
+    fn redirect(to: &str) -> String {
+        format!(
+            "HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        )
+    }
+
+    fn ok(body: &str) -> String {
+        format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+    }
+
+    #[test]
+    fn redirects_are_followed_by_hand_and_each_hop_is_checked() {
+        let agent = |reach| {
+            ureq::Agent::with_parts(
+                ureq::Agent::config_builder().max_redirects(0).build(),
+                ureq::unversioned::transport::DefaultConnector::new(),
+                Resolver(reach),
+            )
+        };
+        // relative Location, then an absolute one
+        let u = server(vec![redirect("next"), redirect("/b/end"), ok("done")]);
+        let seen = std::cell::RefCell::new(vec![]);
+        let got = fetch_hops(&agent(Reach::Any), &format!("{u}/a/start"), &|x| {
+            seen.borrow_mut().push(x.to_string());
+            Ok(())
+        });
+        assert_eq!(got.unwrap(), b"done");
+        assert_eq!(
+            *seen.borrow(),
+            [
+                format!("{u}/a/start"),
+                format!("{u}/a/next"),
+                format!("{u}/b/end")
+            ]
+        );
+        // a hop that the check refuses is not requested
+        let target = server(vec![ok("secret")]);
+        let u = server(vec![redirect(&format!("{target}/"))]);
+        let e = fetch_hops(&agent(Reach::Any), &u, &|x| {
+            if x.starts_with(&target) {
+                err("refused")
+            } else {
+                Ok(())
+            }
+        });
+        assert_eq!(e.unwrap_err().0, "refused");
+        // at most MAX_REDIRECTS redirects
+        let u = server(vec![redirect("/x"); MAX_REDIRECTS + 1]);
+        let e = fetch_hops(&agent(Reach::Any), &u, &|_| Ok(())).unwrap_err();
+        assert!(e.0.contains("more than 5 redirects"), "{e}");
+        // the resolver refuses a name that resolves to a local address, even if the literal check let it through
+        let u = server(vec![ok("secret")]);
+        let port = u.rsplit(':').next().unwrap();
+        let e = fetch_hops(
+            &agent(Reach::Public),
+            &format!("http://localhost:{port}/"),
+            &|_| Ok(()),
+        )
+        .unwrap_err();
+        assert!(e.0.contains("resolves to one"), "{e}");
+        // non-http schemes are refused on every hop
+        assert!(hop_allowed("file:///etc/passwd", Reach::Any).is_err());
+        assert!(hop_allowed("http://127.0.0.1/", Reach::Public).is_err());
+        assert!(hop_allowed("http://127.0.0.1/", Reach::Any).is_ok());
+    }
+
+    #[test]
+    fn location_headers_are_resolved_against_the_url() {
+        let b = "https://h.example:8443/a/b?q=1";
+        assert_eq!(join_url(b, "http://x.example/y"), "http://x.example/y");
+        assert_eq!(join_url(b, "//x.example/y"), "https://x.example/y");
+        assert_eq!(join_url(b, "/y"), "https://h.example:8443/y");
+        assert_eq!(join_url(b, "y"), "https://h.example:8443/a/y");
+        assert_eq!(join_url("https://h.example", "y"), "https://h.example/y");
+        assert_eq!(join_url(b, "file:///etc/passwd"), "file:///etc/passwd");
     }
 
     #[test]

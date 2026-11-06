@@ -244,9 +244,10 @@ changes traceable; it is not a sandbox.
 - **`serve` is read-only and local:** binds to 127.0.0.1 only, accepts only GET/HEAD, checks the Host header against DNS rebinding,
   sends a strict CSP without inline scripts, renders user text only as text, runs no commands and fetches nothing.
   Other users **on the same machine** can still read the port; there is no access token.
-- **Sources** are fetched over http/https only, with a timeout and a 5 MB limit. `cite` via MCP refuses literal local and
-  link-local addresses (`localhost`, `127.0.0.0/8`, `169.254.0.0/16`, `[::1]`, `fe80::/10`); it does not catch DNS names that
-  resolve to them, nor other private networks. `audit` re-fetches every recorded source, whichever channel recorded it.
+- **Sources** are fetched over http/https only, with a timeout and a 5 MB limit; redirects (at most 5) are checked hop by hop.
+  `cite` via MCP refuses loopback, link-local and unspecified addresses (`localhost`, `127.0.0.0/8`, `169.254.0.0/16`, `[::1]`,
+  `fe80::/10`), whether literal, resolved from a name or reached by a redirect; other private networks are not refused.
+  `audit` re-fetches every recorded source, those recorded via MCP with the same guard.
 - **Output cache is opt-in.** For `attach --output-contains/--output-regex` the hook must keep command outputs, which can contain
   secrets. That only happens after `init --claude --keep-outputs`; outputs are stored unencrypted in `.underpin/cache/outputs/`
   (mode 600, directories 700, `.gitignore`d), at most 64 KiB each and the last 200. Only output matching reads them, never

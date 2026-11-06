@@ -18,10 +18,12 @@ honest agents from running things by accident and makes changes traceable, but i
 - **`underpin serve` is read-only and local.** It binds to 127.0.0.1 only, accepts only GET/HEAD, rejects foreign Host headers
   (DNS rebinding), sends a strict Content Security Policy without inline scripts, renders user text only as text, writes nothing,
   runs nothing and fetches nothing. It has no access token: other users on the same machine can read the port.
-- **Sources** are fetched over http/https only, with a 30 s timeout and a 5 MB size limit. `cite` via MCP refuses literal local and
-  link-local addresses (`localhost`, `127.0.0.0/8`, `169.254.0.0/16`, `[::1]`, `fe80::/10`); it does not catch DNS names that
-  resolve to them, nor other private networks. The CLI does not restrict addresses. `audit` re-fetches every recorded source,
-  whichever channel recorded it.
+- **Sources** are fetched over http/https only, with a 30 s timeout and a 5 MB size limit. Redirects are followed by underpin itself,
+  at most 5, and every hop is checked like the first URL. `cite` via MCP refuses loopback, link-local and unspecified addresses
+  (`localhost`, `127.0.0.0/8`, `169.254.0.0/16`, `0.0.0.0`, `[::1]`, `fe80::/10`, also IPv4-mapped): as literal hosts, as
+  addresses a name resolves to (the connection uses the checked addresses), and on every redirect hop. Other private networks
+  (`10/8`, `192.168/16`, …) are not refused, and a local HTTP proxy makes MCP fetches fail. The CLI does not restrict addresses.
+  `audit` re-fetches every recorded source; sources recorded via MCP with the same guard.
 - **Output cache (opt-in).** With `init --claude --keep-outputs` the hook keeps command outputs (which can contain secrets) in
   `.underpin/cache/outputs/` with mode 600 (directories 700) and a `.gitignore`, at most 64 KiB each and the last 200. Only output
   matching reads them; `serve`, MCP replies and `graph` never return them. `underpin cache clear` deletes them.

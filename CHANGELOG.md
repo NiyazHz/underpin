@@ -38,7 +38,7 @@ First public release.
 - Output matching for command evidence (`--output-contains`, `--output-regex`, `--output-same`), with an opt-in output cache.
 - `init --claude`: merges the project-local `.mcp.json` and `.claude/settings.json`; never touches the global configuration.
 - Demo 2 (coding session) and demo 2b (scripted, no agent) with results.
-- `cite` via MCP refuses literal local and link-local addresses.
+- `cite` via MCP refuses loopback, link-local and unspecified addresses (literal, resolved or reached by a redirect).
 - MCP instructions for the agent (both protocol eras): what to record, dated sources for time-bound values, `attach` checks only
   the exit code, `status` before building on a claim. Sharper descriptions of `cite`, `observations` and `attach`; the
   rejection of `attach --output-*` without a cache now names the `underpin run` command to use instead.
@@ -84,6 +84,9 @@ First public release.
 - A retraction applies to what was recorded before it. Recording the same evidence again (same content, so the same hash) after
   its retraction left it retracted for good; it now counts again, in `status`, `why`, `audit`, the cascade and the serve timeline.
   The same holds for a claim recorded again.
+- The address guard of `cite` via MCP could be bypassed by an HTTP redirect: ureq followed redirects itself and only the first
+  URL was checked. underpin now follows redirects by hand (at most 5) and checks every hop (scheme and address); names are
+  checked against the addresses they resolve to. `audit` applies the same guard to sources recorded via MCP.
 
 ## [0.1.0] – 2026-10-24
 

@@ -249,6 +249,81 @@ fn mcp_cite_refuses_local_addresses() {
     }
 }
 
+/// An address of this machine that is not loopback (the route to a documentation address; no packet is sent).
+fn non_loopback_ip() -> Option<std::net::IpAddr> {
+    let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    s.connect("192.0.2.1:9").ok()?;
+    Some(s.local_addr().ok()?.ip()).filter(|ip| !ip.is_loopback() && !ip.is_unspecified())
+}
+
+/// Answers every request on `addr` with `response`; counts the requests.
+fn raw_server(
+    addr: &str,
+    response: String,
+) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+    use std::io::Read;
+    let l = std::net::TcpListener::bind(addr).unwrap();
+    let url = format!("http://{}", l.local_addr().unwrap());
+    let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let h = hits.clone();
+    std::thread::spawn(move || {
+        for s in l.incoming() {
+            let Ok(mut s) = s else { break };
+            let mut buf = [0u8; 4096];
+            let _ = s.read(&mut buf);
+            h.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let _ = s.write_all(response.as_bytes());
+        }
+    });
+    (url, hits)
+}
+
+/// The guard applies to every hop: a public-looking address that redirects to 127.0.0.1 is refused,
+/// and the local server is never contacted.
+#[test]
+fn mcp_cite_refuses_a_redirect_to_a_local_address() {
+    let Some(ip) = non_loopback_ip() else {
+        eprintln!("skipped: this machine has no non-loopback address");
+        return;
+    };
+    let body = "secret local page";
+    let (local, local_hits) = raw_server(
+        "127.0.0.1:0",
+        format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        ),
+    );
+    let (public, _) = raw_server(
+        &format!("{ip}:0").replace("::", "[::]"),
+        format!(
+            "HTTP/1.1 302 Found\r\nLocation: {local}/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        ),
+    );
+    let d = ledger();
+    j(d.path(), &["claim", "x"]);
+    let r = mcp(
+        d.path(),
+        &[
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "_meta": meta(), "name": "cite", "arguments": { "claim": "#1", "url": format!("{public}/"), "quote": body } } }),
+        ],
+    );
+    assert_eq!(r[0]["result"]["isError"], true, "{}", r[0]);
+    assert!(r[0].to_string().contains("local or link-local"), "{}", r[0]);
+    assert_eq!(
+        local_hits.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "the local server was contacted"
+    );
+    // The CLI follows the same redirect (the human chose the URL)
+    let (c, out, err) = underpin(
+        d.path(),
+        &["cite", "#1", &format!("{public}/"), "--quote", body],
+        "",
+    );
+    assert_eq!(c, 0, "{out}{err}");
+}
+
 #[test]
 fn mcp_legacy_initialize() {
     let d = ledger();

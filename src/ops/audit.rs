@@ -73,7 +73,7 @@ pub fn audit(ctx: &Ctx, a: AuditArgs, confirm: &mut dyn FnMut(&str) -> bool) -> 
                 url,
                 extractor,
                 expected,
-            } => check_source(ctx, &d.hash, url, extractor, expected),
+            } => check_source(ctx, &d, url, extractor, expected),
             Payload::Command { .. } => check_command(ctx, &a, &d, confirm)?,
             Payload::Derivation { .. } => unreachable!(),
         };
@@ -173,14 +173,16 @@ fn due(b: &Ledger, now: i64, all: bool) -> Vec<Due> {
 }
 
 /// Fetches the source; a failed fetch does not count as a check.
+/// Evidence an agent recorded (MCP) is fetched with the same guard as when it was recorded.
 fn check_source(
     ctx: &Ctx,
-    h: &Hash,
+    d: &Due,
     url: &str,
     extractor: &Extractor,
     expected: &str,
 ) -> (String, Option<Event>) {
-    match ctx.fetch.get(url) {
+    let h = &d.hash;
+    match ctx.fetch.get(url, check::reach(d.channel)) {
         Err(Error(m)) => (format!("fetch failed, not counted: {m}"), None),
         Ok(content) => {
             let value = check::extract(extractor, &content).unwrap_or(None);

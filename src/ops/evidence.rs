@@ -128,14 +128,9 @@ pub fn cite(
     if expiry == "files" {
         return err("expiry `files` only applies to command evidence");
     }
-    if ctx.channel == Channel::Mcp && check::local_host(&url) {
-        return err(format!(
-            "cite via MCP does not fetch local or link-local addresses: {url} (use the CLI)"
-        ));
-    }
     // Fetched without the lock, as in run
     let a = claim_ref(&store::read(&ctx.root)?, claim)?;
-    let content = ctx.fetch.get(&url)?;
+    let content = ctx.fetch.get(&url, check::reach(ctx.channel))?;
     let Some(value) = check::extract(&x, &content)? else {
         return Ok(Reply {
             code: 2,

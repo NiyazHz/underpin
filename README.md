@@ -333,10 +333,14 @@ predicates (explained in `demo1/README.md`) and the ten demo 2 claims (translate
 
 ## How this was built
 
-*Draft, wording to be confirmed by the author.*
-underpin was developed with Claude Code as the coding agent. The concept, the preregistered experiments, the evaluation criteria and
-all decisions (what to build, what to drop, how to score the results) are the author's; the agent wrote most of the code, ran the
-experiments and drafted the reports under the author's review.
+underpin is the work of its author, Niyaz Huseyn-zada, and of AI agents. The author had the idea and set the scope, preregistered
+every measurement before it ran, made every decision (what to build, what to drop, how to score the results) and approved every
+push. Claude Code wrote most of the code, ran the experiments and drafted the reports. A coordinating agent session planned the
+work and checked it; fresh reviewer agents reviewed the specifications and the release independently.
+The agents worked under fixed rules: install nothing system-wide, never push without approval, preregister before looking at
+results, and publish negative results too. Commits carry only the author's name; assume agent involvement throughout, as
+described here. It was built under the principle it implements: what this README says underpin does or measured is backed by a
+test, a script or a results file you can re-run, and the few live observations that cannot be re-run say so.
 
 ## License
 

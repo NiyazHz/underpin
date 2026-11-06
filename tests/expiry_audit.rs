@@ -321,3 +321,44 @@ fn unreadable_paths_that_are_not_listed_do_not_matter() {
     assert!(why.contains("b.txt"), "{why}");
     std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
+
+/// A command that runs longer than the timeout is killed with everything it started; the check counts as
+/// "could not run", not as failed. With --strict the audit then exits 1 (could not run completely).
+#[test]
+fn audit_timeout_kills_the_command_and_does_not_refute() {
+    let b = Ledger::new(false);
+    std::fs::write(b.path().join("slow.sh"), "true\n").unwrap();
+    b.j(&["claim", "A"]);
+    b.j(&["run", "#1", "--", "sh", "slow.sh"]);
+    // now slow, with a background child that would keep the output pipe open
+    std::fs::write(b.path().join("slow.sh"), "sleep 30 &\nsleep 30\n").unwrap();
+    let started = std::time::Instant::now();
+    let (c, out, err) = b.raw(&["audit", "--all", "--yes", "--timeout", "1s"]);
+    assert!(
+        started.elapsed().as_secs() < 10,
+        "took {:?}",
+        started.elapsed()
+    );
+    assert_eq!(c, 0, "{out}{err}");
+    assert!(out.contains("timed out after 1s"), "{out}");
+    assert!(out.contains("0 checked, 0 failed"), "{out}");
+    assert_eq!(b.color("#1", &[]), "green", "not refuted");
+    let (c, out, _) = b.raw(&["audit", "--all", "--yes", "--strict", "--timeout", "1s"]);
+    assert_eq!(c, 1, "{out}");
+    // the timeout also comes from the environment (git hook, watch)
+    let o = Command::new(env!("CARGO_BIN_EXE_underpin"))
+        .args(["audit", "--all", "--yes"])
+        .current_dir(b.path())
+        .env("UNDERPIN_AUDIT_TIMEOUT", "1s")
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&o.stdout).contains("timed out after 1s"));
+    // 0s: no timeout
+    std::fs::write(b.path().join("slow.sh"), "sleep 1\n").unwrap();
+    let (c, out, _) = b.raw(&["audit", "--all", "--yes", "--timeout", "0s"]);
+    assert_eq!(c, 0);
+    assert!(out.contains("1 checked, 0 failed"), "{out}");
+    let (c, _, err) = b.raw(&["audit", "--timeout", "soon"]);
+    assert_eq!(c, 1);
+    assert!(err.contains("--timeout"), "{err}");
+}

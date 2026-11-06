@@ -18,6 +18,18 @@ pub struct Run {
 }
 
 impl Run {
+    fn new(exit: Option<i32>, stdout: Vec<u8>, stderr: Vec<u8>) -> Run {
+        let mut all = stdout.clone();
+        all.push(0);
+        all.extend_from_slice(&stderr);
+        Run {
+            exit,
+            output: hash_bytes(&all),
+            stdout,
+            stderr,
+        }
+    }
+
     /// Text for output matching: stdout, newline, stderr.
     pub fn text(&self) -> String {
         output_text(&self.stdout, &self.stderr)
@@ -176,15 +188,127 @@ pub fn command(root: &Path, cwd: &str, argv: &[String]) -> Result<Run> {
         .current_dir(root.join(cwd))
         .output()
         .map_err(|e| Error(format!("{prog}: {e}")))?;
-    let mut all = out.stdout.clone();
-    all.push(0);
-    all.extend_from_slice(&out.stderr);
-    Ok(Run {
-        exit: out.status.code(),
-        output: hash_bytes(&all),
-        stdout: out.stdout,
-        stderr: out.stderr,
-    })
+    Ok(Run::new(out.status.code(), out.stdout, out.stderr))
+}
+
+/// Like `command`, but at most for `timeout`: the command runs in its own process group, and when the time is up
+/// (including its output pipes being closed) the whole group is killed and the result is `Ok(None)`.
+/// Ctrl+C and termination signals are passed on to the group while it runs.
+pub fn command_with_timeout(
+    root: &Path,
+    cwd: &str,
+    argv: &[String],
+    timeout: Duration,
+) -> Result<Option<Run>> {
+    use std::io::Read;
+    use std::os::unix::process::CommandExt;
+    use std::process::Stdio;
+    use std::sync::mpsc;
+    use std::time::Instant;
+    let (prog, args) = argv
+        .split_first()
+        .ok_or_else(|| Error("empty command".into()))?;
+    let deadline = Instant::now() + timeout;
+    let mut child = Command::new(prog)
+        .args(args)
+        .current_dir(root.join(cwd))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .map_err(|e| Error(format!("{prog}: {e}")))?;
+    let group = child.id() as i32;
+    let _forward = signals::Forward::new(group);
+    fn reader(mut r: impl Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut v = vec![];
+            let _ = r.read_to_end(&mut v);
+            let _ = tx.send(v);
+        });
+        rx
+    }
+    let out = reader(child.stdout.take().expect("piped"));
+    let err = reader(child.stderr.take().expect("piped"));
+    let status = loop {
+        if let Some(s) = child.try_wait()? {
+            break Some(s);
+        }
+        if Instant::now() >= deadline {
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let left = || deadline.saturating_duration_since(Instant::now());
+    let done = status.and_then(|s| {
+        Some((
+            s,
+            out.recv_timeout(left()).ok()?,
+            err.recv_timeout(left()).ok()?,
+        ))
+    });
+    let Some((status, stdout, stderr)) = done else {
+        // Before the first process is reaped, or while others still hold its pipes, the group id is in use
+        signals::kill_group(group);
+        let _ = child.wait();
+        return Ok(None);
+    };
+    Ok(Some(Run::new(status.code(), stdout, stderr)))
+}
+
+/// Passing signals on to the process group of a running command, and killing it.
+mod signals {
+    use std::sync::Once;
+    use std::sync::atomic::{AtomicI32, Ordering};
+
+    static GROUP: AtomicI32 = AtomicI32::new(0);
+    static INSTALL: Once = Once::new();
+
+    /// Passes the signal on to the running group, then ends underpin as the signal would have.
+    /// Only async-signal-safe calls.
+    extern "C" fn pass_on(sig: libc::c_int) {
+        let g = GROUP.load(Ordering::SeqCst);
+        // SAFETY: kill, signal and raise are async-signal-safe and take plain integers.
+        unsafe {
+            if g > 0 {
+                libc::kill(-g, sig);
+            }
+            libc::signal(sig, libc::SIG_DFL);
+            libc::raise(sig);
+        }
+    }
+
+    /// While it lives, SIGINT, SIGTERM and SIGHUP are passed on to `group`.
+    pub struct Forward;
+
+    impl Forward {
+        pub fn new(group: i32) -> Forward {
+            INSTALL.call_once(|| {
+                for sig in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
+                    // SAFETY: installs a handler that only makes async-signal-safe calls.
+                    unsafe {
+                        libc::signal(sig, pass_on as *const () as libc::sighandler_t);
+                    }
+                }
+            });
+            GROUP.store(group, Ordering::SeqCst);
+            Forward
+        }
+    }
+
+    impl Drop for Forward {
+        fn drop(&mut self) {
+            GROUP.store(0, Ordering::SeqCst);
+        }
+    }
+
+    pub fn kill_group(group: i32) {
+        // SAFETY: sends SIGKILL to the process group the command was started in (its own, never ours).
+        unsafe {
+            libc::kill(-group, libc::SIGKILL);
+        }
+    }
 }
 
 /// Hash value of a listed file that cannot be read (broken symlink, no permission): differs from every content hash,

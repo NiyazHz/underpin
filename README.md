@@ -194,8 +194,8 @@ Results in full: `demo1/RESULTS.md`, `demo2/RESULTS.md`, `demo2b/RESULTS.md`, `p
 | `serve [--port N]` | read-only web UI on 127.0.0.1 |
 | `graph --dot\|--html`, `show`, `log`, `fsck`, `cache clear`, `mcp`, `hook` | graph export, inspection, integrity, cache, MCP server, Claude Code hook |
 
-Every command accepts `--json`. Exit codes: 0 ok, 1 error (for `audit`: it could not run), 2 rejected, 3 `audit --strict` with a
-failed check.
+Every command accepts `--json`. Exit codes: 0 ok, 1 error (for `audit`: it could not run, or with `--strict` a command timed out),
+2 rejected, 3 `audit --strict` with a failed check.
 
 ## Web UI: `underpin serve`
 

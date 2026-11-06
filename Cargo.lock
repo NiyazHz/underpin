@@ -1468,6 +1468,7 @@ dependencies = [
  "clap",
  "futures-util",
  "globset",
+ "libc",
  "proptest",
  "regex-automata",
  "rust-embed",

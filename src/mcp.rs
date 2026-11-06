@@ -256,7 +256,9 @@ impl Server {
                                 })
                                 .collect::<Result<_>>()?,
                             v => {
-                                return Err(Error(format!("`buckets`: a list of numbers, not {v}")));
+                                return Err(Error(format!(
+                                    "`buckets`: a list of numbers, not {v}"
+                                )));
                             }
                         };
                         Extractor::Json {

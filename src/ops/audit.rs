@@ -43,8 +43,23 @@ pub struct AuditArgs {
     pub allowed_only: bool,
     /// do not fetch sources
     pub offline: bool,
-    /// exit code 3 if a check fails in this run
+    /// exit code 3 if a check fails in this run (1 if none failed but one could not run in time)
     pub strict: bool,
+    /// per command; `None`: no limit. A command that runs longer is killed and not counted.
+    pub timeout: Option<std::time::Duration>,
+}
+
+/// Default for `--timeout` (also `UNDERPIN_AUDIT_TIMEOUT`).
+pub const DEFAULT_TIMEOUT: &str = "120s";
+
+/// `--timeout` as a duration such as `120s` or `10m`; `0s` means no limit.
+pub fn parse_timeout(s: &str) -> Result<Option<std::time::Duration>> {
+    let secs = time::duration(s).ok_or_else(|| {
+        Error(format!(
+            "--timeout: invalid duration {s} (e.g. 120s, 10m; 0s: no limit)"
+        ))
+    })?;
+    Ok((secs > 0).then(|| std::time::Duration::from_secs(secs as u64)))
 }
 
 /// A piece of evidence that is due, as planned under the lock.
@@ -65,6 +80,7 @@ struct Due {
 pub fn audit(ctx: &Ctx, a: AuditArgs, confirm: &mut dyn FnMut(&str) -> bool) -> Result<Reply> {
     let plan = due(&store::read(&ctx.root)?, ctx.now, a.all);
     let (mut ev, mut reports, mut lines) = (vec![], vec![], vec![]);
+    let mut timed_out = 0;
     for d in plan {
         let (result, check) = match &d.payload {
             Payload::Source { .. } if a.dry_run => ("dry run: would fetch".to_string(), None),
@@ -74,7 +90,13 @@ pub fn audit(ctx: &Ctx, a: AuditArgs, confirm: &mut dyn FnMut(&str) -> bool) -> 
                 extractor,
                 expected,
             } => check_source(ctx, &d, url, extractor, expected),
-            Payload::Command { .. } => check_command(ctx, &a, &d, confirm)?,
+            Payload::Command { .. } => {
+                let r = check_command(ctx, &a, &d, confirm)?;
+                if r.0.starts_with(TIMED_OUT) {
+                    timed_out += 1;
+                }
+                r
+            }
             Payload::Derivation { .. } => unreachable!(),
         };
         let checked = check.is_some();
@@ -104,10 +126,10 @@ pub fn audit(ctx: &Ctx, a: AuditArgs, confirm: &mut dyn FnMut(&str) -> bool) -> 
     let after = states(&b, ctx.now);
     let (t, j) = changes(&b, &before, &after);
     Ok(Reply {
-        code: if a.strict && n_failed > 0 {
-            crate::watch::CODE_FAILED
-        } else {
-            0
+        code: match () {
+            _ if a.strict && n_failed > 0 => crate::watch::CODE_FAILED,
+            _ if a.strict && timed_out > 0 => 1,
+            _ => 0,
         },
         text: format!(
             "{} evidence considered, {n_checked} checked, {n_failed} failed.\n{}\nState changes ({}):\n{}",
@@ -209,6 +231,8 @@ fn check_source(
     }
 }
 
+const TIMED_OUT: &str = "could not run: timed out";
+
 /// Runs the command if the allowlist or a confirmation permits it (never with `--dry-run`).
 fn check_command(
     ctx: &Ctx,
@@ -249,7 +273,24 @@ fn check_command(
         };
         return Ok((format!("not run ({why}): {command}"), None));
     }
-    let run = match check::command(&ctx.root, cwd, argv) {
+    let run = match a.timeout {
+        Some(t) => check::command_with_timeout(&ctx.root, cwd, argv, t),
+        None => check::command(&ctx.root, cwd, argv).map(Some),
+    };
+    let run = match run {
+        Ok(None) => {
+            let t = a.timeout.map(|t| t.as_secs()).unwrap_or(0);
+            return Ok((
+                format!(
+                    "{TIMED_OUT} after {t}s, killed; not counted (raise with --timeout): {command}"
+                ),
+                None,
+            ));
+        }
+        Ok(Some(run)) => Ok(run),
+        Err(e) => Err(e),
+    };
+    let run = match run {
         Err(Error(m)) => {
             return Ok((
                 format!("FAIL: could not start: {m}"),

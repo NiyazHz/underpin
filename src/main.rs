@@ -147,9 +147,12 @@ enum Cmd {
         /// do not fetch sources
         #[arg(long)]
         offline: bool,
-        /// exit 3 if a check fails
+        /// exit 3 if a check fails (1 if a command timed out)
         #[arg(long)]
         strict: bool,
+        /// kill a command after this long and do not count it (0s: no limit)
+        #[arg(long, env = "UNDERPIN_AUDIT_TIMEOUT", default_value = ops::DEFAULT_TIMEOUT)]
+        timeout: String,
     },
     /// Explain a state
     Why { claim: String },
@@ -207,6 +210,9 @@ enum Cmd {
         /// do not fetch sources
         #[arg(long)]
         offline: bool,
+        /// kill a command after this long and do not count it (0s: no limit)
+        #[arg(long, env = "UNDERPIN_AUDIT_TIMEOUT", default_value = ops::DEFAULT_TIMEOUT)]
+        timeout: String,
     },
     /// Cache for command outputs
     Cache {
@@ -420,7 +426,9 @@ fn execute(cli: Cli) -> Result<Reply> {
             allowed_only,
             offline,
             strict,
+            timeout,
         } => {
+            let timeout = ops::parse_timeout(&timeout)?;
             let mut ask = |command: &str| {
                 if !std::io::stdin().is_terminal() {
                     return false;
@@ -438,6 +446,7 @@ fn execute(cli: Cli) -> Result<Reply> {
                     allowed_only,
                     offline,
                     strict,
+                    timeout,
                 },
                 &mut ask,
             )
@@ -497,7 +506,13 @@ fn execute(cli: Cli) -> Result<Reply> {
         Cmd::Hooks {
             what: HooksCmd::InstallGit { block },
         } => underpin::watch::install_git(&ctx.root, block),
-        Cmd::Watch { settle, offline } => match underpin::watch::watch(&ctx, &settle, offline)? {},
+        Cmd::Watch {
+            settle,
+            offline,
+            timeout,
+        } => {
+            match underpin::watch::watch(&ctx, &settle, offline, ops::parse_timeout(&timeout)?)? {}
+        }
         Cmd::Cache {
             what: CacheCmd::Clear,
         } => {

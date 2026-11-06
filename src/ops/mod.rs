@@ -18,7 +18,7 @@ mod evidence;
 mod status;
 mod why;
 
-pub use audit::{AuditArgs, allowed, audit};
+pub use audit::{AuditArgs, DEFAULT_TIMEOUT, allowed, audit, parse_timeout};
 pub use claim::{claim, derive, retract};
 pub use evidence::{RunArgs, cite, run};
 pub use status::{fsck, graph, log, show, status};

@@ -105,6 +105,10 @@ First public release.
 - MCP `attach` turned `"exit": 1.0` (a JSON number with a fraction part, as some clients send integers) into exit 0 without a word.
   Integer-valued numbers now map to their code; anything else (`1.5`, `true`, out of range) is an error. `limit` of `observations`
   and `buckets` of `cite` are checked the same way instead of being dropped.
+- `audit` (and `watch`, the git hook) re-ran commands without a time limit, so one hanging command stopped everything. Commands
+  now run with a timeout (`--timeout`, default 120s, also `UNDERPIN_AUDIT_TIMEOUT`; `0s` for none) in their own process group,
+  which is killed when the time is up; Ctrl+C is passed on to it. A timed-out check is "could not run" and not counted, not
+  refuted; with `--strict` the audit then exits 1.
 
 ## [0.1.0] – 2026-10-24
 

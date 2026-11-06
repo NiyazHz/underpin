@@ -149,7 +149,12 @@ fn log_stamp(root: &Path) -> Option<(u64, std::time::SystemTime)> {
 /// Polls the working tree every 500 ms (length and modification time of the files behind file evidence).
 /// Once it has been quiet for `settle` after a change, `audit --allowed-only` runs for the stale evidence.
 /// Ends only when interrupted.
-pub fn watch(ctx: &Ctx, settle: &str, offline: bool) -> Result<std::convert::Infallible> {
+pub fn watch(
+    ctx: &Ctx,
+    settle: &str,
+    offline: bool,
+    timeout: Option<Duration>,
+) -> Result<std::convert::Infallible> {
     let settle = Duration::from_secs(
         time::duration(settle)
             .filter(|&s| s >= 0)
@@ -200,6 +205,7 @@ pub fn watch(ctx: &Ctx, settle: &str, offline: bool) -> Result<std::convert::Inf
                 allowed_only: true,
                 offline,
                 strict: false,
+                timeout,
             };
             match ops::audit(&c, args, &mut |_| false) {
                 Ok(a) => println!("{} change detected\n{}", time::format(c.now), a.text),

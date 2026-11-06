@@ -1,4 +1,4 @@
-//! Acceptance criteria M1 (docs/SPEC-v0.1.md §4), against the built binary.
+//! Acceptance criteria M1 (docs/dev/SPEC-v0.1.md §4), against the built binary.
 
 use serde_json::Value;
 use std::io::{Read, Write};

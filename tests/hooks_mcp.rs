@@ -1,5 +1,5 @@
 //! Acceptance criteria M3: hook observations, attach, MCP server (protocol of both eras).
-//! The test with a real client (Claude Code) is in docs/SPIKE-hooks.md.
+//! The test with a real client (Claude Code) is in docs/dev/SPIKE-hooks.md.
 
 use serde_json::{Value, json};
 use std::io::Write;

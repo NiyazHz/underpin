@@ -1,5 +1,5 @@
 //! Server-side layout: 3D after ForceAtlas2 (Jacomy et al. 2014) with a Barnes-Hut octree and anchor springs,
-//! z fixed by level; 2D as a layered layout with the barycenter heuristic. See docs/SPEC-v0.2a.md §3.
+//! z fixed by level; 2D as a layered layout with the barycenter heuristic. See docs/dev/SPEC-v0.2a.md §3.
 
 use std::collections::HashMap;
 

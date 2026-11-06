@@ -1,5 +1,5 @@
 //! Property test: the hand-written evaluation (eval.rs) agrees with the Datalog rules
-//! from docs/SPEC-v0.1.md §3, executed by `ascent` as an oracle.
+//! from docs/dev/SPEC-v0.1.md §3, executed by `ascent` as an oracle.
 
 use ascent::ascent;
 use proptest::prelude::*;

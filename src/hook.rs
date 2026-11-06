@@ -1,5 +1,5 @@
 //! Claude Code hooks and observations: the harness reports executed Bash commands, underpin records them as
-//! `observation`; `attach` turns one into command evidence. See docs/SPIKE-hooks.md.
+//! `observation`; `attach` turns one into command evidence. See docs/dev/SPIKE-hooks.md.
 
 use crate::check::{self, Fetch};
 use crate::eval::Color;

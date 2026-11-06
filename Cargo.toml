@@ -10,7 +10,7 @@ repository = "https://github.com/NiyazHz/underpin"
 readme = "README.md"
 keywords = ["provenance", "claims", "evidence", "mcp", "ai-agents"]
 categories = ["command-line-utilities", "development-tools"]
-exclude = ["data/", "phase1b/", "phase1c/", "demo1/", "demo2/", "demo2b/", "docs/images/", "web/node_modules/", "web/measure/"]
+exclude = ["data/", "experiments/", "docs/dev/", "docs/images/", "web/node_modules/", "web/measure/"]
 
 [dependencies]
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "query", "json"] }

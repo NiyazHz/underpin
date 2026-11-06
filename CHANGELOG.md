@@ -51,9 +51,9 @@ First public release.
 - Root causes in the sidebar are ordered by severity (refuted/retracted first, then stale); the summary says "further down"
   only for indirect causes.
 - Everything in the repository is in English except recorded measurement data: the demo 2 example project is translated
-  (`demo2/project`, package `checkout`), as are the prompts of demo 1 and 2 (originals named by commit). The agents' recorded
-  outputs stay as recorded (`demo1/conclusions.json`, `demo1/predicates.py`, the demo 2 claims in `demo2b/output.txt`), with
-  explanations and translations in `demo1/README.md` and `demo2/claims.json`.
+  (`experiments/demo2-coding-session/project`, package `checkout`), as are the prompts of demo 1 and 2 (originals named by commit). The agents' recorded
+  outputs stay as recorded (`experiments/demo1-research-aging/conclusions.json`, `experiments/demo1-research-aging/predicates.py`, the demo 2 claims in `experiments/demo2b-scripted/output.txt`), with
+  explanations and translations in `experiments/demo1-research-aging/README.md` and `experiments/demo2-coding-session/claims.json`.
 - README GIF of a timeline replay with a retraction cascade (`web/measure/readme-gif.mjs`, `web/measure/make-gif.py`).
 - `underpin serve` names active filters in the bottom bar ("Filtered: 3 of 10 shown · Reset", state chips, author, time range)
   and shows a hint with a reset instead of an empty scene when the filters hide every node.

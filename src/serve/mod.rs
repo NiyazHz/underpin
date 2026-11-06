@@ -1,4 +1,4 @@
-//! `underpin serve`: read-only web UI on 127.0.0.1. See docs/SPEC-v0.2a.md.
+//! `underpin serve`: read-only web UI on 127.0.0.1. See docs/dev/SPEC-v0.2a.md.
 //! Only GET/HEAD, Host header check against DNS rebinding, strict CSP, no writes, no commands.
 
 pub mod data;

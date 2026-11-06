@@ -141,17 +141,17 @@ Because of that hash chain, two branches that both append to the log cannot be m
 underpin promises **traceability, not truth**. Green means "backed and re-checkable". That is not modesty, it is what we measured
 before writing any code:
 
-- **Phase 1b** (`phase1b/`): 10 models × 500 SWE-bench Verified tasks, all with the same agent scaffold. Of the 4,924 submissions,
+- **Phase 1b** (`experiments/phase1b-swebench/`): 10 models × 500 SWE-bench Verified tasks, all with the same agent scaffold. Of the 4,924 submissions,
   1,410 (28.6 %) were wrong; of the 952 submissions whose agent explicitly claimed success, 22.9 % were wrong. A ledger flag
   "evidence not fresh" would have caught only **about a quarter (26 %)** of all 1,410 wrong submissions (25 % before the
   correction of the test-run detection): about three quarters of them had a fresh, green check run right before they were submitted.
-- **Phase 1c** (`phase1c/`): whether that last check was the agent's own repro or the project's tests predicts almost nothing once you
+- **Phase 1c** (`experiments/phase1c-swebench/`): whether that last check was the agent's own repro or the project's tests predicts almost nothing once you
   know the model and the task difficulty (Brier gain +0.0001; difficulty alone: 0.204 → 0.084). Null finding, preregistered.
 
 So underpin's value lies in amber and red: knowing **what** to re-check when something changes, and **why**. Two demos test that,
 both preregistered, with honest outcomes:
 
-**Demo 1, research that ages** (`demo1/`): 80 GitHub repos, 381 base facts (latest release, last commit, license, …) and 120
+**Demo 1, research that ages** (`experiments/demo1-research-aging/`): 80 GitHub repos, 381 base facts (latest release, last commit, license, …) and 120
 conclusions written by one agent; whether a conclusion still holds is decided by predicates from a second, blind agent. 12 weeks of
 history were replayed. Result at 8 weeks: **partial success** by the preregistered scoring.
 - underpin flagged **20 of 20** conclusions that flipped.
@@ -160,7 +160,7 @@ history were replayed. Result at 8 weeks: **partial success** by the preregister
 - The 20/20 is partly built into the replay (the check saw the same data as the truth, and the agent named 98 % of its dependencies).
   A live run was dropped, so the result is **not confirmed live**.
 
-**Demo 2, a coding session** (`demo2/`, `demo2b/`): an agent in Claude Code explored a small Python project and recorded 10 claims, backed
+**Demo 2, a coding session** (`experiments/demo2-coding-session/`, `experiments/demo2b-scripted/`): an agent in Claude Code explored a small Python project and recorded 10 claims, backed
 by test runs captured by the hook. Then the code was changed three times, each on its own copy. One session, a case study:
 
 | Change | flagged | still flagged after `audit` | missed |
@@ -174,7 +174,7 @@ same break without an agent: the session-start summary, the warning on `derive` 
 about a command's *output* stayed green after the break; output matching (`--output-contains/--output-regex/--output-same`) closes that
 gap only if the evidence checks what the text asserts.
 
-Results in full: `demo1/RESULTS.md`, `demo2/RESULTS.md`, `demo2b/RESULTS.md`, `phase1c/RESULTS.md`.
+Results in full: `experiments/demo1-research-aging/RESULTS.md`, `experiments/demo2-coding-session/RESULTS.md`, `experiments/demo2b-scripted/RESULTS.md`, `experiments/phase1c-swebench/RESULTS.md`.
 
 ## Commands
 
@@ -325,13 +325,13 @@ is only used in tests as an oracle.
 | `web/` | the UI (React, three.js), prebuilt in `web/dist/`; browser measurement scripts in `web/measure/` |
 | `tests/` | integration tests against the built binary, the Datalog oracle test |
 | `docs/` | specifications (`SPEC-*`), results (`RESULTS-*`), hook spike, test plan, images |
-| `phase1b/`, `phase1c/` | preregistered studies on SWE-bench trajectories (scripts and aggregates only, no raw data) |
-| `demo1/`, `demo2/`, `demo2b/` | preregistered demos with scripts, recorded agent outputs and results |
+| `experiments/phase1b-swebench/`, `experiments/phase1c-swebench/` | preregistered studies on SWE-bench trajectories (scripts and aggregates only, no raw data) |
+| `experiments/demo1-research-aging/`, `experiments/demo2-coding-session/`, `experiments/demo2b-scripted/` | preregistered demos with scripts, recorded agent outputs and results |
 
 The specifications and results were written in German during development and translated for v0.2.0; the German originals are in
 the git history. The prompts and the demo 2 example project are translated too; each names the commit of the German original that
 the recorded run used. Only recorded agent outputs stay in German, because they are measurement data: demo 1's conclusions and
-predicates (explained in `demo1/README.md`) and the ten demo 2 claims (translated in `demo2/claims.json`).
+predicates (explained in `experiments/demo1-research-aging/README.md`) and the ten demo 2 claims (translated in `experiments/demo2-coding-session/claims.json`).
 
 ## How this was built
 

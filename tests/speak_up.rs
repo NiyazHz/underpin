@@ -1,4 +1,4 @@
-//! Acceptance v0.2b (docs/SPEC-v0.2b.md): SessionStart, warning, audit hooks, output matching, init --claude.
+//! Acceptance v0.2b (docs/dev/SPEC-v0.2b.md): SessionStart, warning, audit hooks, output matching, init --claude.
 
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};

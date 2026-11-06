@@ -1,4 +1,4 @@
-//! Objects (immutable, content-addressed) and log events. See docs/SPEC-v0.1.md §3.
+//! Objects (immutable, content-addressed) and log events. See docs/dev/SPEC-v0.1.md §3.
 
 use serde::{Deserialize, Serialize};
 

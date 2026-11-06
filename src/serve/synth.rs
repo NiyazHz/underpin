@@ -145,6 +145,7 @@ pub fn generate(dir: &Path, nodes: usize) -> Result<(usize, usize)> {
                 expected_exit: Exit::Code(0),
                 files: vec![],
                 output: None,
+                merged_output: false,
             }
         } else {
             Payload::Source {

@@ -15,25 +15,62 @@ pub struct Run {
     pub output: Hash,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
+    /// stdout and stderr were captured as one stream (`stdout`; `stderr` is empty)
+    pub merged: bool,
 }
 
 impl Run {
-    fn new(exit: Option<i32>, stdout: Vec<u8>, stderr: Vec<u8>) -> Run {
-        let mut all = stdout.clone();
-        all.push(0);
-        all.extend_from_slice(&stderr);
+    fn new(exit: Option<i32>, stdout: Vec<u8>, stderr: Vec<u8>, merged: bool) -> Run {
         Run {
             exit,
-            output: hash_bytes(&all),
+            output: output_hash(&stdout, &stderr),
             stdout,
             stderr,
+            merged,
         }
+    }
+
+    /// Hashes the run's output counts as for `--output-same`. A merged run (attach) also counts with surrounding
+    /// whitespace trimmed: Claude Code trims the output it reports to the hook (seen: the trailing newline; which
+    /// whitespace exactly is not documented), so the re-run is compared in each of these forms.
+    pub fn output_hashes(&self) -> Vec<Hash> {
+        let mut v = vec![self.output.clone()];
+        if self.merged {
+            let s = &self.stdout;
+            let end = s
+                .iter()
+                .rposition(|c| !c.is_ascii_whitespace())
+                .map_or(0, |i| i + 1);
+            let start = s[..end]
+                .iter()
+                .position(|c| !c.is_ascii_whitespace())
+                .unwrap_or(end);
+            let newlines = s
+                .iter()
+                .rposition(|&c| c != b'\n' && c != b'\r')
+                .map_or(0, |i| i + 1);
+            for t in [&s[..newlines], &s[..end], &s[start..end]] {
+                let h = output_hash(t, b"");
+                if !v.contains(&h) {
+                    v.push(h);
+                }
+            }
+        }
+        v
     }
 
     /// Text for output matching: stdout, newline, stderr.
     pub fn text(&self) -> String {
         output_text(&self.stdout, &self.stderr)
     }
+}
+
+/// Hash over stdout, a 0 byte and stderr (as the hook hashes an observation).
+pub fn output_hash(stdout: &[u8], stderr: &[u8]) -> Hash {
+    let mut all = stdout.to_vec();
+    all.push(0);
+    all.extend_from_slice(stderr);
+    hash_bytes(&all)
 }
 
 pub fn output_text(stdout: &[u8], stderr: &[u8]) -> String {
@@ -84,11 +121,11 @@ pub fn validate_extractor(x: &Extractor) -> Result<()> {
     }
 }
 
-/// `text`: output as text (for contains/regex), `hash`: output hash (for same). Vacuous expectations
-/// (recorded before they were rejected) do not hold.
-pub fn output_matches(e: &OutputExpectation, text: Option<&str>, hash: &str) -> bool {
+/// `text`: output as text (for contains/regex), `hashes`: the forms of the output hash that count (for same,
+/// see `Run::output_hashes`). Vacuous expectations (recorded before they were rejected) do not hold.
+pub fn output_matches(e: &OutputExpectation, text: Option<&str>, hashes: &[Hash]) -> bool {
     match e {
-        OutputExpectation::Same { hash: h } => h == hash,
+        OutputExpectation::Same { hash: h } => hashes.contains(h),
         OutputExpectation::Contains { text: t } => {
             !t.trim().is_empty() && text.is_some_and(|x| squash(x).contains(&squash(t)))
         }
@@ -180,25 +217,29 @@ pub fn clear_cache(root: &Path) -> Result<usize> {
 
 /// Runs argv directly (no shell). Whoever needs a shell writes `sh -c '…'`.
 pub fn command(root: &Path, cwd: &str, argv: &[String]) -> Result<Run> {
-    let (prog, args) = argv
-        .split_first()
-        .ok_or_else(|| Error("empty command".into()))?;
-    let out = Command::new(prog)
-        .args(args)
-        .current_dir(root.join(cwd))
-        .output()
-        .map_err(|e| Error(format!("{prog}: {e}")))?;
-    Ok(Run::new(out.status.code(), out.stdout, out.stderr))
+    Ok(capture(root, cwd, argv, false, None)?.expect("no timeout"))
 }
 
-/// Like `command`, but at most for `timeout`: the command runs in its own process group, and when the time is up
-/// (including its output pipes being closed) the whole group is killed and the result is `Ok(None)`.
+/// Runs argv like `command`, at most for `timeout` (`None`: no limit). `merged`: stdout and stderr go into one
+/// pipe, as Claude Code captures a Bash call. With a timeout the command runs in its own process group, and when
+/// the time is up (including its output pipes being closed) the whole group is killed and the result is `Ok(None)`;
 /// Ctrl+C and termination signals are passed on to the group while it runs.
-pub fn command_with_timeout(
+pub fn command_for_check(
     root: &Path,
     cwd: &str,
     argv: &[String],
-    timeout: Duration,
+    merged: bool,
+    timeout: Option<Duration>,
+) -> Result<Option<Run>> {
+    capture(root, cwd, argv, merged, timeout)
+}
+
+fn capture(
+    root: &Path,
+    cwd: &str,
+    argv: &[String],
+    merged: bool,
+    timeout: Option<Duration>,
 ) -> Result<Option<Run>> {
     use std::io::Read;
     use std::os::unix::process::CommandExt;
@@ -208,18 +249,26 @@ pub fn command_with_timeout(
     let (prog, args) = argv
         .split_first()
         .ok_or_else(|| Error("empty command".into()))?;
-    let deadline = Instant::now() + timeout;
-    let mut child = Command::new(prog)
-        .args(args)
+    let deadline = timeout.map(|t| Instant::now() + t);
+    let mut c = Command::new(prog);
+    c.args(args)
         .current_dir(root.join(cwd))
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .process_group(0)
-        .spawn()
-        .map_err(|e| Error(format!("{prog}: {e}")))?;
+        .stdin(Stdio::null());
+    let mut one = None;
+    if merged {
+        let (r, w) = std::io::pipe()?;
+        c.stdout(w.try_clone()?).stderr(w);
+        one = Some(r);
+    } else {
+        c.stdout(Stdio::piped()).stderr(Stdio::piped());
+    }
+    if timeout.is_some() {
+        c.process_group(0);
+    }
+    let mut child = c.spawn().map_err(|e| Error(format!("{prog}: {e}")))?;
+    drop(c); // closes our copies of the write end, so the reader sees the end of the output
     let group = child.id() as i32;
-    let _forward = signals::Forward::new(group);
+    let _forward = timeout.map(|_| signals::Forward::new(group));
     fn reader(mut r: impl Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
@@ -229,24 +278,35 @@ pub fn command_with_timeout(
         });
         rx
     }
-    let out = reader(child.stdout.take().expect("piped"));
-    let err = reader(child.stderr.take().expect("piped"));
+    let (out, err) = match one {
+        Some(r) => (reader(r), None),
+        None => (
+            reader(child.stdout.take().expect("piped")),
+            Some(reader(child.stderr.take().expect("piped"))),
+        ),
+    };
     let status = loop {
         if let Some(s) = child.try_wait()? {
             break Some(s);
         }
-        if Instant::now() >= deadline {
+        if deadline.is_some_and(|d| Instant::now() >= d) {
             break None;
         }
-        std::thread::sleep(Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(10));
     };
-    let left = || deadline.saturating_duration_since(Instant::now());
+    let get = |rx: &mpsc::Receiver<Vec<u8>>| match deadline {
+        Some(d) => rx
+            .recv_timeout(d.saturating_duration_since(Instant::now()))
+            .ok(),
+        None => rx.recv().ok(),
+    };
     let done = status.and_then(|s| {
-        Some((
-            s,
-            out.recv_timeout(left()).ok()?,
-            err.recv_timeout(left()).ok()?,
-        ))
+        let stdout = get(&out)?;
+        let stderr = match &err {
+            Some(rx) => get(rx)?,
+            None => vec![],
+        };
+        Some((s, stdout, stderr))
     });
     let Some((status, stdout, stderr)) = done else {
         // Before the first process is reaped, or while others still hold its pipes, the group id is in use
@@ -254,7 +314,7 @@ pub fn command_with_timeout(
         let _ = child.wait();
         return Ok(None);
     };
-    Ok(Some(Run::new(status.code(), stdout, stderr)))
+    Ok(Some(Run::new(status.code(), stdout, stderr, merged)))
 }
 
 /// Passing signals on to the process group of a running command, and killing it.

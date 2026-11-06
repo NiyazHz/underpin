@@ -344,7 +344,7 @@ To check the output, run: underpin run {} --output-contains TEXT -- <command>",
                 }
             },
         };
-        if !check::output_matches(e, text.as_deref(), &output) {
+        if !check::output_matches(e, text.as_deref(), std::slice::from_ref(&output)) {
             return Ok(rejected(
                 format!("{e} does not hold for @{n}"),
                 "output does not match",
@@ -355,12 +355,14 @@ To check the output, run: underpin run {} --output-contains TEXT -- <command>",
     let good = a.exit.matches(exit);
     let evidence = Object::Evidence {
         claim: claim.clone(),
+        // Claude Code ran it in bash; the audit re-runs it there, capturing the output as Claude Code reported it
         payload: Payload::Command {
-            argv: vec!["sh".into(), "-c".into(), command],
+            argv: vec!["bash".into(), "-c".into(), command],
             cwd,
             expected_exit: a.exit,
             files: a.files,
             output: expectation,
+            merged_output: true,
         },
         expiry,
         checker: a.checker,

@@ -650,6 +650,7 @@ fn objects_without_expectation_keep_their_format() {
             expected_exit: Exit::Code(0),
             files: vec![],
             output: None,
+            merged_output: false,
         },
         expiry: "ttl:7d".into(),
         checker: Origin::Unknown,

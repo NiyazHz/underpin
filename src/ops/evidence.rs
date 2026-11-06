@@ -83,7 +83,7 @@ pub fn run(ctx: &Ctx, a: RunArgs) -> Result<(Reply, Vec<u8>)> {
     output.extend_from_slice(&run.stderr);
     let expectation = a.output.as_ref().map(|w| w.expectation(&run.output));
     if let Some(e) = &expectation
-        && !check::output_matches(e, Some(&run.text()), &run.output)
+        && !check::output_matches(e, Some(&run.text()), &run.output_hashes())
     {
         return Ok((
             rejected(
@@ -101,6 +101,7 @@ pub fn run(ctx: &Ctx, a: RunArgs) -> Result<(Reply, Vec<u8>)> {
             expected_exit: a.exit,
             files: a.files,
             output: expectation,
+            merged_output: false,
         },
         expiry,
         checker: a.checker,

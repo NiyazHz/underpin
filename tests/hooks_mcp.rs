@@ -123,6 +123,36 @@ fn hook_records_observations_and_attach_makes_evidence() {
     assert_eq!(underpin(d.path(), &["fsck"], "").0, 0);
 }
 
+/// An attached command is re-run the way Claude Code ran it: in bash (not sh, which is dash on Debian and Ubuntu),
+/// with stdout and stderr in one stream and the output trimmed as the hook received it. `--output-same` then holds.
+#[test]
+fn attached_commands_rerun_like_the_harness_ran_them() {
+    let d = ledger();
+    let command = "printf 'a\\n'; printf 'warn\\n' >&2; [[ 1 == 1 ]]";
+    std::fs::write(d.path().join(".underpin/allow"), format!("{command}\n")).unwrap();
+    // As recorded from Claude Code 2.1.310: stderr merged into stdout, trailing newline removed, stderr empty
+    let ok = hook_input(
+        d.path(),
+        "PostToolUse",
+        command,
+        json!({ "tool_response": { "stdout": "a\nwarn", "stderr": "", "interrupted": false, "isImage": false } }),
+    );
+    underpin(d.path(), &["hook"], &ok);
+    j(d.path(), &["claim", "prints a and warns"]);
+    let r = j(d.path(), &["attach", "@1", "#1", "--output-same"]);
+    assert_eq!(r["ok"], true, "{r}");
+    let show = j(d.path(), &["show", r["hash"].as_str().unwrap()]);
+    assert_eq!(show["object"]["argv"][0], "bash", "{show}");
+    assert_eq!(show["object"]["merged_output"], true, "{show}");
+    let a = j(d.path(), &["audit", "--all", "--allowed-only"]);
+    assert_eq!(
+        (a["checked"].as_u64(), a["failed"].as_u64()),
+        (Some(1), Some(0)),
+        "{a}"
+    );
+    assert_eq!(j(d.path(), &["status", "#1"])[0]["color"], "green");
+}
+
 #[test]
 fn hook_without_ledger_and_with_garbage_never_disturbs() {
     let d = tempfile::tempdir().unwrap();

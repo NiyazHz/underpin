@@ -5,7 +5,7 @@ use crate::model::Extractor;
 
 /// `.underpin/allow`: one rule per line, tokens separated by whitespace. If a rule ends with `*`,
 /// a matching prefix of argv suffices. `#` starts a comment. Arguments containing whitespace cannot be allowed.
-/// Observed shell commands (`sh -c X`) are compared with the words of X. Prefix rules (`*`)
+/// Observed shell commands (`bash -c X`, before 0.2.0 `sh -c X`) are compared with the words of X. Prefix rules (`*`)
 /// then only apply if X contains no shell metacharacters; otherwise only exact equality.
 pub fn allowed(root: &Path, argv: &[String]) -> bool {
     let Ok(s) = std::fs::read_to_string(root.join(store::DIR).join("allow")) else {
@@ -13,7 +13,7 @@ pub fn allowed(root: &Path, argv: &[String]) -> bool {
     };
     const META: &str = ";&|<>$`()\\\n'\"*?~{}[]#!";
     let (argv, prefix_ok): (Vec<String>, bool) = match argv {
-        [sh, c, x] if sh == "sh" && c == "-c" => (
+        [sh, c, x] if (sh == "sh" || sh == "bash") && c == "-c" => (
             x.split_whitespace().map(String::from).collect(),
             !x.contains(|ch: char| META.contains(ch)),
         ),
@@ -246,6 +246,7 @@ fn check_command(
         expected_exit,
         files,
         output,
+        merged_output,
     } = &d.payload
     else {
         unreachable!()
@@ -273,10 +274,7 @@ fn check_command(
         };
         return Ok((format!("not run ({why}): {command}"), None));
     }
-    let run = match a.timeout {
-        Some(t) => check::command_with_timeout(&ctx.root, cwd, argv, t),
-        None => check::command(&ctx.root, cwd, argv).map(Some),
-    };
+    let run = check::command_for_check(&ctx.root, cwd, argv, *merged_output, a.timeout);
     let run = match run {
         Ok(None) => {
             let t = a.timeout.map(|t| t.as_secs()).unwrap_or(0);
@@ -308,7 +306,7 @@ fn check_command(
     let exit_ok = expected_exit.matches(run.exit);
     let output_ok = output
         .as_ref()
-        .is_none_or(|e| check::output_matches(e, Some(&run.text()), &run.output));
+        .is_none_or(|e| check::output_matches(e, Some(&run.text()), &run.output_hashes()));
     let good = exit_ok && output_ok;
     let value = run.exit.map(|c| c.to_string());
     let t = if good {

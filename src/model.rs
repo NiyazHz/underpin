@@ -52,6 +52,10 @@ pub enum Payload {
         /// Expectation about the output (v0.2b). Without it the object stays as before (same hash).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         output: Option<OutputExpectation>,
+        /// The output was recorded the way Claude Code reports a Bash call (attach): stdout and stderr in one stream,
+        /// surrounding whitespace trimmed. The audit captures the re-run the same way.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        merged_output: bool,
     },
     Source {
         url: String,

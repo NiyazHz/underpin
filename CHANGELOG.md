@@ -109,6 +109,12 @@ First public release.
   now run with a timeout (`--timeout`, default 120s, also `UNDERPIN_AUDIT_TIMEOUT`; `0s` for none) in their own process group,
   which is killed when the time is up; Ctrl+C is passed on to it. A timed-out check is "could not run" and not counted, not
   refuted; with `--strict` the audit then exits 1.
+- Attached commands (`attach`) are re-run the way Claude Code ran them: in `bash -c` instead of `sh -c` (dash on Debian and Ubuntu
+  broke `source`, `[[ ]]` and the like), and with stdout and stderr captured as one stream. Claude Code reports a Bash call to
+  the hook that way, with the output trimmed (seen in the recorded demo 2 session, Claude Code 2.1.310), so `--output-same` on
+  attached evidence failed its first audit. The re-run is now compared with and without surrounding whitespace. The shell and
+  the capture are stored with the evidence (`argv`, `merged_output`); evidence attached before keeps `sh -c`. `run` executes argv
+  directly, without a shell, as before.
 
 ## [0.1.0] – 2026-10-24
 

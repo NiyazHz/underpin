@@ -81,7 +81,7 @@ impl<'a> Expiry<'a> {
         };
         match expiry.split_once(':') {
             Some(("ttl", d)) => {
-                let end = since + time::duration(d)?;
+                let end = since.saturating_add(time::duration(d)?);
                 (self.now >= end).then(|| {
                     format!(
                         "{expiry} since {checked} on {} expired on {}",

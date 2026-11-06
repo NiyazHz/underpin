@@ -258,3 +258,23 @@ fn time_only_in_replay_ledger_and_never_backwards() {
     r.j(&["--now", "2026-01-10", "claim", "x"]);
     assert_eq!(r.raw(&["--now", "2026-01-05", "claim", "y"]).0, 1);
 }
+
+/// A bad expiry is an error (exit 1), not a panic, on every command that takes one.
+#[test]
+fn bad_expiry_is_an_error_not_a_panic() {
+    let b = Ledger::new(false);
+    b.j(&["claim", "A"]);
+    b.j(&["claim", "B", "--on", "#1"]);
+    for v in ["ttl:5é", "ttl:9223372036854775807d", "until:2026-02-31"] {
+        for args in [
+            vec!["run", "#1", "--expiry", v, "--", "true"],
+            vec!["derive", "#2", "--rule", "r", "--expiry", v],
+        ] {
+            let (c, _, err) = b.raw(&args);
+            assert_eq!(c, 1, "{args:?}: {err}");
+            assert!(err.contains("invalid expiry"), "{args:?}: {err}");
+            assert!(!err.contains("panicked"), "{args:?}: {err}");
+        }
+    }
+    assert_eq!(b.log_lines(), 2, "nothing recorded");
+}

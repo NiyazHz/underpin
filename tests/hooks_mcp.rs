@@ -324,6 +324,30 @@ fn mcp_cite_refuses_a_redirect_to_a_local_address() {
     assert_eq!(c, 0, "{out}{err}");
 }
 
+/// A bad expiry (multibyte, overflow, impossible date) is a tool error; the server keeps answering.
+#[test]
+fn mcp_bad_expiry_is_a_tool_error_and_the_server_stays_up() {
+    let d = ledger();
+    j(d.path(), &["claim", "A"]);
+    j(d.path(), &["claim", "B", "--on", "#1"]);
+    let call = |id: u32, expiry: &str| json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "_meta": meta(), "name": "derive", "arguments": { "claim": "#2", "rule": "r", "expiry": expiry } } });
+    let r = mcp(
+        d.path(),
+        &[
+            call(1, "ttl:5é"),
+            call(2, "ttl:9223372036854775807d"),
+            call(3, "until:2026-02-31"),
+            json!({ "jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": { "_meta": meta(), "name": "status", "arguments": {} } }),
+        ],
+    );
+    assert_eq!(r.len(), 4);
+    for x in &r[..3] {
+        assert_eq!(x["result"]["isError"], true, "{x}");
+        assert!(x.to_string().contains("invalid expiry"), "{x}");
+    }
+    assert_eq!(r[3]["result"]["isError"], false);
+}
+
 #[test]
 fn mcp_legacy_initialize() {
     let d = ledger();

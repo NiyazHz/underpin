@@ -320,3 +320,44 @@ pub(crate) fn concerns(z: &Entry, h: &str) -> bool {
         Event::Observation { .. } => false,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bad_expiry_strings_are_errors() {
+        for v in [
+            "ttl:5é",
+            "ttl:é",
+            "ttl:",
+            "ttl:5",
+            "ttl:-1d",
+            "ttl:9223372036854775807d",
+            "until:2026-02-31",
+            "until:2026-13-01",
+            "until:tomorrow",
+            "until:",
+            "ttl",
+            "until",
+            "forever",
+            "Never",
+            "files:x",
+            "ttl:5d:x",
+            "",
+        ] {
+            assert!(parse_expiry(v).is_err(), "{v:?}");
+        }
+        for v in [
+            "never",
+            "files",
+            "ttl:0s",
+            "ttl:30d",
+            "ttl:12h",
+            "until:2028-02-29",
+            "until:2026-10-23T12:00:00Z",
+        ] {
+            assert_eq!(parse_expiry(v).unwrap(), v);
+        }
+    }
+}

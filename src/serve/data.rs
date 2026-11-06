@@ -552,7 +552,7 @@ const MAX_STEPS: usize = 1500;
 /// End of validity of a piece of evidence from its expiry class and reference time (like `Expiry::reason`, without file expiry).
 fn ends_at(expiry: &str, since: i64) -> Option<i64> {
     match expiry.split_once(':') {
-        Some(("ttl", d)) => Some(since + time::duration(d)?),
+        Some(("ttl", d)) => Some(since.saturating_add(time::duration(d)?)),
         Some(("until", t)) => time::parse(t),
         _ => None,
     }

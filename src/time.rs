@@ -20,14 +20,19 @@ pub fn format(secs: i64) -> String {
     )
 }
 
-/// Parses `YYYY-MM-DDTHH:MM:SSZ` or `YYYY-MM-DD` (midnight UTC).
+/// Parses `YYYY-MM-DDTHH:MM:SSZ` or `YYYY-MM-DD` (midnight UTC). Checks the calendar (no 2026-02-31) and the clock.
 pub fn parse(s: &str) -> Option<i64> {
-    let num = |a: usize, b: usize| s.get(a..b)?.parse::<i64>().ok();
+    let num = |a: usize, b: usize| {
+        let d = s.get(a..b)?;
+        d.bytes()
+            .all(|c| c.is_ascii_digit())
+            .then(|| d.parse::<i64>().ok())?
+    };
     let (y, m, d) = (num(0, 4)?, num(5, 7)?, num(8, 10)?);
     if s.get(4..5)? != "-"
         || s.get(7..8)? != "-"
         || !(1..=12).contains(&m)
-        || !(1..=31).contains(&d)
+        || !(1..=days_in_month(y, m)).contains(&d)
     {
         return None;
     }
@@ -35,25 +40,42 @@ pub fn parse(s: &str) -> Option<i64> {
     if s.len() == 10 {
         return Some(day);
     }
-    if s.len() != 20 || s.get(10..11)? != "T" || !s.ends_with('Z') {
+    if s.len() != 20
+        || s.get(10..11)? != "T"
+        || s.get(13..14)? != ":"
+        || s.get(16..17)? != ":"
+        || !s.ends_with('Z')
+    {
         return None;
     }
-    Some(day + num(11, 13)? * 3600 + num(14, 16)? * 60 + num(17, 19)?)
+    let (h, mi, se) = (num(11, 13)?, num(14, 16)?, num(17, 19)?);
+    (h < 24 && mi < 60 && se < 60).then(|| day + h * 3600 + mi * 60 + se)
 }
 
-/// Duration such as `30d`, `12h`, `90m`, `45s` in seconds.
+fn days_in_month(y: i64, m: i64) -> i64 {
+    match m {
+        2 if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+}
+
+/// Duration such as `30d`, `12h`, `90m`, `45s` in seconds; `None` for anything else, negative values or an overflow.
 pub fn duration(s: &str) -> Option<i64> {
-    let (num, unit) = s.split_at(s.len().checked_sub(1)?);
-    let n: i64 = num.parse().ok()?;
-    Some(
-        n * match unit {
-            "d" => 86_400,
-            "h" => 3600,
-            "m" => 60,
-            "s" => 1,
-            _ => return None,
-        },
-    )
+    let unit = s.chars().last()?;
+    let num = &s[..s.len() - unit.len_utf8()];
+    if num.is_empty() || !num.bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let factor = match unit {
+        'd' => 86_400,
+        'h' => 3600,
+        'm' => 60,
+        's' => 1,
+        _ => return None,
+    };
+    num.parse::<i64>().ok()?.checked_mul(factor)
 }
 
 // Algorithms after Howard Hinnant, "chrono-Compatible Low-Level Date Algorithms"
@@ -92,5 +114,49 @@ mod tests {
         assert_eq!(parse("2026-10-23"), parse("2026-10-23T00:00:00Z"));
         assert_eq!(duration("30d"), Some(2_592_000));
         assert_eq!(parse("2026-13-01"), None);
+        assert_eq!(parse("2028-02-29"), parse("2028-02-29T00:00:00Z"));
+    }
+
+    /// Bad input is `None`, never a panic or an overflow.
+    #[test]
+    fn bad_durations_and_dates() {
+        for d in [
+            "",
+            "d",
+            "5",
+            "5x",
+            "5é",
+            "é",
+            "5dd",
+            "-5d",
+            "+-5d",
+            "1.5h",
+            " 5d",
+            "9223372036854775807d",
+            "106751991167301d",
+        ] {
+            assert_eq!(duration(d), None, "{d:?}");
+        }
+        assert_eq!(
+            duration("106751991167300d"),
+            Some(106_751_991_167_300 * 86_400)
+        );
+        for t in [
+            "2026-02-31",
+            "2026-02-29",
+            "2026-04-31",
+            "2026-00-10",
+            "2026-01-00",
+            "2026-1-01",
+            "+202-01-01",
+            "2026-01-01T24:00:00Z",
+            "2026-01-01T12:60:00Z",
+            "2026-01-01T12:00:60Z",
+            "2026-01-01T12:00:00",
+            "2026-01-01é",
+            "2026-01-0é",
+        ] {
+            assert_eq!(parse(t), None, "{t:?}");
+        }
     }
 }

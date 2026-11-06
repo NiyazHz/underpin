@@ -7,7 +7,7 @@ As of 2026-10-24. Specification: `PREREGISTRATION.md`, tables: `results_tables.m
 
 > Translated from German for v0.2.0; numbers unchanged. The session ledger was converted to the v0.2.0 format and the evaluation
 > re-run; the tables are identical. The agent worked on the German original of the example project (package `kasse`, commit
-> `984025a`; now translated to `project/`, package `checkout`) and wrote its claims in German. The originals and translations are
+> `a8c002e`; now translated to `project/`, package `checkout`) and wrote its claims in German. The originals and translations are
 > in `claims.json`; `results_tables.md` shows the translations, and quotes below give English glosses in brackets.
 
 The agent recorded 10 claims, 8 with command evidence (2 negative) and 2 derivations. All 10 were green.

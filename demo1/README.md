@@ -15,7 +15,7 @@ change the data that the results were computed from.
 | `conclusions.json.raw.json`, `predicates.py.raw.json` | The JSON reply of the Claude CLI for each call: session id, usage, cost and the returned text. |
 
 The prompts that produced them were German too. `prompt_a.md` and `prompt_b.md` are English translations; the German originals
-are at commit `caa083d` (`git show caa083d:demo1/prompt_a.md`). A future run with the translated prompts returns English keys;
+are at commit `fabde8e` (`git show fabde8e:demo1/prompt_a.md`). A future run with the translated prompts returns English keys;
 the scripts read both.
 
 ### Reading the German data

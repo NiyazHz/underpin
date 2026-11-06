@@ -1,7 +1,7 @@
 """The three preregistered code changes of demo 2 (see PREREGISTRATION.md). Each is applied to its own copy
 of the project after the agent session, not one after another.
 
-The recorded session (2026-10-24) ran on the German original of the example project (package `kasse`, commit 984025a);
+The recorded session (2026-10-24) ran on the German original of the example project (package `kasse`, commit a8c002e);
 `demo2/project` is its English translation (package `checkout`). Each change is defined for both, with the same effect.
 
 Usage: uv run --no-project python -I demo2/apply_change.py <project directory> break|neutral|refactor

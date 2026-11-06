@@ -8,7 +8,7 @@ is at the end. Deviations during the build are documented in the commit and in t
 > Translated from German for v0.2.0. Command, flag and field names are given in their current English form
 > (e.g. `--on` instead of `--auf`, `stale` instead of `fällig`); the content and all numbers are unchanged.
 > Preregistered; the content is unchanged by the translation. The German original is `docs/VORGABEN-v0.1.md` at commit
-> `252d4f2`.
+> `f3f78c7`.
 
 ## 1 Motivation
 

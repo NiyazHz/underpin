@@ -1,5 +1,5 @@
 {
- "note": "The 10 claims of the recorded demo 2 session (2026-10-24), written by the agent in German against the German original of the project (package kasse, files preise.py, warenkorb.py, gutschein.py; commit 984025a). `de` is the recorded text and stays as it is in the ledger; `en` is a translation for reading.",
+ "note": "The 10 claims of the recorded demo 2 session (2026-10-24), written by the agent in German against the German original of the project (package kasse, files preise.py, warenkorb.py, gutschein.py; commit a8c002e). `de` is the recorded text and stays as it is in the ledger; `en` is a translation for reading.",
  "claims": {
   "1": {"de": "Die Tests für Preisberechnung (tests.test_preise) laufen erfolgreich.", "en": "The tests for price calculation (tests.test_preise) pass."},
   "2": {"de": "Die Tests für den Warenkorb (tests.test_warenkorb) laufen erfolgreich.", "en": "The tests for the cart (tests.test_warenkorb) pass."},

@@ -1,4 +1,4 @@
-<!-- Translated from the German original used in the run; original at commit caa083d. This comment is not sent to the agent. -->
+<!-- Translated from the German original used in the run; original at commit fabde8e. This comment is not sent to the agent. -->
 You are agent B in a preregistered measurement. For each of the following claims you write a machine-evaluable
 predicate. A program later evaluates the predicates at different points in time over a table of facts.
 

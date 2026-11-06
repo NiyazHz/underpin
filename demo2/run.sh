@@ -1,7 +1,7 @@
 #!/bin/sh
 # Demo 2: one agent session (Claude Code, isolated configuration) in the example project. RUNS ONLY AFTER APPROVAL.
 # The prompt (demo2/prompt.md) and the example project (demo2/project, package `checkout`) are English translations;
-# the recorded run (2026-10-24) used the German originals at commit 984025a (demo2/projekt, package `kasse`).
+# the recorded run (2026-10-24) used the German originals at commit a8c002e (demo2/projekt, package `kasse`).
 # The project was called quipu until 2026-11-06. The preregistered prompt names the MCP tools `mcp__quipu__*`, so the
 # server is registered under that old name here; the binary is underpin.
 # Usage: sh demo2/run.sh <model> <max-budget-usd>

@@ -1,4 +1,4 @@
-<!-- Translated from the German original used in the run; original at commit caa083d. This comment is not sent to the agent. -->
+<!-- Translated from the German original used in the run; original at commit fabde8e. This comment is not sent to the agent. -->
 You are agent A in a preregistered measurement. You get base facts about public GitHub repositories as of {{T0}} (that is "today").
 Each fact has a number #n. You must not use other facts or world knowledge.
 

@@ -3,6 +3,7 @@ name = "underpin"
 description = "A claim–evidence ledger for AI agents (CLI · MCP · hooks): re-checks evidence and flags what breaks"
 license = "MIT OR Apache-2.0"
 version = "0.2.0"
+authors = ["Niyaz Huseyn-zada"]
 edition = "2024"
 rust-version = "1.89"
 repository = "https://github.com/NiyazHz/underpin"

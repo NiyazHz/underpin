@@ -32,6 +32,32 @@ pub struct Ledger {
     first: HashMap<Hash, usize>,
     /// @n → index of the log entry
     pub observations: Vec<usize>,
+    /// How the log file ends (see `Tail`)
+    tail: Tail,
+}
+
+/// The end of `log.jsonl`. A crash during a write can leave an incomplete last line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tail {
+    /// ends with a newline (or is empty)
+    Clean,
+    /// the last line is a complete entry without its newline
+    NoNewline,
+    /// an incomplete last line starts at this byte offset; it is not part of the ledger
+    Incomplete(u64),
+}
+
+/// The lines of the log. An incomplete last line (no newline, not an entry) is returned separately.
+fn split_log(log: &[u8]) -> (Vec<&[u8]>, Option<&[u8]>) {
+    let mut lines: Vec<&[u8]> = log.split(|&c| c == b'\n').collect();
+    let last = lines.pop().filter(|l| !l.is_empty());
+    match last {
+        Some(l) if serde_json::from_slice::<Entry>(l).is_ok() => {
+            lines.push(l);
+            (lines, None)
+        }
+        other => (lines, other),
+    }
 }
 
 #[derive(Debug)]
@@ -132,10 +158,26 @@ impl Ledger {
             numbers: vec![],
             first: HashMap::new(),
             observations: vec![],
+            tail: Tail::Clean,
         };
-        let log = fs::read_to_string(q.join("log.jsonl"))?;
-        for (i, l) in log.lines().enumerate() {
-            let e: Entry = serde_json::from_str(l)
+        let log = fs::read(q.join("log.jsonl"))?;
+        let (lines, incomplete) = split_log(&log);
+        b.tail = match incomplete {
+            Some(l) => {
+                eprintln!(
+                    "underpin: log.jsonl ends with an incomplete line ({} bytes, probably an interrupted write); \
+it is ignored and moved to .underpin/log.incomplete on the next write",
+                    l.len()
+                );
+                Tail::Incomplete((log.len() - l.len()) as u64)
+            }
+            None if log.last().is_some_and(|&c| c != b'\n') => Tail::NoNewline,
+            None => Tail::Clean,
+        };
+        for (i, l) in lines.into_iter().enumerate() {
+            let e: Entry = std::str::from_utf8(l)
+                .map_err(|err| err.to_string())
+                .and_then(|l| serde_json::from_str(l).map_err(|err| err.to_string()))
                 .map_err(|err| Error(format!("log.jsonl line {}: {err}", i + 1)))?;
             if let Event::Record { object, .. } = &e.event {
                 if !b.objects.contains_key(object) {
@@ -148,7 +190,7 @@ impl Ledger {
             if matches!(e.event, Event::Observation { .. }) {
                 b.observations.push(b.entries.len());
             }
-            b.entry_hashes.push(hash_bytes(l.as_bytes()));
+            b.entry_hashes.push(hash_bytes(l));
             b.entries.push(e);
         }
         Ok(b)
@@ -175,10 +217,25 @@ impl Ledger {
         time: &str,
         events: Vec<Event>,
     ) -> Result<()> {
-        let mut f = OpenOptions::new()
-            .append(true)
-            .open(self.root.join(DIR).join("log.jsonl"))?;
+        let path = self.root.join(DIR).join("log.jsonl");
         let mut buf = String::new();
+        match self.tail {
+            Tail::Clean => {}
+            Tail::NoNewline => buf.push('\n'),
+            Tail::Incomplete(at) => {
+                // Keep the fragment for inspection, then cut it off so the new entries start on a clean line
+                let log = fs::read(&path)?;
+                let mut aside = OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(self.root.join(DIR).join("log.incomplete"))?;
+                aside.write_all(&log[at as usize..])?;
+                aside.sync_all()?;
+                OpenOptions::new().write(true).open(&path)?.set_len(at)?;
+            }
+        }
+        self.tail = Tail::Clean;
+        let mut f = OpenOptions::new().append(true).open(&path)?;
         for ev in events {
             let e = Entry {
                 prev: self.entry_hashes.last().cloned(),
@@ -275,16 +332,32 @@ impl Ledger {
                 Err(err) => findings.push(format!("object {name}: {err}")),
             }
         }
-        let log = fs::read_to_string(q.join("log.jsonl"))?;
+        let log = fs::read(q.join("log.jsonl"))?;
+        let (lines, incomplete) = split_log(&log);
+        if let Some(l) = incomplete {
+            findings.push(format!(
+                "log.jsonl line {}: incomplete last line ({} bytes, probably an interrupted write); not part of the \
+ledger, the next write moves it to .underpin/log.incomplete",
+                lines.len() + 1,
+                l.len()
+            ));
+        }
         let (mut prev, mut nr) = (None::<Hash>, 0u64);
         let mut seen_entries = std::collections::HashSet::new();
-        for (i, l) in log.lines().enumerate() {
+        for (i, l) in lines.into_iter().enumerate() {
             let at = format!("log.jsonl line {}", i + 1);
-            let e: Entry = match serde_json::from_str(l) {
-                Ok(e) => e,
+            let parsed = std::str::from_utf8(l)
+                .map_err(|err| err.to_string())
+                .and_then(|t| {
+                    serde_json::from_str::<Entry>(t)
+                        .map(|e| (e, t))
+                        .map_err(|err| err.to_string())
+                });
+            let (e, l) = match parsed {
+                Ok(x) => x,
                 Err(err) => {
                     findings.push(format!("{at}: {err}"));
-                    prev = Some(hash_bytes(l.as_bytes()));
+                    prev = Some(hash_bytes(l));
                     continue;
                 }
             };

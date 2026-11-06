@@ -306,6 +306,43 @@ fn recording_again_after_a_retraction_counts_again() {
     );
 }
 
+/// A crash during a write can leave an incomplete last line. The ledger stays usable (warning), fsck reports the
+/// line, and the next write moves it aside and starts on a clean line. A complete last line without its newline is kept.
+#[test]
+fn incomplete_last_log_line_after_a_crash() {
+    let b = Ledger::new();
+    let a = b.claim("A", &[]);
+    b.j(&["run", &a, "--", "true"]);
+    let log = b.path().join(".underpin/log.jsonl");
+    let good = std::fs::read(&log).unwrap();
+    // cut inside a multibyte character, as an interrupted write may
+    let mut bad = good.clone();
+    bad.extend_from_slice("{\"prev\":\"ab\",\"text\":\"\u{e9}".as_bytes());
+    bad.pop();
+    std::fs::write(&log, &bad).unwrap();
+    let (c, out, err) = b.raw(&["status"]);
+    assert_eq!(c, 0, "{err}");
+    assert!(out.contains("green"), "{out}");
+    assert!(err.contains("incomplete"), "{err}");
+    let (c, out, _) = b.raw(&["fsck"]);
+    assert_eq!(c, 1);
+    assert!(out.contains("incomplete last line"), "{out}");
+    let c2 = b.claim("B", &[]);
+    assert_eq!(c2, "#3");
+    assert_eq!(b.raw(&["fsck"]).0, 0, "{}", b.raw(&["fsck"]).1);
+    assert!(b.raw(&["status"]).2.is_empty());
+    let aside = std::fs::read(b.path().join(".underpin/log.incomplete")).unwrap();
+    assert_eq!(aside, bad[good.len()..]);
+    // complete last line without newline
+    let mut s = std::fs::read(&log).unwrap();
+    assert_eq!(s.pop(), Some(b'\n'));
+    std::fs::write(&log, &s).unwrap();
+    assert_eq!(b.color(&c2), "grey");
+    b.claim("C", &[]);
+    assert_eq!(b.raw(&["fsck"]).0, 0);
+    assert_eq!(b.log_lines(), 5);
+}
+
 #[test]
 fn fsck_detects_flipped_byte() {
     for target in ["object", "log"] {

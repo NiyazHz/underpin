@@ -99,6 +99,9 @@ First public release.
 - `hooks install-git --block` fails closed: it also stops the commit when the audit could not run (exit 1) or underpin is not
   found, and says that `git commit --no-verify` skips the check. Before, exit 1 let the commit through. The exit codes of `audit`
   (0 ran, 1 could not run, 3 a check failed with `--strict`) are documented in the hook and the README.
+- An incomplete last line in `log.jsonl` (a crash during a write) made the whole ledger unreadable. It is now ignored with a
+  warning, `fsck` reports it, and the next write moves it to `.underpin/log.incomplete` and starts on a clean line. A complete last
+  line without its newline is kept and the newline added.
 
 ## [0.1.0] – 2026-10-24
 

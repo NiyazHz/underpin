@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 /// Marker line: only a hook containing this line is replaced.
 pub const MARKER: &str = "# underpin-pre-commit";
 
-/// Exit code of `audit --strict` when a check fails (1 = error, 2 = rejected).
+/// Exit codes of `audit`: 0 ran (with `--strict`: and no check failed), 1 could not run (error),
+/// 3 with `--strict`: at least one check failed. (2 is "rejected", from recording commands.)
 pub const CODE_FAILED: u8 = 3;
 
 fn git(root: &Path, args: &[&str]) -> Result<String> {
@@ -37,33 +38,41 @@ fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
+/// The pre-commit hook. Reporting (`block = false`): never stops a commit. Blocking: stops it when a check
+/// failed and also when the audit could not run or underpin is missing (fail closed).
 pub fn hook_script(rel: &str, block: bool) -> String {
     let target = if rel.is_empty() {
         "\"$(git rev-parse --show-toplevel)\"".to_string()
     } else {
         format!("\"$(git rev-parse --show-toplevel)\"/{}", sh_quote(rel))
     };
-    let end = if block {
+    let stop = if block {
         "  echo \"underpin: commit aborted. Skip the check with: git commit --no-verify\" >&2\n  exit 1"
     } else {
         "  echo \"underpin: committing anyway (to block: underpin hooks install-git --block)\" >&2"
     };
-    format!(
-        "#!/bin/sh\n{MARKER}: created by `underpin hooks install-git`, replaced there.\n\
-# Checks stale evidence; runs only commands from .underpin/allow. Checks the working tree, not the index.\n\
-Q=${{UNDERPIN:-underpin}}\n\
-if ! command -v \"$Q\" >/dev/null 2>&1; then echo \"underpin: not in PATH, audit skipped\" >&2; exit 0; fi\n\
-cd {target} || exit 0\n\
-\"$Q\" audit --allowed-only --strict >&2\n\
-s=$?\n\
-if [ $s -eq {CODE_FAILED} ]; then\n\
-  echo \"underpin: at least one check failed (see above).\" >&2\n\
-{end}\n\
-elif [ $s -ne 0 ]; then\n\
-  echo \"underpin: audit did not run (exit $s), commit continues\" >&2\n\
-fi\n\
-exit 0\n"
-    )
+    [
+        "#!/bin/sh".to_string(),
+        format!("{MARKER}: created by `underpin hooks install-git`, replaced there."),
+        "# Checks stale evidence; runs only commands from .underpin/allow. Checks the working tree, not the index.".into(),
+        format!("# audit exit codes: 0 ran, {CODE_FAILED} a check failed, anything else: the audit could not run."),
+        "Q=${UNDERPIN:-underpin}".into(),
+        "fail() {".into(),
+        "  echo \"underpin: $1\" >&2".into(),
+        stop.into(),
+        "}".into(),
+        "if ! command -v \"$Q\" >/dev/null 2>&1; then fail \"$Q not found, the audit could not run\"; exit 0; fi".into(),
+        format!("cd {target} || {{ fail \"ledger directory not found, the audit could not run\"; exit 0; }}"),
+        "\"$Q\" audit --allowed-only --strict >&2".into(),
+        "s=$?".into(),
+        format!("if [ $s -eq {CODE_FAILED} ]; then"),
+        "  fail \"at least one check failed (see above).\"".into(),
+        "elif [ $s -ne 0 ]; then".into(),
+        "  fail \"the audit could not run (exit $s, see above).\"".into(),
+        "fi".into(),
+        "exit 0\n".into(),
+    ]
+    .join("\n")
 }
 
 /// Writes `pre-commit` into the hooks directory (`git rev-parse --git-path hooks`). Leaves a foreign hook alone.

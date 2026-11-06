@@ -189,12 +189,13 @@ Results in full: `demo1/RESULTS.md`, `demo2/RESULTS.md`, `demo2b/RESULTS.md`, `p
 | `audit [--all] [--dry-run] [--yes \| --allowed-only] [--offline] [--strict]` | re-check stale evidence |
 | `status [#n]`, `why #n` | states and their reasons |
 | `observations`, `attach @n #m [...]` | commands seen by the hook, attach one as evidence |
-| `hooks install-git [--block]` | pre-commit hook: `audit --allowed-only` before every commit |
+| `hooks install-git [--block]` | pre-commit hook: `audit --allowed-only` before every commit; `--block` stops the commit when a check fails or the audit cannot run (`git commit --no-verify` skips it) |
 | `watch [--settle 2s]` | re-check stale evidence when files change (allowlist only) |
 | `serve [--port N]` | read-only web UI on 127.0.0.1 |
 | `graph --dot\|--html`, `show`, `log`, `fsck`, `cache clear`, `mcp`, `hook` | graph export, inspection, integrity, cache, MCP server, Claude Code hook |
 
-Every command accepts `--json`. Exit codes: 0 ok, 1 error, 2 rejected, 3 `audit --strict` with a failed check.
+Every command accepts `--json`. Exit codes: 0 ok, 1 error (for `audit`: it could not run), 2 rejected, 3 `audit --strict` with a
+failed check.
 
 ## Web UI: `underpin serve`
 

@@ -93,6 +93,12 @@ First public release.
 - `cite --quote ' '` (empty or whitespace only) made any page green, since every text contains the empty string; so did an
   `--output-regex` that matches the empty string (`''`, `.*`, `^`). Both are rejected now (CLI and MCP), and such evidence recorded
   earlier fails its next check. Empty `--output-contains` was already rejected.
+- An unreadable directory or a broken symlink anywhere in the project made all file evidence stale, and `audit` ended with an
+  error. Only the listed files matter now: paths that match no pattern are never read, unreadable directories are skipped, a
+  listed file that cannot be read counts as changed (and is rejected when recording).
+- `hooks install-git --block` fails closed: it also stops the commit when the audit could not run (exit 1) or underpin is not
+  found, and says that `git commit --no-verify` skips the check. Before, exit 1 let the commit through. The exit codes of `audit`
+  (0 ran, 1 could not run, 3 a check failed with `--strict`) are documented in the hook and the README.
 
 ## [0.1.0] – 2026-10-24
 

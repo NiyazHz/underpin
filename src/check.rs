@@ -187,11 +187,20 @@ pub fn command(root: &Path, cwd: &str, argv: &[String]) -> Result<Run> {
     })
 }
 
+/// Hash value of a listed file that cannot be read (broken symlink, no permission): differs from every content hash,
+/// so the evidence counts as changed.
+pub const UNREADABLE: &str = "unreadable";
+
 /// Hashes of all files under the root that match one of the patterns (relative paths, with `/`).
-/// Like `file_hashes`, but every pattern must match at least one file when recording.
-/// Otherwise the evidence would never expire (a pattern without matches stays without matches).
+/// Like `file_hashes`, but every pattern must match at least one file when recording, and every matching file
+/// must be readable. Otherwise the evidence would never expire (a pattern without matches stays without matches).
 pub fn file_hashes_for_record(root: &Path, patterns: &[String]) -> Result<BTreeMap<String, Hash>> {
     let m = file_hashes(root, patterns)?;
+    if let Some((f, _)) = m.iter().find(|(_, h)| *h == UNREADABLE) {
+        return err(format!(
+            "file {f} matches a file pattern but cannot be read (broken symlink or no permission)"
+        ));
+    }
     for g in patterns {
         let single = Glob::new(g)
             .map_err(|e| Error(format!("pattern {g}: {e}")))?
@@ -205,34 +214,34 @@ pub fn file_hashes_for_record(root: &Path, patterns: &[String]) -> Result<BTreeM
     Ok(m)
 }
 
+/// Only the matching files count: a path that does not match is never read, so an unreadable directory or a broken
+/// symlink elsewhere changes nothing. A matching file that cannot be read gets the hash `UNREADABLE`.
 pub fn file_hashes(root: &Path, patterns: &[String]) -> Result<BTreeMap<String, Hash>> {
     let mut m = BTreeMap::new();
     walk_files(root, patterns, |rel, p| {
-        m.insert(rel, hash_bytes(&std::fs::read(p)?));
-        Ok(())
+        let h = std::fs::read(p).map_or_else(|_| UNREADABLE.to_string(), |c| hash_bytes(&c));
+        m.insert(rel, h);
     })?;
     Ok(m)
 }
 
-/// Length and modification time of the matching files (watch: cheaper than hashes).
+/// Length and modification time of the matching files (watch: cheaper than hashes); unreadable ones are left out.
 pub fn file_stamps(
     root: &Path,
     patterns: &[String],
 ) -> Result<BTreeMap<String, (u64, Option<std::time::SystemTime>)>> {
     let mut m = BTreeMap::new();
     walk_files(root, patterns, |rel, p| {
-        let md = std::fs::metadata(p)?;
-        m.insert(rel, (md.len(), md.modified().ok()));
-        Ok(())
+        if let Ok(md) = std::fs::metadata(p) {
+            m.insert(rel, (md.len(), md.modified().ok()));
+        }
     })?;
     Ok(m)
 }
 
-fn walk_files(
-    root: &Path,
-    patterns: &[String],
-    mut f: impl FnMut(String, &Path) -> Result<()>,
-) -> Result<()> {
+/// Calls `f` for every non-directory entry that matches a pattern. Directories that cannot be read are skipped
+/// (files in them count as missing); symlinks are not followed into directories.
+fn walk_files(root: &Path, patterns: &[String], mut f: impl FnMut(String, &Path)) -> Result<()> {
     if patterns.is_empty() {
         return Ok(());
     }
@@ -243,14 +252,23 @@ fn walk_files(
     let set = b.build().map_err(|e| Error(e.to_string()))?;
     let mut stack = vec![root.to_path_buf()];
     while let Some(d) = stack.pop() {
-        for e in std::fs::read_dir(&d)? {
-            let e = e?;
+        let Ok(entries) = std::fs::read_dir(&d) else {
+            if d == root {
+                return err(format!("cannot read the ledger root {}", root.display()));
+            }
+            continue;
+        };
+        for e in entries.flatten() {
             let p = e.path();
             let name = e.file_name();
-            if e.file_type()?.is_dir() {
+            let Ok(t) = e.file_type() else { continue };
+            if t.is_dir() {
                 if name != ".git" && name != crate::store::DIR {
                     stack.push(p);
                 }
+                continue;
+            }
+            if t.is_symlink() && std::fs::metadata(&p).is_ok_and(|m| m.is_dir()) {
                 continue;
             }
             let rel = p
@@ -259,7 +277,7 @@ fn walk_files(
                 .to_string_lossy()
                 .replace('\\', "/");
             if set.is_match(&rel) {
-                f(rel, &p)?;
+                f(rel, &p);
             }
         }
     }

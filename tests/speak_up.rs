@@ -487,6 +487,48 @@ fn pre_commit_reports_and_blocks_on_request() {
     assert_eq!(color(&u, &d, "#1"), "green");
 }
 
+/// The blocking hook fails closed: an audit that could not run (exit 1) or a missing binary blocks the commit too,
+/// and the message names `git commit --no-verify`. The reporting hook lets the commit through.
+#[test]
+fn blocking_pre_commit_fails_closed() {
+    let u = Env::new();
+    let (repo, d) = git_project(&u);
+    u.ok(&d, &["hooks", "install-git", "--block"]);
+    let log = d.join(".underpin/log.jsonl");
+    let good = std::fs::read_to_string(&log).unwrap();
+    std::fs::write(&log, format!("damaged line\n{good}")).unwrap();
+    std::fs::write(d.join("value.txt"), "30 \n").unwrap();
+    let (c, out) = git(&repo, &["commit", "-qam", "audit cannot run"]);
+    assert_ne!(c, 0, "{out}");
+    assert!(
+        out.contains("audit could not run") && out.contains("--no-verify"),
+        "{out}"
+    );
+    let missing = Command::new("git")
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-qam",
+            "no binary",
+        ])
+        .current_dir(&repo)
+        .env("UNDERPIN", "/nonexistent/underpin")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .output()
+        .unwrap();
+    let out = String::from_utf8_lossy(&missing.stderr);
+    assert!(!missing.status.success(), "{out}");
+    assert!(out.contains("--no-verify"), "{out}");
+    u.ok(&d, &["hooks", "install-git"]);
+    let (c, out) = git(&repo, &["commit", "-qam", "reported only"]);
+    assert_eq!(c, 0, "{out}");
+    assert!(out.contains("audit could not run"), "{out}");
+}
+
 #[test]
 fn watch_checks_after_file_change() {
     let u = Env::new();

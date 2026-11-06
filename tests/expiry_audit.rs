@@ -278,3 +278,46 @@ fn bad_expiry_is_an_error_not_a_panic() {
     }
     assert_eq!(b.log_lines(), 2, "nothing recorded");
 }
+
+/// Only the listed files affect file evidence: an unreadable directory or a broken symlink elsewhere changes
+/// nothing, and `audit --strict` runs. A listed file that cannot be read counts as changed.
+#[test]
+fn unreadable_paths_that_are_not_listed_do_not_matter() {
+    use std::os::unix::fs::PermissionsExt;
+    let b = Ledger::new(false);
+    std::fs::write(b.path().join("a.txt"), "x").unwrap();
+    std::fs::write(b.path().join(".underpin/allow"), "true\n").unwrap();
+    b.j(&["claim", "A"]);
+    b.j(&["run", "#1", "--files", "a.txt", "--", "true"]);
+    b.j(&["claim", "B"]);
+    b.j(&["run", "#3", "--files", "*.txt", "--", "true"]);
+    let secret = b.path().join("secret");
+    std::fs::create_dir(&secret).unwrap();
+    std::fs::write(secret.join("hidden.txt"), "x").unwrap();
+    std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let unreadable = std::fs::read_dir(&secret).is_err(); // not as root
+    std::os::unix::fs::symlink("nowhere", b.path().join("broken")).unwrap();
+    if unreadable {
+        assert_eq!(b.color("#1", &[]), "green");
+        assert_eq!(
+            b.color("#3", &[]),
+            "green",
+            "*.txt does not reach into secret/"
+        );
+        let (c, out, err) = b.raw(&["audit", "--allowed-only", "--strict"]);
+        assert_eq!(c, 0, "{out}{err}");
+    }
+    // A listed path that cannot be read: rejected when recording, counts as changed afterwards
+    std::os::unix::fs::symlink("nowhere", b.path().join("b.txt")).unwrap();
+    let (c, _, err) = b.raw(&["run", "#1", "--files", "b.txt", "--", "true"]);
+    assert_eq!(c, 1);
+    assert!(
+        err.contains("b.txt") && err.contains("cannot be read"),
+        "{err}"
+    );
+    assert_eq!(b.color("#1", &[]), "green");
+    assert_eq!(b.color("#3", &[]), "amber");
+    let why = b.raw(&["why", "#3"]).1;
+    assert!(why.contains("b.txt"), "{why}");
+    std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o755)).unwrap();
+}

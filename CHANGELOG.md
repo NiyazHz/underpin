@@ -102,6 +102,9 @@ First public release.
 - An incomplete last line in `log.jsonl` (a crash during a write) made the whole ledger unreadable. It is now ignored with a
   warning, `fsck` reports it, and the next write moves it to `.underpin/log.incomplete` and starts on a clean line. A complete last
   line without its newline is kept and the newline added.
+- MCP `attach` turned `"exit": 1.0` (a JSON number with a fraction part, as some clients send integers) into exit 0 without a word.
+  Integer-valued numbers now map to their code; anything else (`1.5`, `true`, out of range) is an error. `limit` of `observations`
+  and `buckets` of `cite` are checked the same way instead of being dropped.
 
 ## [0.1.0] – 2026-10-24
 

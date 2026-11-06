@@ -245,10 +245,20 @@ impl Server {
                 let x = match (s("quote"), s("json_path")) {
                     (Some(text), None) => Extractor::Quote { text },
                     (None, Some(path)) => {
-                        let buckets: Vec<f64> = a["buckets"]
-                            .as_array()
-                            .map(|v| v.iter().filter_map(Value::as_f64).collect())
-                            .unwrap_or_default();
+                        let buckets: Vec<f64> = match &a["buckets"] {
+                            Value::Null => vec![],
+                            Value::Array(v) => v
+                                .iter()
+                                .map(|x| {
+                                    x.as_f64().ok_or_else(|| {
+                                        Error(format!("`buckets`: numbers only, not {x}"))
+                                    })
+                                })
+                                .collect::<Result<_>>()?,
+                            v => {
+                                return Err(Error(format!("`buckets`: a list of numbers, not {v}")));
+                            }
+                        };
                         Extractor::Json {
                             path,
                             buckets: (!buckets.is_empty()).then_some(buckets),
@@ -275,12 +285,28 @@ impl Server {
                 s("expiry"),
                 a["strict"] == true,
             ),
-            "observations" => hook::observations(&ctx, a["limit"].as_u64().unwrap_or(20) as usize),
+            "observations" => {
+                let limit = match &a["limit"] {
+                    Value::Null => 20,
+                    Value::Number(n) => whole_i32(n)
+                        .and_then(|n| usize::try_from(n).ok())
+                        .ok_or_else(|| Error(format!("`limit`: a whole number ≥ 0, not {n}")))?,
+                    v => return Err(Error(format!("`limit`: a whole number ≥ 0, not {v}"))),
+                };
+                hook::observations(&ctx, limit)
+            }
             "attach" => {
                 let exit = match &a["exit"] {
-                    Value::Number(n) => Exit::Code(n.as_i64().unwrap_or(0) as i32),
+                    Value::Null => Exit::Code(0),
+                    Value::Number(n) => Exit::Code(whole_i32(n).ok_or_else(|| {
+                        Error(format!("`exit`: a whole number or \"nonzero\", not {n}"))
+                    })?),
                     Value::String(t) => ops::parse_exit(t)?,
-                    _ => Exit::Code(0),
+                    v => {
+                        return Err(Error(format!(
+                            "`exit`: a whole number or \"nonzero\", not {v}"
+                        )));
+                    }
                 };
                 let args = AttachArgs {
                     observation: required("observation")?,
@@ -327,6 +353,17 @@ fn guarded(line: &str, handle: impl FnOnce() -> Option<Value>) -> Option<Value> 
                 None,
             ))
         }
+    }
+}
+
+/// An integer-valued JSON number (1 or 1.0) in the range of i32; `None` for 1.5, 1e10 and the like.
+fn whole_i32(n: &serde_json::Number) -> Option<i32> {
+    match n.as_i64() {
+        Some(i) => i32::try_from(i).ok(),
+        None => n
+            .as_f64()
+            .filter(|f| f.fract() == 0.0 && (f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(f))
+            .map(|f| f as i32),
     }
 }
 

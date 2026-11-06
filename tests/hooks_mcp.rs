@@ -348,6 +348,41 @@ fn mcp_bad_expiry_is_a_tool_error_and_the_server_stays_up() {
     assert_eq!(r[3]["result"]["isError"], false);
 }
 
+/// `exit` as a JSON number: integer-valued numbers (1, 1.0) are that code; anything else is an error, never a silent 0.
+#[test]
+fn mcp_attach_exit_numbers() {
+    let d = ledger();
+    j(d.path(), &["claim", "the build fails"]);
+    let fail = hook_input(
+        d.path(),
+        "PostToolUseFailure",
+        "make",
+        json!({ "error": "Exit code 1\nmake: *** error", "is_interrupt": false }),
+    );
+    underpin(d.path(), &["hook"], &fail);
+    let attach = |id: u32, exit: Value| json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "_meta": meta(), "name": "attach", "arguments": { "observation": "@1", "claim": "#1", "exit": exit } } });
+    let r = mcp(
+        d.path(),
+        &[
+            attach(1, json!(1.0)),
+            attach(2, json!(1)),
+            attach(3, json!("nonzero")),
+            attach(4, json!(1.5)),
+            attach(5, json!(true)),
+            attach(6, json!(4294967297u64)),
+            attach(7, json!([1])),
+        ],
+    );
+    for x in &r[..3] {
+        assert_eq!(x["result"]["isError"], false, "{x}");
+        assert_eq!(x["result"]["structuredContent"]["ok"], true, "{x}");
+    }
+    for x in &r[3..] {
+        assert_eq!(x["result"]["isError"], true, "{x}");
+        assert!(x.to_string().contains("exit"), "{x}");
+    }
+}
+
 #[test]
 fn mcp_legacy_initialize() {
     let d = ledger();

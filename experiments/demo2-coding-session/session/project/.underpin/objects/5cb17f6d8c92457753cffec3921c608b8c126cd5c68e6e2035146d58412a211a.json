@@ -1,0 +1,1 @@
+{"argv":["sh","-c","uv run --no-project python -m unittest tests.test_warenkorb"],"checker":"unknown","claim":"9890689f7230ad1c8dc4f2f3d039acea2981488d0e119f8ffe8954c191faefd6","cwd":".","expected_exit":{"code":0},"expiry":"files","files":["kasse/warenkorb.py","kasse/preise.py","tests/test_warenkorb.py"],"object":"evidence","type":"command"}

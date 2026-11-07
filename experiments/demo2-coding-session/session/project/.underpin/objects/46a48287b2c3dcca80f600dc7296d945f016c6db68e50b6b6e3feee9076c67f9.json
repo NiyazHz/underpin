@@ -1,0 +1,1 @@
+{"checker":"unknown","claim":"aa3aa9f192ea9366601409d654712623728b6564931290b9438a1e042a159f1d","expiry":"never","object":"evidence","rule":"#5 und #7 zeigen die Ablehnung oberhalb und unterhalb des Bereichs, #6 zeigt, dass die Obergrenze 30 akzeptiert wird; zusammen ergibt das den Bereich 0 bis 30.","type":"derivation"}

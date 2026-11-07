@@ -1,7 +1,7 @@
 # Experiments
 
 Each study was preregistered: its question, metrics and scoring were committed before the data was analyzed or the run started,
-and the result is reported as it came out, negative or not. Raw data is not in the repository.
+and the result is reported as it came out, negative or not. Raw data is not in the repository, except the small recorded demo 2 session.
 
 | Study | Question | Result in one sentence |
 |---|---|---|
@@ -17,9 +17,11 @@ and the result is reported as it came out, negative or not. Raw data is not in t
   experiments repository) are not. `phase1b-swebench/download.py` fetches them into `data/`.
 - **Demo 1:** the results files, the scripts and the recorded agent outputs are here. The replay itself needs the snapshot of the
   GitHub API responses it was run against (about 67 MB), which is not in the repository, so it cannot be re-run from a clone.
-- **Demo 2 and 2b:** the prompt, the example project and the evaluation scripts are here. The recorded session (its ledger and
-  transcript) is not, so `evaluate.py` and `demo2b-scripted/run.sh` need a session of your own (`run.sh`, which uses a Claude Code
-  login and tokens).
+- **Demo 2 and 2b:** everything is here, including the recorded session ([demo2-coding-session/session/](demo2-coding-session/session/):
+  the project with its ledger, and the transcript with local paths replaced by placeholders). After `cargo build --release`, both
+  re-run without tokens: `uv run --no-project python -I experiments/demo2-coding-session/evaluate.py "$PWD/target/release/underpin"`
+  prints `results_tables.md`, `sh experiments/demo2b-scripted/run.sh` prints `output.txt` (up to timestamps and the repository
+  path). Only a new agent session (`demo2-coding-session/run.sh`) needs a Claude Code login and tokens.
 
 ## Names, paths and translations
 
@@ -44,5 +46,5 @@ and the result is reported as it came out, negative or not. Raw data is not in t
 | `phase1b-swebench/PREREGISTRATION.md` | The evidence labels were *frisch/veraltet/widersprochen/unbelegt*; here and in the scripts *fresh/stale/contradicted/unsupported*. |
 | `phase1c-swebench/PREREGISTRATION.md`, `RESULTS.md` | `exploratory_quality.md` was `explorativ_guete.md`. `results_tables.md` was regenerated from the raw data with the translated script and is identical. |
 | `demo1-research-aging/PREREGISTRATION.md`, `RESULTS.md` | `facts.py` was `fakten.py`, `conclusions.json` was `folgerungen.json`. The tables were regenerated with the v0.2.0 binary and are identical. The prompts are translated (originals at commit `fabde8e`); the agents' outputs stay German, see [demo1-research-aging/README.md](demo1-research-aging/README.md). |
-| `demo2-coding-session/PREREGISTRATION.md`, `RESULTS.md` | `run.sh` was `lauf.sh`, `apply_change.py` was `aendern.py`, `evaluate.py` was `auswerten.py`, `truth.json` was `wahrheit.json`. The session ran on the German example project and prompt (commit `a8c002e`), and the texts name them as they were; they are now translated: `projekt/` → `project/`, package `kasse` → `checkout`, `preise.py` → `prices.py`, `gutschein.py` → `voucher.py`, `warenkorb.py` → `cart.py`, `MAX_RABATT` → `MAX_DISCOUNT`, tests likewise. The session ledger was converted to the v0.2.0 format and the evaluation re-run with identical tables. The agent's ten claims stay German; translations in [claims.json](demo2-coding-session/claims.json), English glosses in brackets in the results. |
+| `demo2-coding-session/PREREGISTRATION.md`, `RESULTS.md` | `run.sh` was `lauf.sh`, `apply_change.py` was `aendern.py`, `evaluate.py` was `auswerten.py`, `truth.json` was `wahrheit.json`. The session ran on the German example project and prompt (commit `a8c002e`), and the texts name them as they were; they are now translated: `projekt/` → `project/`, package `kasse` → `checkout`, `preise.py` → `prices.py`, `gutschein.py` → `voucher.py`, `warenkorb.py` → `cart.py`, `MAX_RABATT` → `MAX_DISCOUNT`, tests likewise. The session ledger was converted to the v0.2.0 format (`.quipu/` → `.underpin/`, in `session/`) and the evaluation re-run with identical tables. The agent's ten claims stay German; translations in [claims.json](demo2-coding-session/claims.json), English glosses in brackets in the results. |
 | `demo2b-scripted/RESULTS.md`, `output.txt` | `output.txt` is the transcript of a re-run with the 0.2.0 binary on the converted demo 2 ledger (2026-11-06): the same outcome as the recorded run, which differed only in the old name and the timestamps. The three claims the script adds are English; the other German lines are the demo 2 agent's claims, and paths such as `kasse/preise.py` are those of the recorded project. |

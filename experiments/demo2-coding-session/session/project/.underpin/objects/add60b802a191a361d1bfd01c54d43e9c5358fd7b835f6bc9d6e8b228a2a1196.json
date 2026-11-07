@@ -1,0 +1,1 @@
+{"argv":["sh","-c","uv run --no-project python -m unittest"],"checker":"unknown","claim":"aacaaea7c31239b7bda9d401df50ab72d67ad5cf71e8d60ea7776d7b5f3ac906","cwd":".","expected_exit":{"code":0},"expiry":"files","files":["kasse/*.py","tests/*.py"],"object":"evidence","type":"command"}

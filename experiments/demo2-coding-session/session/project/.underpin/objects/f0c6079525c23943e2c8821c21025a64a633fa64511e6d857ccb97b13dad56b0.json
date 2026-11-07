@@ -1,0 +1,1 @@
+{"argv":["sh","-c","uv run --no-project python -m kasse 100 31"],"checker":"unknown","claim":"5989b6843207f8cf81642858d66fb56f8d90f9d31bd0838aac4b636e834fe3c5","cwd":".","expected_exit":{"code":2},"expiry":"files","files":["kasse/__main__.py","kasse/preise.py"],"object":"evidence","type":"command"}

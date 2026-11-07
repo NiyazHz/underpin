@@ -1,20 +1,19 @@
 #!/bin/sh
 # Demo 2b (v0.2b): underpin speaks up by itself. No agent and no tokens, on a copy of the demo 2 ledger.
 # Spec: docs/dev/SPEC-v0.2b.md. Results: experiments/demo2b-scripted/RESULTS.md, transcript: experiments/demo2b-scripted/output.txt.
-# Usage: sh experiments/demo2b-scripted/run.sh   (recreates data/demo2b/; needs data/demo2/session from demo 2)
+# Usage: sh experiments/demo2b-scripted/run.sh [<demo 2 session>]   (recreates data/demo2b/; by default on the recorded session
+# in experiments/demo2-coding-session/session)
 # The demo 2 session ran on the German original of the example project (package `kasse`, commit a8c002e), so the paths
 # below (kasse/*.py, kasse/preise.py, MAX_RABATT) are those of the recorded project, and the agent's ten claims are German
 # (translations: experiments/demo2-coding-session/claims.json).
 set -eu
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 Q=$REPO/target/release/underpin
-SOURCE=$REPO/data/demo2/session/project
+SOURCE=${1:-$REPO/experiments/demo2-coding-session/session}/project
 Z=$REPO/data/demo2b
-# The demo 2 session was recorded when the project was called quipu: its ledger folder is `.quipu`. The copy gets the new name.
-[ -d "$SOURCE/.quipu" ] || [ -d "$SOURCE/.underpin" ] || { echo "missing: $SOURCE (demo 2)"; exit 1; }
+[ -d "$SOURCE/.underpin" ] || { echo "missing: $SOURCE/.underpin (demo 2)"; exit 1; }
 rm -rf "$Z" && mkdir -p "$Z" && cp -r "$SOURCE" "$Z/project"
 cd "$Z/project"
-[ -d .quipu ] && [ ! -e .underpin ] && mv .quipu .underpin
 # No Python bytecode: the break changes the same number of bytes within the same second, an old .pyc would still apply
 find . -name __pycache__ -type d -prune -exec rm -rf {} +
 export PYTHONDONTWRITEBYTECODE=1

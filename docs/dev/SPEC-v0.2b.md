@@ -168,7 +168,7 @@ takes one step.
 
 ## Demo 2b (no tokens, scripted)
 
-`experiments/demo2b-scripted/run.sh` on a copy of the demo 2 ledger (`data/demo2/session/project`, to `data/demo2b/`):
+`experiments/demo2b-scripted/run.sh` on a copy of the demo 2 ledger (`experiments/demo2-coding-session/session/project`, to `data/demo2b/`):
 
 1. `git init` and a commit, `quipu hooks install-git --block`.
 2. Record 6a and 6b with `quipu run` and output matching.

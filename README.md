@@ -143,8 +143,9 @@ work and checked it; fresh reviewer agents reviewed the specifications and the r
 The agents worked under fixed rules: install nothing system-wide, never push without approval, preregister before looking at
 results, and publish negative results too. Commits carry only the author's name; assume agent involvement throughout, as
 described here. It was built under the principle it implements: what this README says underpin does is backed by a test or a
-script you can run from a clone, what it says was measured by a results file in the repository; experiments/README.md lists what
-re-running a measurement needs beyond the repository, and the few live observations that cannot be re-run say so.
+script you can run from a clone, what it says was measured by a results file in the repository. The demo 2 evaluation and
+demo 2b re-run from a clone as they are; for the other studies, [experiments/README.md](experiments/README.md) lists the data
+that is not in the repository, and the few live observations that cannot be re-run say so.
 
 ## License
 

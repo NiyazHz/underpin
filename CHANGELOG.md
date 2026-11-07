@@ -11,7 +11,7 @@ First public release.
 - **Renamed from quipu to underpin** (2026-11-06): crate and binary `underpin`, ledger folder `.underpin/`, environment variables
   `UNDERPIN_*`, MCP server `underpin`, hook command `underpin hook`. There is no compatibility layer for the old name. Recorded
   data and preregistered documents from before keep it (explained in `experiments/README.md`, with a one-line pointer in each); the
-  demo scripts call the new binary and translate the old ledger folder `.quipu/` where recorded data has it.
+  demo scripts call the new binary, and the recorded demo 2 ledger in the repository was converted to `.underpin/`.
 - **Everything is in English:** CLI commands and flags, messages, hook and MCP texts, the web UI, docs and code.
   - Flags: `--auf` → `--on`, `--dateien` → `--files`, `--verfall` → `--expiry`, `--pruefmittel` → `--checker`,
     `--grund` → `--reason`, `--regel` → `--rule`, `--zitat` → `--quote`, `--json-pfad` → `--json-path`, `--stufen` → `--buckets`,
@@ -70,6 +70,9 @@ First public release.
   `demo1-research-aging`, `demo2-coding-session`, `demo2b-scripted`) with a one-page overview, `experiments/README.md`, that also
   explains the old name, the moved paths and the translations once; specifications, v0.2 results, the hook spike and the live test
   plan are in `docs/dev/`.
+- The recorded demo 2 session is in the repository (`experiments/demo2-coding-session/session/`: the project with its ledger, and
+  the transcript with local paths and request IDs replaced by placeholders), so the demo 2 evaluation and demo 2b re-run from a
+  clone without tokens.
 - A shorter README (the problem, quickstart, results in three bullets, limitations); the reference material moved to
   `docs/how-it-works.md` (model, Claude Code, web UI, FAQ, roadmap) and `docs/reference.md` (commands, evidence, expiry, exit
   codes, files, environment variables). The security model is in `SECURITY.md`.

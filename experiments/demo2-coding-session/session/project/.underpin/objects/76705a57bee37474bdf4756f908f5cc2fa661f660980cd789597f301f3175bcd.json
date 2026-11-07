@@ -1,0 +1,1 @@
+{"argv":["sh","-c","uv run --no-project python -m unittest tests.test_preise"],"checker":"unknown","claim":"747c1750d1ce1ed89b97b5265580df6f42e4daf18601871ff870b551a8941c52","cwd":".","expected_exit":{"code":0},"expiry":"files","files":["kasse/preise.py","tests/test_preise.py"],"object":"evidence","type":"command"}

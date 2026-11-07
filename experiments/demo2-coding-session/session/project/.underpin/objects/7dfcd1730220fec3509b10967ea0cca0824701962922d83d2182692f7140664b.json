@@ -1,0 +1,1 @@
+{"argv":["sh","-c","uv run --no-project python -m unittest tests.test_gutschein"],"checker":"unknown","claim":"b8de8e7f5218ba6295fce0f2330501697889184b2282cd34986bf784b1db8f6f","cwd":".","expected_exit":{"code":0},"expiry":"files","files":["kasse/gutschein.py","tests/test_gutschein.py"],"object":"evidence","type":"command"}

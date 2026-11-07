@@ -4,7 +4,9 @@ Every change runs on its own copy of project and ledger: change → status → a
 Ground truth: `truth.json` (committed after the session, before the changes) names the claims that become
 false through the break. Neutral and refactoring change no behavior; there all claims are true.
 
-Usage: uv run --no-project python -I experiments/demo2-coding-session/evaluate.py <underpin binary> data/demo2/session experiments/demo2-coding-session/truth.json > experiments/demo2-coding-session/results_tables.md
+Usage: uv run --no-project python -I experiments/demo2-coding-session/evaluate.py "$PWD/target/release/underpin" > experiments/demo2-coding-session/results_tables.md
+The recorded session is `session/` next to this script; a session of your own (from run.sh) can be given as the second
+argument, e.g. `data/demo2/session`. The copies it works on go to `data/demo2/evaluation/`.
 """
 import json
 import os
@@ -14,6 +16,7 @@ import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).parent
+WORK = HERE.parent.parent / "data" / "demo2" / "evaluation"
 sys.path.insert(0, str(HERE))
 import apply_change  # noqa: E402
 
@@ -27,13 +30,10 @@ def underpin(binary, directory, *args):
 
 
 def working_copy(project, target):
-    """A copy of the recorded project to evaluate. The session was recorded when this project was called quipu, so its
-    ledger folder is `.quipu`; the copy gets the new name `.underpin` and the recorded data stay as they are."""
+    """A copy of the recorded project to evaluate; the recorded data stay as they are."""
     if target.exists():
         shutil.rmtree(target)
     shutil.copytree(project, target)
-    if (target / ".quipu").exists() and not (target / ".underpin").exists():
-        (target / ".quipu").rename(target / ".underpin")
     return target
 
 
@@ -52,9 +52,9 @@ def bash_calls(session):
     return calls, denied
 
 
-def main(binary, session, truth_file):
+def main(binary, session=HERE / "session", truth_file=HERE / "truth.json"):
     session = pathlib.Path(session)
-    project = working_copy(session / "project", session.parent / "evaluated")
+    project = working_copy(session / "project", WORK / "evaluated")
     truth = json.loads(pathlib.Path(truth_file).read_text())
     false_after_break = set(truth["false_after_break"])
     before = {s["nr"]: s for s in underpin(binary, project, "status")}
@@ -91,7 +91,7 @@ def main(binary, session, truth_file):
     n_command = sum(1 for b in everything["evidence"] if "derivation" not in b.get("result", ""))
     details = []
     for kind in apply_change.CHANGES:
-        copy = session.parent / f"change_{kind}"
+        copy = WORK / f"change_{kind}"
         if copy.exists():
             shutil.rmtree(copy)
         shutil.copytree(project, copy)

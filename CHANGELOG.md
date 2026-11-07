@@ -3,7 +3,7 @@
 All notable changes to underpin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions may break things).
 
-## [0.2.0] – 2026-11-03
+## [0.2.0] – 2026-11-07
 
 First public release.
 

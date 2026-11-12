@@ -413,6 +413,25 @@ fn reclaiming_a_retracted_claim_warns_who_retracted_it() {
     assert_eq!(cli["revives_retracted"]["reason"], "gone", "{cli}");
 }
 
+/// An empty or whitespace-only claim text is an error, on the command line and over MCP; nothing is recorded.
+#[test]
+fn empty_claim_text_is_rejected() {
+    let d = ledger();
+    for text in ["", "  \n\t"] {
+        let (c, _, err) = underpin(d.path(), &["claim", text], "");
+        assert_ne!(c, 0);
+        assert!(err.contains("empty"), "{err}");
+    }
+    let r = mcp(
+        d.path(),
+        &[
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "_meta": meta(), "name": "claim", "arguments": { "text": " " } } }),
+        ],
+    );
+    assert_eq!(r[0]["result"]["isError"], true, "{}", r[0]);
+    assert_eq!(j(d.path(), &["status"]), json!([]));
+}
+
 /// `exit` as a JSON number: integer-valued numbers (1, 1.0) are that code; anything else is an error, never a silent 0.
 #[test]
 fn mcp_attach_exit_numbers() {

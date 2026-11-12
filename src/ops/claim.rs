@@ -10,6 +10,9 @@ pub fn claim(
     topic: Option<String>,
     strict: bool,
 ) -> Result<Reply> {
+    if text.trim().is_empty() {
+        return err("the claim text is empty");
+    }
     let (_l, b) = store::lock(&ctx.root)?;
     let mut depends_on = on
         .iter()

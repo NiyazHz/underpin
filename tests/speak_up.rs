@@ -545,22 +545,27 @@ fn watch_checks_after_file_change() {
     let mut first = String::new();
     out.read_line(&mut first).unwrap();
     assert!(first.contains("1 file(s)"), "{first}");
+    // Wait for watch's own report, not for the claim to turn red: the audit records its check before watch prints it.
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for line in out.lines() {
+            if tx.send(line.unwrap_or_default()).is_err() {
+                break;
+            }
+        }
+    });
     std::fs::write(d.join("value.txt"), "50\n").unwrap();
-    let start = Instant::now();
-    while color(&u, &d, "#1") != "red" {
-        assert!(
-            start.elapsed() < Duration::from_secs(15),
-            "watch did not check"
-        );
-        std::thread::sleep(Duration::from_millis(300));
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let mut rest = String::new();
+    while !(rest.contains("change detected") && rest.contains("FAIL")) {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match rx.recv_timeout(left) {
+            Ok(line) => rest.push_str(&(line + "\n")),
+            Err(_) => panic!("watch did not report the check: {rest}"),
+        }
     }
     drop(child);
-    let mut rest = String::new();
-    let _ = out.read_to_string(&mut rest);
-    assert!(
-        rest.contains("change detected") && rest.contains("FAIL"),
-        "{rest}"
-    );
+    assert_eq!(color(&u, &d, "#1"), "red");
 }
 
 // ---------- 4 Output matching ----------

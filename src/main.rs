@@ -64,6 +64,7 @@ enum Cmd {
     },
     /// Run a command and record it as evidence
     Run {
+        /// The claim: #n or a hash prefix
         claim: String,
         /// Expected exit code: a number or `nonzero`
         #[arg(long, default_value = "0")]
@@ -84,7 +85,9 @@ enum Cmd {
     },
     /// Fetch a source and record it as evidence
     Cite {
+        /// The claim: #n or a hash prefix
         claim: String,
+        /// http(s) URL of the source
         url: String,
         /// Verbatim quote that must appear in the content (whitespace collapsed)
         #[arg(
@@ -111,7 +114,9 @@ enum Cmd {
     },
     /// Record derivation evidence (the claim needs premises)
     Derive {
+        /// The claim with premises (claim --on): #n or a hash prefix
         claim: String,
+        /// Why the claim follows from its premises, in words
         #[arg(long)]
         rule: String,
         /// Default never; until:<date> for conclusions bound to a date
@@ -123,7 +128,9 @@ enum Cmd {
     },
     /// Retract a claim or a single piece of evidence
     Retract {
+        /// The claim or piece of evidence: #n or a hash prefix
         object: String,
+        /// Why it is withdrawn (shown in why, status and the web UI)
         #[arg(long)]
         reason: String,
     },
@@ -163,15 +170,20 @@ enum Cmd {
     },
     /// Attach observation @n as command evidence to a claim
     Attach {
+        /// The observation: @n (see `underpin observations`)
         observation: String,
+        /// The claim: #n or a hash prefix
         claim: String,
+        /// Expected exit code: a number or `nonzero`
         #[arg(long, default_value = "0")]
         exit: String,
         /// File patterns as in `run`
         #[arg(long, value_delimiter = ',')]
         files: Vec<String>,
+        /// never | files | ttl:<n>[dhms] | until:<date> (default ttl:7d, with --files: files)
         #[arg(long)]
         expiry: Option<String>,
+        /// Who wrote the check: self | other | unknown
         #[arg(long, default_value = "unknown")]
         checker: String,
         #[command(flatten)]
@@ -179,8 +191,10 @@ enum Cmd {
     },
     /// Graph as DOT or as a self-contained HTML file
     Graph {
+        /// Graphviz DOT
         #[arg(long, conflicts_with = "html", required_unless_present = "html")]
         dot: bool,
+        /// a self-contained HTML file with the interactive graph
         #[arg(long)]
         html: bool,
         /// write to a file instead of stdout

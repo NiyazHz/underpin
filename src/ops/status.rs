@@ -28,45 +28,73 @@ pub fn show(ctx: &Ctx, object: &str) -> Result<Reply> {
     let h = b.resolve(object)?;
     let events: Vec<&Entry> = b.entries.iter().filter(|z| concerns(z, &h)).collect();
     let j = json!({ "hash": h, "object": b.objects[&h], "events": events });
-    ok(serde_json::to_string_pretty(&j).unwrap_or_default(), j)
+    let z = states(&b, ctx.now);
+    let mut t = vec![];
+    match &b.objects[&h] {
+        Object::Claim { depends_on, .. } => {
+            t.push(claim_line(&b, &h, &z[&h]));
+            if !depends_on.is_empty() {
+                let on: Vec<String> = depends_on
+                    .iter()
+                    .map(|g| format!("#{}", b.number(g).unwrap_or(0)))
+                    .collect();
+                t.push(format!("  on {}", on.join(", ")));
+            }
+        }
+        Object::Evidence { claim, expiry, .. } => {
+            t.push(format!(
+                "evidence #{} {}  {}  (expiry {expiry})",
+                b.number(&h).unwrap_or(0),
+                &h[..8],
+                text_of(&b, &h)
+            ));
+            t.push(format!("  for {}", claim_line(&b, claim, &z[claim])));
+        }
+    }
+    t.push(format!("{} event(s):", events.len()));
+    t.extend(events.iter().map(|z| format!("  {}", log_line(&b, z))));
+    t.push(format!("full object: underpin --json show {object}"));
+    ok(t.join("\n"), j)
 }
 
 pub fn log(ctx: &Ctx) -> Result<Reply> {
     let b = Ledger::open(&ctx.root)?;
-    let mut t = vec![];
-    for z in &b.entries {
-        let e = match &z.event {
-            Event::Record { nr, object } => {
-                format!("record   #{nr} {}  {}", &object[..8], text_of(&b, object))
-            }
-            Event::Check {
-                evidence,
-                ok,
-                value,
-                ..
-            } => {
-                format!(
-                    "check    {} {} value={}",
-                    &evidence[..8],
-                    if *ok { "ok" } else { "FAIL" },
-                    value.as_deref().unwrap_or("-")
-                )
-            }
-            Event::Retract { object, reason } => format!("retract  {}  {reason}", &object[..8]),
-            Event::Observation { command, exit, .. } => {
-                let ex = exit.map(|c| c.to_string()).unwrap_or("?".into());
-                format!("observation exit={ex}  {command}")
-            }
-            Event::Attach {
-                observation,
-                evidence,
-            } => {
-                format!("attach   {} -> {}", &observation[..8], &evidence[..8])
-            }
-        };
-        t.push(format!("{} {:<10} {:?}  {e}", z.time, z.author, z.channel));
-    }
+    let t: Vec<String> = b.entries.iter().map(|z| log_line(&b, z)).collect();
     ok(t.join("\n"), json!(b.entries))
+}
+
+/// One event as `log` prints it: time, author, channel, event.
+fn log_line(b: &Ledger, z: &Entry) -> String {
+    let e = match &z.event {
+        Event::Record { nr, object } => {
+            format!("record   #{nr} {}  {}", &object[..8], text_of(b, object))
+        }
+        Event::Check {
+            evidence,
+            ok,
+            value,
+            ..
+        } => {
+            format!(
+                "check    {} {} value={}",
+                &evidence[..8],
+                if *ok { "ok" } else { "FAIL" },
+                value.as_deref().unwrap_or("-")
+            )
+        }
+        Event::Retract { object, reason } => format!("retract  {}  {reason}", &object[..8]),
+        Event::Observation { command, exit, .. } => {
+            let ex = exit.map(|c| c.to_string()).unwrap_or("?".into());
+            format!("observation exit={ex}  {command}")
+        }
+        Event::Attach {
+            observation,
+            evidence,
+        } => {
+            format!("attach   {} -> {}", &observation[..8], &evidence[..8])
+        }
+    };
+    format!("{} {:<10} {:<4}  {e}", z.time, z.author, z.channel.name())
 }
 
 pub fn fsck(ctx: &Ctx) -> Result<Reply> {

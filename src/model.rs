@@ -147,6 +147,16 @@ pub enum Channel {
     Hook,
 }
 
+impl Channel {
+    pub fn name(self) -> &'static str {
+        match self {
+            Channel::Cli => "cli",
+            Channel::Mcp => "mcp",
+            Channel::Hook => "hook",
+        }
+    }
+}
+
 /// One line in `.underpin/log.jsonl`. `prev` is the hash of the previous line (canonical, without line ending).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Entry {

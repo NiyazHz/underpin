@@ -22,7 +22,7 @@ Commands, options, expiry, exit codes, files and environment variables of underp
 | `watch [--settle 2s] [--offline] [--timeout D]` | re-check stale evidence when files behind file evidence change (allowlist only) |
 | `serve [--port N]` | read-only web UI on 127.0.0.1 (default port 7878, 0 picks a free one) |
 | `graph (--dot \| --html) [-o FILE]` | the graph as DOT or as a self-contained HTML file |
-| `show OBJ`, `log`, `fsck` | an object and its events; all events in order; integrity check of objects and log |
+| `show OBJ`, `log`, `fsck` | an object and its events (`--json`: the raw object); all events in order; integrity check of objects and log |
 | `cache clear` | delete the stored command outputs |
 | `mcp`, `hook` | MCP server over stdio; Claude Code hook (reads the hook input from stdin) |
 

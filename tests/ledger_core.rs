@@ -375,3 +375,43 @@ fn fsck_detects_flipped_byte() {
         );
     }
 }
+
+/// `show` and `log` print text unless --json is given, with channels in lowercase as everywhere else; every option of
+/// derive, retract, attach and graph has a description in --help.
+#[test]
+fn show_log_and_help_are_for_people() {
+    let b = Ledger::new();
+    let a = b.claim("A", &[]);
+    b.j(&["run", &a, "--", "true"]);
+    let (c, show, _) = b.raw(&["show", "#2"]);
+    assert_eq!(c, 0);
+    assert!(serde_json::from_str::<Value>(&show).is_err(), "{show}");
+    assert!(
+        show.starts_with("evidence #2 ") && show.contains("for #1 ") && show.contains(" cli "),
+        "{show}"
+    );
+    assert_eq!(
+        b.j(&["show", "#2"])["object"]["claim"]
+            .as_str()
+            .map(|h| h.len()),
+        Some(64)
+    );
+    let log = b.raw(&["log"]).1;
+    assert!(log.contains(" cli ") && !log.contains("Cli"), "{log}");
+    for (cmd, opts) in [
+        ("derive", &["--rule"][..]),
+        ("retract", &["--reason"]),
+        ("graph", &["--dot", "--html"]),
+        ("attach", &["--exit", "--expiry", "--checker"]),
+    ] {
+        let help = b.raw(&[cmd, "--help"]).1;
+        for o in opts {
+            let line = help
+                .lines()
+                .find(|l| l.trim_start().starts_with(o))
+                .unwrap();
+            let words = line.split_whitespace().count();
+            assert!(words > 2, "{cmd} {o} has no description: {line}");
+        }
+    }
+}

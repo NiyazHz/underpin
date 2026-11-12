@@ -273,6 +273,34 @@ pub(crate) fn premise_warning(b: &Ledger, now: i64, premises: &[Hash]) -> Option
 }
 
 /// Puts the warning in front of the reply; `strict`: reject instead (nothing recorded).
+/// Warning when an object is recorded again while a retraction of it is in force: the record makes it count again
+/// (documented), which should not happen unnoticed when someone else retracted it.
+pub(crate) fn revival_warning(b: &Ledger, h: &str) -> Option<(String, Value)> {
+    let r = retraction_of(b, h)?;
+    let Event::Retract { reason, .. } = &r.event else {
+        return None;
+    };
+    let n = b.number(h).unwrap_or(0);
+    Some((
+        format!(
+            "WARNING: #{n} was retracted on {} by {}: {reason}\n  Recording it again makes it count again. If the retraction still holds: underpin retract #{n} --reason …",
+            r.time, r.author
+        ),
+        json!({ "nr": n, "time": r.time, "author": r.author, "reason": reason }),
+    ))
+}
+
+/// Puts a revival warning (see `revival_warning`) in front of a reply.
+pub(crate) fn with_revival(w: Option<(String, Value)>, mut a: Reply) -> Reply {
+    if let Some((t, j)) = w {
+        a.text = format!("{t}\n{}", a.text);
+        if a.json.is_object() {
+            a.json["revives_retracted"] = j;
+        }
+    }
+    a
+}
+
 fn with_warning(
     w: Option<(String, Value)>,
     strict: bool,

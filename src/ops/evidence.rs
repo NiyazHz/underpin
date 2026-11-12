@@ -16,6 +16,7 @@ pub(super) fn record_evidence(
     let claim = claim.clone();
     let (h, e) = b.store(evidence, 0)?;
     let nr = record_nr(&e);
+    let revived = revival_warning(&b, &h);
     let mut ev = vec![e];
     let mut checked = None;
     if let Some(Event::Check {
@@ -42,14 +43,15 @@ pub(super) fn record_evidence(
         Some(false) => "check FAILED",
         None => "derivation, no check of its own",
     };
-    ok(
+    let a = ok(
         format!(
             "evidence #{nr} {}: {pr}\n{}",
             &h[..8],
             claim_line(&b, &claim, &z)
         ),
         json!({ "nr": nr, "hash": h, "ok": checked, "claim": claim_json(&b, &claim, &z) }),
-    )
+    )?;
+    Ok(with_revival(revived, a))
 }
 
 pub struct RunArgs {

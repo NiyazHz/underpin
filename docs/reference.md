@@ -60,7 +60,8 @@ Only files that match a pattern count; nothing else in the project is read.
 
 A claim is **red** if it is retracted or a check of its active evidence failed; else **amber** if a piece of evidence is stale
 (`stale`) or a premise is not green (`at-risk`); else **grey** if it has no active evidence (`unsupported`); else **green**
-(`verified`). A retraction applies to what was recorded before it: recording the same evidence or claim again makes it count again.
+(`verified`). A retraction applies to what was recorded before it: recording the same evidence or claim again makes it count again,
+and the reply starts with a `WARNING` naming who retracted it, when and why.
 
 ## audit
 

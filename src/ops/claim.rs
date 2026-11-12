@@ -37,6 +37,7 @@ fn record_claim(
         0,
     )?;
     let nr = record_nr(&e);
+    let revived = revival_warning(&b, &h);
     ctx.append(&mut b, vec![e])?;
     let z = states(&b, ctx.now)[&h];
     let mut j = claim_json(&b, &h, &z);
@@ -46,7 +47,8 @@ fn record_claim(
         .filter(|&n| n as u64 != nr)
         .map(|n| format!(" (same content as #{n})"))
         .unwrap_or_default();
-    ok(format!("#{nr}{first}\n{}", claim_line(&b, &h, &z)), j)
+    let a = ok(format!("#{nr}{first}\n{}", claim_line(&b, &h, &z)), j)?;
+    Ok(with_revival(revived, a))
 }
 
 /// Expiry of a derivation: default `never` (follows the premises), `until:` for claims that become false with time.

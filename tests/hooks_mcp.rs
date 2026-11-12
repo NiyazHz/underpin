@@ -378,6 +378,41 @@ fn mcp_bad_expiry_is_a_tool_error_and_the_server_stays_up() {
     assert_eq!(r[3]["result"]["isError"], false);
 }
 
+/// Recording a retracted claim again makes it count again (documented), but not silently: the reply names who retracted
+/// it, when and why. Once it counts again, recording it once more needs no warning.
+#[test]
+fn reclaiming_a_retracted_claim_warns_who_retracted_it() {
+    let d = ledger();
+    j(d.path(), &["claim", "A"]);
+    j(
+        d.path(),
+        &[
+            "--author",
+            "reviewer",
+            "retract",
+            "#1",
+            "--reason",
+            "reviewer: wrong",
+        ],
+    );
+    let call = |id: u32| json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "_meta": meta(), "name": "claim", "arguments": { "text": "A" } } });
+    let r = mcp(d.path(), &[call(1), call(2)]);
+    let first = r[0]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(
+        first.starts_with("WARNING: #1 was retracted on ")
+            && first.contains("by reviewer: reviewer: wrong")
+            && first.contains("same content as #1"),
+        "{first}"
+    );
+    let second = r[1]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(!second.contains("WARNING"), "{second}");
+    let cli = j(d.path(), &["claim", "B"]);
+    assert!(cli.get("revives_retracted").is_none(), "{cli}");
+    j(d.path(), &["retract", "#4", "--reason", "gone"]);
+    let cli = j(d.path(), &["claim", "B"]);
+    assert_eq!(cli["revives_retracted"]["reason"], "gone", "{cli}");
+}
+
 /// `exit` as a JSON number: integer-valued numbers (1, 1.0) are that code; anything else is an error, never a silent 0.
 #[test]
 fn mcp_attach_exit_numbers() {

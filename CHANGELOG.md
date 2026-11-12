@@ -3,7 +3,7 @@
 All notable changes to underpin. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/) (pre-1.0: minor versions may break things).
 
-## [0.2.0] – 2026-11-07
+## [0.2.0] – 2026-11-12
 
 First public release.
 
@@ -28,6 +28,8 @@ First public release.
   - Environment variables: `UNDERPIN_AUTHOR`, `UNDERPIN_NOW`, `UNDERPIN_ARCHIVE`, `UNDERPIN_MCP_TRACE`.
   - Serve API: `/api/focus`, `/api/node`, `/api/timeline`, `/api/events`, `?group=author|source|topic`.
 - Derivations are described as "no check of its own" instead of "not checked".
+- `show` prints a readable summary (the object, the claim it backs, its events) instead of JSON; `--json` gives the raw object as
+  before.
 
 ### Added (since 0.1.0)
 - `underpin serve`: read-only web UI on 127.0.0.1 with a 3D overview, a 2D why view, sidebar, search, filters and a timeline
@@ -76,6 +78,10 @@ First public release.
 - A shorter README (the problem, quickstart, results in three bullets, limitations); the reference material moved to
   `docs/how-it-works.md` (model, Claude Code, web UI, FAQ, roadmap) and `docs/reference.md` (commands, evidence, expiry, exit
   codes, files, environment variables). The security model is in `SECURITY.md`.
+- Recording a retracted claim or piece of evidence again still makes it count again, but the reply (CLI and MCP) now starts with a
+  `WARNING` naming who retracted it, when and why, and the JSON carries `revives_retracted`.
+- `--help` describes every option and argument of `derive`, `retract`, `attach`, `cite`, `run` and `graph`.
+- CI checks the minimum supported Rust version (1.89) with `cargo check --locked`.
 
 ### Fixed
 - `audit` now also re-checks failed file evidence whose files changed since the failure (a repair went unnoticed before).
@@ -125,6 +131,12 @@ First public release.
   attached evidence failed its first audit. The re-run is now compared with and without surrounding whitespace. The shell and
   the capture are stored with the evidence (`argv`, `merged_output`); evidence attached before keeps `sh -c`. `run` executes argv
   directly, without a shell, as before.
+- An empty or whitespace-only claim text is rejected (CLI and MCP) instead of recorded.
+- `log` printed the channel as `Cli`/`Mcp`/`Hook`; it is lowercase now, as everywhere else.
+- The test `watch_checks_after_file_change` could fail (1 in 8 runs): it waited for the claim to turn red, which happens just
+  before `watch` prints its report. It now waits for the report.
+- The UI tests (`web/e2e`) hung with `underpin serve` still running when the browser failed to launch; setup failures now stop
+  both and fail the test.
 
 ## [0.1.0] – 2026-10-24
 

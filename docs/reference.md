@@ -71,6 +71,8 @@ and the reply starts with a `WARNING` naming who retracted it, when and why.
   would run.
 - `--timeout D` (default `120s`, also `UNDERPIN_AUDIT_TIMEOUT`, `0s` for no limit): a command still running after D is killed
   together with everything it started; the check counts as "could not run", not as failed.
+  The output counts as finished when it is closed, so a command that exits 0 but leaves a detached child (e.g. via `setsid`)
+  holding stdout is reported as timed out once D passes; with `--timeout 0s` the audit waits until that child ends.
 - `--offline` fetches no sources. A failed fetch is not counted as a check.
 
 ### Allowlist: `.underpin/allow`

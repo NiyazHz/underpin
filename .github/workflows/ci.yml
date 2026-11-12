@@ -25,6 +25,19 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
 
+  msrv:
+    # The oldest Rust that Cargo.toml promises (rust-version).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust 1.89
+        run: |
+          rustup toolchain install 1.89 --profile minimal
+          rustup default 1.89
+      - run: cargo check --locked --all-targets
+
   web-dist:
     # web/dist is checked in and embedded into the binary; make sure it matches web/src.
     runs-on: ubuntu-latest

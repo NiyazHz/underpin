@@ -9,6 +9,9 @@
 [![CI](https://github.com/NiyazHz/underpin/actions/workflows/ci.yml/badge.svg)](https://github.com/NiyazHz/underpin/actions/workflows/ci.yml)
 **Status: experimental, v0.2.** Data format and CLI may still change.
 
+**Your agent said "the tests pass" on Monday and built on it all week. underpin tells you which conclusions to re-check when
+that stops being true.**
+
 AI coding agents build on facts they established earlier ("the tests pass", "the limit is 30 %", "the API returns v2"), and when
 the code or a source changes, nobody notices which conclusions just went stale. **underpin is a ledger for those claims:** it
 records what each claim rests on (commands, sources, other claims), re-checks that evidence when it goes stale, and shows which
@@ -27,7 +30,8 @@ Needs Rust (stable, 1.89 or newer). The web UI is prebuilt and embedded; Node is
 cargo install --git https://github.com/NiyazHz/underpin    # or: cargo install --path . in a clone
 ```
 
-A small project: `discount.txt` holds a discount, and `check.sh` passes as long as it is at most 30.
+A small project: `discount.txt` holds a discount, and `check.sh` passes as long as it is at most 30. The `cite` step reads the
+GitHub API, so it needs network access.
 
 ```console
 $ mkdir underpin-demo && cd underpin-demo
@@ -82,9 +86,10 @@ $ underpin why '#5'
       - evidence #2 stale: files changed since last successful check on 2026-11-03T15:04:51Z: discount.txt
 ```
 
-The hashes are deterministic, the timestamps will be yours. The `cite` step needs network access (GitHub API).
+`audit` exits 0 even when a check fails, as here; with `--strict` it exits 3, for scripts and CI
+([exit codes](docs/reference.md#exit-codes)). The hashes are deterministic, the timestamps will be yours.
 
-`underpin serve` opens the read-only web UI at `http://127.0.0.1:7878`.
+`underpin serve` starts the read-only web UI; open `http://127.0.0.1:7878` in your browser.
 
 With Claude Code, `underpin init --claude --yes` in your project registers the MCP server and the hooks (project-local files
 only; without `--yes` it shows the diff). The agent then records claims as it works, every Bash command is observed, and each
@@ -92,16 +97,17 @@ session starts with a summary of what is no longer green. Details: [How it works
 
 ## What the measurements say
 
-Every study was preregistered and is reported as it came out ([experiments/](experiments/README.md)):
-- **Green does not mean true.** In 4,924 agent submissions on SWE-bench Verified (10 models), a flag "evidence not fresh" would
-  have caught only 26 % of the 1,410 wrong ones: most had a fresh, green check right before submission. underpin promises
-  traceability, not truth.
+What it does and does not do, measured. Every study was preregistered and is reported as it came out
+([experiments/](experiments/README.md)):
 - **It finds what to re-check, with false alarms.** Replaying 12 weeks of GitHub history under 120 agent conclusions, underpin
   flagged all 20 that flipped, and 40 that still held: 35 % fewer false alarms than re-checking everything, short of the predicted
   half. Partial success, replay only.
 - **In a coding session, `audit` clears its own false alarms.** After a deliberate break in a small project an agent had recorded
   10 claims about, nothing was missed and re-running the tests cleared every false alarm; one claim about a command's output
   stayed green, the gap that output matching closes. One session, a case study.
+- **Green does not mean true.** In 4,924 agent submissions on SWE-bench Verified (10 models), a flag "evidence not fresh" would
+  have caught only 26 % of the 1,410 wrong ones: most had a fresh, green check right before submission. underpin promises
+  traceability, not truth.
 
 ## Documentation
 

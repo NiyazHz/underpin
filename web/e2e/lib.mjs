@@ -23,31 +23,53 @@ export function ledger() {
   return { dir, q };
 }
 
-/** Serves the ledger and opens it in Chromium; collects console errors. */
+/** Serves the ledger and opens it in Chromium; collects console errors. If anything fails on the way (serve does not
+ * start, the browser does not launch, the page does not load), the browser and `underpin serve` are stopped before the
+ * error is thrown, so a failed test neither hangs nor leaves a server running. */
 export async function open(dir, query = "") {
   const server = spawn(UNDERPIN, ["serve", "--port", "0"], { cwd: dir, env: { ...process.env, UNDERPIN_NOW: "2026-11-01T12:00:00Z" } });
-  const url = await new Promise((ok, fail) => {
-    let out = "";
-    server.stdout.on("data", (d) => {
-      out += d;
-      const m = /http:\/\/127\.0\.0\.1:\d+\//.exec(out);
-      if (m) ok(m[0]);
-    });
-    server.on("exit", (c) => fail(new Error(`underpin serve exited (${c}): ${out}`)));
-  });
-  const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  const errors = [];
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(url + query);
-  await page.waitForSelector("canvas", { timeout: 60000 });
+  let browser;
   const close = async () => {
-    await browser.close();
-    server.kill();
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      await browser?.close();
+    } finally {
+      server.kill();
+      rmSync(dir, { recursive: true, force: true });
+    }
   };
-  return { page, errors, close };
+  try {
+    const url = await new Promise((ok, fail) => {
+      let out = "";
+      const timer = setTimeout(() => fail(new Error(`underpin serve did not start within 30 s: ${out}`)), 30000);
+      server.stdout.on("data", (d) => {
+        out += d;
+        const m = /http:\/\/127\.0\.0\.1:\d+\//.exec(out);
+        if (m) {
+          clearTimeout(timer);
+          ok(m[0]);
+        }
+      });
+      server.on("error", (e) => {
+        clearTimeout(timer);
+        fail(e);
+      });
+      server.on("exit", (c) => {
+        clearTimeout(timer);
+        fail(new Error(`underpin serve exited (${c}): ${out}`));
+      });
+    });
+    browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const errors = [];
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(url + query);
+    await page.waitForSelector("canvas", { timeout: 60000 });
+    return { page, errors, close };
+  } catch (e) {
+    await close().catch(() => {});
+    throw e;
+  }
 }
 
 /** Node counts of the scene: in the snapshot, recorded at the current timeline step, let through by the filters. */
